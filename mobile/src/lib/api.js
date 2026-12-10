@@ -186,7 +186,7 @@ export function getRide(id) {
   return run(
     supabase
       .from('rides')
-      .select('id, status, vehicle, pickup_lat, pickup_lng, pickup_text, drop_lat, drop_lng, drop_text, offered_price, final_price, driver_id, created_at, providers(name, phone, vehicle_type)')
+      .select('id, status, vehicle, pickup_lat, pickup_lng, pickup_text, drop_lat, drop_lng, drop_text, offered_price, final_price, driver_id, created_at, driver_pinged_at, customer_pinged_at, providers(name, vehicle_type)')
       .eq('id', id)
       .maybeSingle(),
   );
@@ -220,6 +220,20 @@ export function acceptRideOffer(rideId, offer) {
       .update({ status: 'accepted', driver_id: offer.driver_id, final_price: offer.price })
       .eq('id', rideId)
       .eq('status', 'requested')
+      .select()
+      .maybeSingle(),
+  );
+}
+
+// The two sides of a ride never see each other's number. This is the ping that
+// replaces the call: a timestamp on the ride the other screen polls.
+export function pingRide(rideId, side) {
+  const field = side === 'driver' ? 'driver_pinged_at' : 'customer_pinged_at';
+  return run(
+    supabase
+      .from('rides')
+      .update({ [field]: new Date().toISOString() })
+      .eq('id', rideId)
       .select()
       .maybeSingle(),
   );
@@ -501,6 +515,9 @@ export function putDriverLocation(providerId, { lat, lng, heading, online }) {
   );
 }
 
-export function getProfileName(profileId) {
-  return run(supabase.from('profiles').select('id, full_name, phone').eq('id', profileId).maybeSingle());
+// The driver may see the customer's name and nothing else. The row itself stays
+// closed by RLS, so the name comes back through a security-definer function that
+// only answers for a ride assigned to the caller's own provider row.
+export function getRideCustomerName(rideId) {
+  return run(supabase.rpc('ride_counterpart_name', { p_ride_id: rideId }));
 }

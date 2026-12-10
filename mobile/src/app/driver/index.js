@@ -54,6 +54,8 @@ export default function DriverHome() {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState(null);
 
+  const approved = provider?.status === 'approved';
+
   const watchRef = useRef(null);
 
   // --- the driver row behind this account --------------------------------
@@ -131,6 +133,10 @@ export default function DriverHome() {
 
   const goOnline = useCallback(async () => {
     if (!provider?.id) return;
+    if (provider.status !== 'approved') {
+      setError('حسابك لسه مستني تفعيل الإدارة، وبعدها تقدر تفتح الاستقبال');
+      return;
+    }
     setError('');
     const permission = await Location.requestForegroundPermissionsAsync();
     if (permission.status !== 'granted') {
@@ -245,7 +251,7 @@ export default function DriverHome() {
         <View style={[styles.card, styles.onlineCard, online && styles.onlineCardOn]}>
           <View style={{ flex: 1, alignItems: 'flex-end' }}>
             <Txt size={16} weight="bold" color={online ? COLORS.ink : COLORS.muted}>
-              {online ? 'شغال، جاهز للمشاوير' : 'قافل دلوقتي'}
+              {!approved ? 'حسابك مستني تفعيل' : online ? 'شغال، جاهز للمشاوير' : 'قافل دلوقتي'}
             </Txt>
             <Txt size={11} color={COLORS.muted} style={{ marginTop: 3 }}>
               {online
@@ -257,6 +263,7 @@ export default function DriverHome() {
           </View>
           <View style={[styles.statusDot, { backgroundColor: online ? COLORS.ok : COLORS.faint }]} />
           <Switch
+            disabled={!approved}
             value={online}
             onValueChange={(next) => (next ? goOnline() : goOffline())}
             trackColor={{ false: COLORS.raised, true: 'rgba(61,214,140,0.45)' }}

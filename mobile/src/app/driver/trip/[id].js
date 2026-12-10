@@ -7,7 +7,7 @@
 import * as Location from 'expo-location';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Icon from '../../../components/Icon';
@@ -15,8 +15,9 @@ import LiveMap from '../../../components/LiveMap';
 import { ErrorNote, Txt } from '../../../components/ui';
 import {
   getMyDriverProvider,
-  getProfileName,
   getRide,
+  getRideCustomerName,
+  pingRide,
   putDriverLocation,
   setRideStatus,
 } from '../../../lib/api';
@@ -59,9 +60,9 @@ export default function DriverTrip() {
     try {
       const row = await getRide(id);
       setRide(row || null);
-      if (row?.customer_id) {
-        const person = await getProfileName(row.customer_id).catch(() => null);
-        setCustomer(person || null);
+      if (row?.id) {
+        const name = await getRideCustomerName(row.id).catch(() => null);
+        setCustomer(name ? { full_name: name } : null);
       }
     } catch (caught) {
       setError(caught.message);
@@ -123,6 +124,15 @@ export default function DriverTrip() {
     };
   }, [ride?.pickup_lat, ride?.pickup_lng, ride?.drop_lat, ride?.drop_lng]);
 
+  const pingCustomer = async () => {
+    try {
+      await pingRide(ride.id, 'driver');
+      await load();
+    } catch (caught) {
+      setError(caught.message);
+    }
+  };
+
   const advance = async () => {
     const step = NEXT[ride?.status];
     if (!step) return;
@@ -168,6 +178,8 @@ export default function DriverTrip() {
     markers.push({ id: 'me', lat: myPoint.lat, lng: myPoint.lng, type: 'driver', label: 'موقعك' });
   }
 
+  const pingedByCustomer =
+    ride.customer_pinged_at && Date.now() - new Date(ride.customer_pinged_at).getTime() < 3 * 60 * 1000;
   const step = NEXT[ride.status];
   const stepIndex = STEPS.findIndex((item) => item.key === ride.status);
 
@@ -241,19 +253,23 @@ export default function DriverTrip() {
             <Txt size={14} weight="semi">
               {customer?.full_name || 'العميل'}
             </Txt>
-            <Txt size={12} color={COLORS.muted} style={{ marginTop: 2 }}>
-              {customer?.phone || ''}
+            <Txt size={11} color={COLORS.muted} style={{ marginTop: 2 }}>
+              رقمه مش ظاهر لحسابك
             </Txt>
           </View>
-          {customer?.phone ? (
-            <Pressable
-              onPress={() => Linking.openURL(`tel:${customer.phone}`)}
-              style={styles.callBtn}
-            >
-              <Icon name="call" size={17} color={COLORS.ink} />
-            </Pressable>
-          ) : null}
+          <Pressable onPress={pingCustomer} style={styles.callBtn}>
+            <Icon name="notifications-outline" size={17} color={COLORS.ink} />
+          </Pressable>
         </View>
+
+        {pingedByCustomer ? (
+          <View style={[styles.card, styles.pingCard]}>
+            <Icon name="megaphone" size={15} color={COLORS.orange} />
+            <Txt size={12} weight="semi" color={COLORS.ink} style={{ flex: 1, marginRight: 6 }}>
+              العميل بيستناك
+            </Txt>
+          </View>
+        ) : null}
 
         <View style={[styles.card, styles.rowCard]}>
           <View style={{ flex: 1, alignItems: 'flex-end' }}>
@@ -349,6 +365,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  pingCard: { flexDirection: 'row', alignItems: 'center', borderColor: 'rgba(253,189,3,0.45)' },
   callBtn: {
     width: 40,
     height: 40,

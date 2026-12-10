@@ -6,13 +6,13 @@
 
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Icon from '../../components/Icon';
 import LiveMap from '../../components/LiveMap';
 import { ErrorNote, Txt } from '../../components/ui';
-import { cancelRide, getDriverLocation, getRide } from '../../lib/api';
+import { cancelRide, getDriverLocation, getRide, pingRide } from '../../lib/api';
 import { COLORS, FUWWAH, RADIUS, SPACE } from '../../lib/constants';
 import { fetchRoute, formatDistance, formatDuration } from '../../lib/route';
 
@@ -75,6 +75,15 @@ export default function RideScreen() {
     };
   }, [ride?.pickup_lat, ride?.pickup_lng, ride?.drop_lat, ride?.drop_lng]);
 
+  const pingCaptain = async () => {
+    try {
+      await pingRide(ride.id, 'customer');
+      await load();
+    } catch (caught) {
+      setError(caught.message);
+    }
+  };
+
   const cancel = async () => {
     setBusy(true);
     try {
@@ -119,6 +128,8 @@ export default function RideScreen() {
     });
   }
 
+  const pingedByDriver =
+    ride.driver_pinged_at && Date.now() - new Date(ride.driver_pinged_at).getTime() < 3 * 60 * 1000;
   const stepIndex = STEPS.findIndex((item) => item.key === ride.status);
   const active = ['requested', 'accepted', 'arriving', 'started'].includes(ride.status);
 
@@ -184,14 +195,21 @@ export default function RideScreen() {
                 {ride.providers?.name || 'السواق'}
               </Txt>
               <Txt size={11} color={COLORS.muted} style={{ marginTop: 2 }}>
-                {ride.providers?.vehicle_type === 'car' ? 'عربية' : 'توك توك'}
+                {ride.providers?.vehicle_type === 'car' ? 'عربية' : 'توك توك'} · رقمه مش ظاهر
               </Txt>
             </View>
-            {ride.providers?.phone ? (
-              <Pressable onPress={() => Linking.openURL(`tel:${ride.providers.phone}`)} style={styles.callBtn}>
-                <Icon name="call" size={17} color={COLORS.ink} />
-              </Pressable>
-            ) : null}
+            <Pressable onPress={pingCaptain} style={styles.callBtn}>
+              <Icon name="notifications-outline" size={17} color={COLORS.ink} />
+            </Pressable>
+          </View>
+        ) : null}
+
+        {pingedByDriver ? (
+          <View style={[styles.card, styles.pingCard]}>
+            <Icon name="megaphone" size={15} color={COLORS.orange} />
+            <Txt size={12} weight="semi" color={COLORS.ink} style={{ flex: 1, marginRight: 6 }}>
+              السواق وصل ومستنيك
+            </Txt>
           </View>
         ) : null}
 
@@ -285,6 +303,7 @@ const styles = StyleSheet.create({
     marginBottom: SPACE.sm,
   },
   captainCard: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md },
+  pingCard: { flexDirection: 'row', alignItems: 'center', borderColor: 'rgba(253,189,3,0.45)' },
   avatar: {
     width: 42,
     height: 42,
