@@ -8,7 +8,16 @@ import { Txt } from './ui';
 
 // Picker for the seeded Fuwwah areas. Filters with Arabic normalisation so
 // "ابو دراز" matches "أبو دراز".
-export default function AreaPicker({ label, areas, value, onChange, placeholder = 'اختار المنطقة' }) {
+export default function AreaPicker({
+  label,
+  areas,
+  value,
+  onChange,
+  placeholder = 'اختار المنطقة',
+  // A caller that draws its own row (the trip card on the ride screen) passes
+  // this and gets the tap handler plus the sheet, without a second trigger.
+  renderTrigger,
+}) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const insets = useSafeAreaInsets();
@@ -19,21 +28,25 @@ export default function AreaPicker({ label, areas, value, onChange, placeholder 
   }, [areas, query]);
 
   return (
-    <View style={{ marginBottom: SPACE.md }}>
-      {label ? (
+    <View style={renderTrigger ? null : { marginBottom: SPACE.md }}>
+      {label && !renderTrigger ? (
         <Txt size={13} weight="semi" color={COLORS.muted} style={{ marginBottom: 6 }}>
           {label}
         </Txt>
       ) : null}
 
-      <Pressable onPress={() => setOpen(true)} style={styles.trigger}>
-        <Txt size={15} color={value ? COLORS.ink : COLORS.faint} numberOfLines={1} style={{ flex: 1 }}>
-          {value?.name || placeholder}
-        </Txt>
-        <Txt size={16} color={COLORS.faint}>
-          ▾
-        </Txt>
-      </Pressable>
+      {renderTrigger ? (
+        renderTrigger({ open: () => setOpen(true), value, placeholder })
+      ) : (
+        <Pressable onPress={() => setOpen(true)} style={styles.trigger}>
+          <Txt size={15} color={value ? COLORS.ink : COLORS.faint} numberOfLines={1} style={{ flex: 1 }}>
+            {value?.name || placeholder}
+          </Txt>
+          <Txt size={16} color={COLORS.faint}>
+            ▾
+          </Txt>
+        </Pressable>
+      )}
 
       <Modal visible={open} animationType="slide" transparent onRequestClose={() => setOpen(false)}>
         <View style={styles.backdrop}>
