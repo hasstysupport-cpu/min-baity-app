@@ -238,7 +238,7 @@ export default function HomeScreen() {
         {/* map card */}
         <View style={styles.mapCard}>
           <LiveMap
-            height={268}
+            height={296}
             markers={markers}
             route={PREVIEW_ROUTE}
             fit={PREVIEW_ROUTE}

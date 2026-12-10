@@ -227,7 +227,7 @@ export default function NewRideScreen() {
     selected: false,
   });
 
-  const mapHeight = Math.round(winH * 0.52);
+  const mapHeight = Math.round(winH * 0.48);
 
   return (
     <View style={styles.root}>
@@ -474,7 +474,7 @@ const styles = StyleSheet.create({
 
   driverCard: {
     position: 'absolute',
-    bottom: -22,
+    bottom: 26,
     right: SPACE.lg,
     flexDirection: 'row',
     alignItems: 'center',
@@ -542,8 +542,8 @@ const styles = StyleSheet.create({
     borderColor: COLORS.line,
     borderRadius: 18,
     paddingHorizontal: SPACE.sm,
-    paddingVertical: 10,
-    marginBottom: SPACE.sm,
+    paddingVertical: 8,
+    marginBottom: 6,
     backgroundColor: COLORS.card,
   },
   serviceRowActive: { borderColor: COLORS.accent, backgroundColor: COLORS.tealSoft },
