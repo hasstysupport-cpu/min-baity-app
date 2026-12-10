@@ -267,7 +267,7 @@ function rideFlow() {
   if (!alive()) crashDump('back-to-home');
   shot('14-home-again');
 
-  if (!tapText('اطلب توك توك', { label: 'open-ride' }) && !tapText('مواصلات', { label: 'open-ride-2' })) {
+  if (!tapText('توك توك', { label: 'open-ride' }) && !tapText('مواصلات', { label: 'open-ride-2' })) {
     deepLink('ride/new', 'ride');
   }
   sleep(5000);
@@ -289,7 +289,7 @@ function rideFlow() {
     shot('16b-ride-drop-picked');
   }
 
-  if (!tapText('اطلب المشوار', { label: 'request-ride' })) {
+  if (!tapText('اطلب توك توك', { label: 'request-ride' })) {
     note('request-ride button not found');
   }
   sleep(6000);
