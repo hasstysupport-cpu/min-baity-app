@@ -9,7 +9,7 @@
 // provider has no cart, so the footer becomes the booking button it always was.
 
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -90,16 +90,17 @@ export default function ProviderScreen() {
     return row ? row.qty : 0;
   };
 
-  const meta = useMemo(() => {
-    const parts = [];
-    if (Number(provider.rating) > 0) {
-      parts.push(
-        `${Number(provider.rating).toFixed(1)} (${Number(provider.rating_count || 0)} تقييم)`,
-      );
-    }
-    if (Number(provider.delivery_fee) > 0) parts.push(`توصيل ${money(provider.delivery_fee)}`);
-    return parts.join(' · ');
-  }, [provider]);
+  // Plain values, not hooks: this runs after the loading and error returns
+  // above, and a hook down here would change the hook count between renders
+  // and crash the screen with "Rendered more hooks than during the previous
+  // render" the moment the data lands. That is exactly how it died on the
+  // emulator before this line was moved.
+  const metaParts = [];
+  if (Number(provider.rating) > 0) {
+    metaParts.push(`${Number(provider.rating).toFixed(1)} (${Number(provider.rating_count || 0)} تقييم)`);
+  }
+  if (Number(provider.delivery_fee) > 0) metaParts.push(`توصيل ${money(provider.delivery_fee)}`);
+  const meta = metaParts.join(' · ');
 
   const shareProvider = async () => {
     try {

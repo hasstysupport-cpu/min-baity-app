@@ -195,6 +195,18 @@ function deepLink(path, label) {
   if (!alive()) crashDump(`deeplink-${label}`);
 }
 
+function goHome() {
+  for (let i = 0; i < 4; i += 1) {
+    if (!alive()) return false;
+    if (target('حسابي') && target('الرئيسية')) return true;
+    back();
+  }
+  if (!alive()) return false;
+  if (target('حسابي') && target('الرئيسية')) return true;
+  deepLink('', 'home');
+  return true;
+}
+
 function foodFlow() {
   note('--- food order flow ---');
   tapText('أكل', { label: 'food-tab' });
@@ -261,8 +273,7 @@ function foodFlow() {
 
 function rideFlow() {
   note('--- tuk-tuk flow ---');
-  back();
-  back();
+  goHome();
   sleep(1500);
   if (!alive()) crashDump('back-to-home');
   shot('14-home-again');
@@ -325,13 +336,15 @@ function main() {
   shot('03-home');
   note(alive() ? 'signed in, app running' : 'app DIED signing in');
 
-  adb(['shell', 'input', 'swipe', '540', '1600', '540', '600', '300']);
+  adb(['shell', 'input', 'swipe', '195', '720', '195', '200', '300']);
   sleep(1500);
   shot('04-home-scrolled');
 
   foodFlow();
   rideFlow();
 
+  goHome();
+  sleep(1500);
   tapText('طلباتي', { label: 'orders-tab', optional: true });
   sleep(3000);
   shot('18-orders');
