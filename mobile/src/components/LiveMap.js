@@ -35,6 +35,10 @@ function buildHtml({ lat, lng, zoom, interactive }) {
     'justify-content:center;color:#fff;font-size:12px;font-weight:700;box-shadow:0 1px 4px rgba(0,0,0,.3)}',
     '.pin .hd{position:absolute;inset:0;display:flex;align-items:flex-start;justify-content:center;transition:transform .4s linear}',
     '.pin .hd i{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-bottom:7px solid #fff;margin-top:2px}',
+    '.rpin .rring{position:absolute;left:6px;top:6px;width:48px;height:48px;border-radius:24px;background:rgba(247,148,29,.20)}',
+    '.rpin .rhead{position:absolute;left:16px;top:16px;width:22px;height:22px;border-radius:11px;background:#F7941D;border:3px solid #fff;box-shadow:0 2px 5px rgba(31,35,40,.28)}',
+    '.rpin .rhead span{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:3px;background:#fff}',
+    '.rpin .rtail{position:absolute;left:24px;top:41px;width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-top:10px solid #F7941D}',
     '</style>',
     '</head><body>',
     '<div id="map"></div>',
@@ -46,17 +50,21 @@ function buildHtml({ lat, lng, zoom, interactive }) {
     'L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom: 18,',
     '  attribution: \'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>\'}).addTo(map);',
     'var pins = {};',
-    'var routeLine = null;',
+    'var routeCase = null, routeLine = null, routeStart = null, routeEnd = null;',
     'function post(msg){ if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(msg)); }',
+    // The destination pin from his approved screens: amber head, white rim, a
+    // soft amber ring around it and a tail that ends exactly on the coordinate.
+    'function endPinIcon(){',
+    '  return L.divIcon({className:"rpin", iconSize:[60,60], iconAnchor:[30,51],',
+    '    html:\'<div class="rring"></div><div class="rhead"><span></span></div><div class="rtail"></div>\'});',
+    '}',
     'function iconFor(type, heading){',
-    '  var colours = {pickup:"#0F766E", drop:"#B42318", driver:"#F59E0B", provider:"#0F766E", me:"#2563EB"};',
-    '  var glyphs = {pickup:"A", drop:"B", provider:"\\u25CF", me:"\\u25CF"};',
+    '  var colours = {pickup:"#0F766E", drop:"#F7941D", driver:"#F59E0B", provider:"#0F766E", me:"#2563EB"};',
+    '  if (type === "drop") return endPinIcon();',
     '  var colour = colours[type] || "#0F766E";',
-    '  var inner;',
+    '  var inner = "";',
     '  if (type === "driver") {',
     '    inner = \'<div class="hd" style="transform:rotate(\' + (Number(heading) || 0) + \'deg)"><i></i></div>\';',
-    '  } else {',
-    '    inner = glyphs[type] || "\\u25CF";',
     '  }',
     '  return L.divIcon({className:"pin", html:\'<div class="dot" style="background:\' + colour + \'">\' + inner + \'</div>\',',
     '    iconSize:[26,26], iconAnchor:[13,13]});',
@@ -107,14 +115,34 @@ function buildHtml({ lat, lng, zoom, interactive }) {
     '  var bounds = L.latLngBounds(list.map(function(p){ return [p.lat, p.lng]; }));',
     '  map.fitBounds(bounds, {padding: [28, 28], maxZoom: 15});',
     '}',
-    'function setRoute(points){',
-    '  var latlngs = (points || []).map(function(p){ return [p.lat, p.lng]; });',
-    '  if (latlngs.length < 2) {',
-    '    if (routeLine) { map.removeLayer(routeLine); routeLine = null; }',
-    '    return;',
+    'function clearRoute(){',
+    '  if (routeCase) { map.removeLayer(routeCase); routeCase = null; }',
+    '  if (routeLine) { map.removeLayer(routeLine); routeLine = null; }',
+    '  if (routeStart) { map.removeLayer(routeStart); routeStart = null; }',
+    '  if (routeEnd) { map.removeLayer(routeEnd); routeEnd = null; }',
+    '}',
+    // A real road route, drawn the way his reference apps draw one: a soft white
+    // casing under a solid teal line with rounded ends, a start dot and the
+    // destination pin. Fewer than two points means no line at all.
+    'function setRoute(points, ends){',
+    '  var latlngs = (points || []).filter(function(p){ return p && typeof p.lat === "number" && typeof p.lng === "number"; })',
+    '    .map(function(p){ return [p.lat, p.lng]; });',
+    '  if (latlngs.length < 2) { clearRoute(); return; }',
+    '  if (!routeCase) { routeCase = L.polyline(latlngs, {color:"#FFFFFF", weight:9, opacity:0.95, lineCap:"round", lineJoin:"round", interactive:false}).addTo(map); }',
+    '  else { routeCase.setLatLngs(latlngs); }',
+    '  if (!routeLine) { routeLine = L.polyline(latlngs, {color:"#0F766E", weight:5, opacity:1, lineCap:"round", lineJoin:"round", interactive:false}).addTo(map); }',
+    '  else { routeLine.setLatLngs(latlngs); }',
+    '  routeCase.bringToBack();',
+    '  if (ends) {',
+    '    var first = latlngs[0], last = latlngs[latlngs.length - 1];',
+    '    if (!routeStart) { routeStart = L.circleMarker(first, {radius:7, color:"#FFFFFF", weight:3, fillColor:"#0F766E", fillOpacity:1, interactive:false}).addTo(map); }',
+    '    else { routeStart.setLatLng(first); }',
+    '    if (!routeEnd) { routeEnd = L.marker(last, {icon: endPinIcon(), interactive:false}).addTo(map); }',
+    '    else { routeEnd.setLatLng(last); }',
+    '  } else {',
+    '    if (routeStart) { map.removeLayer(routeStart); routeStart = null; }',
+    '    if (routeEnd) { map.removeLayer(routeEnd); routeEnd = null; }',
     '  }',
-    '  if (routeLine) { routeLine.setLatLngs(latlngs); }',
-    '  else { routeLine = L.polyline(latlngs, {color: "#0F766E", weight: 4, opacity: 0.8}).addTo(map); }',
     '}',
     'function onMessage(event){',
     '  var payload = event && event.data;',
@@ -123,7 +151,7 @@ function buildHtml({ lat, lng, zoom, interactive }) {
     '  try { msg = JSON.parse(payload); } catch (e) { return; }',
     '  if (!msg || !msg.type) return;',
     '  if (msg.type === "markers") setMarkers(msg.markers);',
-    '  if (msg.type === "route") setRoute(msg.route);',
+    '  if (msg.type === "route") setRoute(msg.route, msg.ends !== false);',
     '  if (msg.type === "fit") fitTo(msg.points);',
     '  if (msg.type === "center" && msg.center) map.setView([msg.center.lat, msg.center.lng], msg.zoom || map.getZoom());',
     '}',
@@ -143,6 +171,9 @@ export default function LiveMap({
   zoom = DEFAULT_ZOOM,
   markers = [],
   route = [],
+  // Whether the route draws its own start dot and destination pin. The ride
+  // screens already have labelled pickup/drop markers, so they turn this off.
+  routeEnds = true,
   fit = [],
   onTap,
   onMarkerTap,
@@ -169,8 +200,8 @@ export default function LiveMap({
 
   useEffect(() => {
     if (!ready) return;
-    send({ type: 'route', route });
-  }, [ready, JSON.stringify(route)]);
+    send({ type: 'route', route, ends: routeEnds });
+  }, [ready, JSON.stringify(route), routeEnds]);
 
   // Keep every driver in frame instead of leaving them outside a fixed zoom.
   // The fit is keyed on which markers exist, not on where they are, so drivers

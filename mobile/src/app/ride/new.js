@@ -236,6 +236,7 @@ export default function NewRideScreen() {
           height={mapHeight}
           markers={markers}
           route={routeInfo.points}
+          routeEnds={false}
           fit={[...driverMarkers, ...(pickup?.lat ? [pickup] : []), ...(drop?.lat ? [drop] : [])]}
           center={pickup?.lat ? { lat: pickup.lat, lng: pickup.lng } : FUWWAH}
           zoom={15}

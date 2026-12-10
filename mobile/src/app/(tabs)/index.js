@@ -17,6 +17,7 @@ import Photo from '../../components/Photo';
 import { Empty, ErrorNote, SkeletonList, Txt } from '../../components/ui';
 import { getProviders } from '../../lib/api';
 import { haversineKm } from '../../lib/format';
+import { fetchRoute } from '../../lib/route';
 import { useAuth } from '../../lib/auth';
 import { useCart } from '../../lib/cart';
 import { COLORS, FONTS, FUWWAH, RADIUS, SPACE, VEHICLES } from '../../lib/constants';
@@ -31,15 +32,6 @@ const ELEV = {
   shadowRadius: 16,
   shadowOffset: { width: 0, height: 6 },
 };
-
-// The tuk-tuk card is a preview of the trip, not a booking, so the line is a
-// short hand-drawn hop through the town instead of a network routing call.
-const PREVIEW_ROUTE = [
-  { lat: 31.2012, lng: 30.5451 },
-  { lat: 31.2031, lng: 30.5468 },
-  { lat: 31.2049, lng: 30.5488 },
-  { lat: 31.2063, lng: 30.5507 },
-];
 
 const FILTERS = [
   { key: 'all', label: 'الكل', href: '/search' },
@@ -61,6 +53,7 @@ export default function HomeScreen() {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
   const [tappedDriver, setTappedDriver] = useState(null);
+  const [homeRoute, setHomeRoute] = useState([]);
 
   const { markers } = useNearbyDrivers();
 
@@ -110,6 +103,48 @@ export default function HomeScreen() {
     const metres = markers.map((marker) => haversineKm(FUWWAH, marker) * 1000);
     return Math.round(Math.min(...metres));
   }, [markers]);
+
+  // The captain the card is talking about, picked the same way the distance is,
+  // so the line on the map starts where the number says it starts.
+  const nearestDriver = useMemo(() => {
+    if (!markers.length) return null;
+    let best = null;
+    for (const marker of markers) {
+      const km = haversineKm(FUWWAH, marker);
+      if (!best || km < best.km) best = { marker, km };
+    }
+    return best ? best.marker : null;
+  }, [markers]);
+
+  // A real road route from that captain to the town centre, the same routing the
+  // ride screen uses. The start is rounded to about a hundred metres so a
+  // captain creeping along does not hammer the routing server on every tick; if
+  // routing fails there is no line, because a straight hop across the blocks
+  // reads as a broken map.
+  const routeFrom = useMemo(
+    () =>
+      nearestDriver && typeof nearestDriver.lat === 'number'
+        ? {
+            lat: Number(nearestDriver.lat.toFixed(3)),
+            lng: Number(nearestDriver.lng.toFixed(3)),
+          }
+        : null,
+    [nearestDriver?.lat, nearestDriver?.lng],
+  );
+
+  useEffect(() => {
+    if (!routeFrom) {
+      setHomeRoute([]);
+      return undefined;
+    }
+    let cancelled = false;
+    fetchRoute(routeFrom, { lat: FUWWAH.lat, lng: FUWWAH.lng }).then((result) => {
+      if (!cancelled) setHomeRoute(result.points);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [routeFrom?.lat, routeFrom?.lng]);
 
   // Tile prices come from the providers themselves, not from typing a number
   // into the design: the cheapest delivery fee per type, and the cheapest
@@ -279,8 +314,8 @@ export default function HomeScreen() {
           <LiveMap
             height={296}
             markers={markers}
-            route={PREVIEW_ROUTE}
-            fit={PREVIEW_ROUTE}
+            route={homeRoute}
+            fit={[...markers, { id: 'home-origin', ...FUWWAH }]}
             center={FUWWAH}
             zoom={14}
             interactive={false}

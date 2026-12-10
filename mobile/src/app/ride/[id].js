@@ -191,6 +191,7 @@ export default function RideScreen() {
           height={250}
           markers={markers}
           route={routeInfo.points}
+          routeEnds={false}
           center={
             driverPoint
               ? { lat: driverPoint.lat, lng: driverPoint.lng }

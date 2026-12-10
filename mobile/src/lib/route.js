@@ -1,39 +1,28 @@
-// Road routes for the ride screens.
+// Road routes for the home card and the ride screens.
 //
 // The map draws whatever polyline it is given, so the only thing that matters
-// here is asking OSRM for the driving line between two points and falling back
-// to a straight line when the public demo server is slow, rate limited or
-// offline. Results are cached by rounded coordinates, so re-rendering the same
-// pickup/drop pair never hits the network twice.
+// here is asking a real router for the driving line between two points. Two
+// public OSRM servers are tried in order; if both fail the result carries no
+// points at all and the map draws no line, because a straight line across town
+// reads as a broken route. Results are cached by rounded coordinates, so
+// re-rendering the same pickup/drop pair never hits the network twice.
 
-const OSRM = 'https://router.project-osrm.org/route/v1/driving';
+const OSRM_ENDPOINTS = [
+  'https://router.project-osrm.org/route/v1/driving',
+  // FOSSGIS runs the same OSRM software for OpenStreetMap.de; it is the backup
+  // for when the demo server is rate limited or down.
+  'https://routing.openstreetmap.de/routed-car/route/v1/driving',
+];
 
 const cache = new Map();
 const MAX_CACHE = 60;
-
-function straightLine(from, to) {
-  return [
-    { lat: from.lat, lng: from.lng },
-    { lat: to.lat, lng: to.lng },
-  ];
-}
 
 function keyFor(from, to) {
   return `${from.lat.toFixed(5)},${from.lng.toFixed(5)}>${to.lat.toFixed(5)},${to.lng.toFixed(5)}`;
 }
 
-// Returns { points, distanceM, durationS, source } where source is
-// 'osrm' or 'straight'.
-export async function fetchRoute(from, to, { timeoutMs = 7000 } = {}) {
-  if (!from?.lat || !from?.lng || !to?.lat || !to?.lng) {
-    return { points: [], distanceM: 0, durationS: 0, source: 'none' };
-  }
-
-  const key = keyFor(from, to);
-  const cached = cache.get(key);
-  if (cached) return cached;
-
-  const url = `${OSRM}/${from.lng},${from.lat};${to.lng},${to.lat}?overview=full&geometries=geojson`;
+async function ask(endpoint, from, to, timeoutMs) {
+  const url = `${endpoint}/${from.lng},${from.lat};${to.lng},${to.lat}?overview=full&geometries=geojson`;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -45,21 +34,42 @@ export async function fetchRoute(from, to, { timeoutMs = 7000 } = {}) {
     const coordinates = route?.geometry?.coordinates;
     if (!Array.isArray(coordinates) || coordinates.length < 2) throw new Error('OSRM: no geometry');
 
-    const result = {
+    return {
       // GeoJSON is [lng, lat]; the map wants {lat, lng}.
       points: coordinates.map(([lng, lat]) => ({ lat, lng })),
       distanceM: Number(route.distance) || 0,
       durationS: Number(route.duration) || 0,
       source: 'osrm',
     };
-    if (cache.size >= MAX_CACHE) cache.clear();
-    cache.set(key, result);
-    return result;
-  } catch {
-    return { points: straightLine(from, to), distanceM: 0, durationS: 0, source: 'straight' };
   } finally {
     clearTimeout(timer);
   }
+}
+
+// Returns { points, distanceM, durationS, source } where source is 'osrm' or
+// 'none'. An empty points array means no line is drawn.
+export async function fetchRoute(from, to, { timeoutMs = 7000 } = {}) {
+  if (!from?.lat || !from?.lng || !to?.lat || !to?.lng) {
+    return { points: [], distanceM: 0, durationS: 0, source: 'none' };
+  }
+
+  const key = keyFor(from, to);
+  const cached = cache.get(key);
+  if (cached) return cached;
+
+  for (const endpoint of OSRM_ENDPOINTS) {
+    try {
+      const result = await ask(endpoint, from, to, timeoutMs);
+      if (cache.size >= MAX_CACHE) cache.clear();
+      cache.set(key, result);
+      return result;
+    } catch {
+      // Try the next router. The empty result is deliberately not cached, so a
+      // later render can still get a real line once the server is back.
+    }
+  }
+
+  return { points: [], distanceM: 0, durationS: 0, source: 'none' };
 }
 
 export function formatDistance(meters) {
