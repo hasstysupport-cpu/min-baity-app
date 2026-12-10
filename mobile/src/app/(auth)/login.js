@@ -1,6 +1,6 @@
 import { Link } from 'expo-router';
 import { useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import Button from '../../components/Button';
 import Field from '../../components/Field';
@@ -15,7 +15,15 @@ const SCENE = require('../../../assets/images/login-scene.png');
 // His own logo, background removed, bundled at 480px so it stays small.
 const LOGO = require('../../../assets/images/logo.png');
 
+// The scene is drawn at 840x430. Its height is worked out from the window width
+// so the whole picture fits the screen edge to edge and nothing is ever cropped,
+// on a short phone or a tall one.
+const SCENE_W = 840;
+const SCENE_H = 430;
+
 export default function LoginScreen() {
+  const { width } = useWindowDimensions();
+  const sceneHeight = Math.round((width * SCENE_H) / SCENE_W);
   const { signIn } = useAuth();
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
@@ -72,8 +80,14 @@ export default function LoginScreen() {
             </Txt>
           </View>
 
-          {/* His street scene, full bleed, sitting on the road the card rests on. */}
-          <Image source={SCENE} style={styles.scene} resizeMode="contain" />
+          {/* His scene, edge to edge, sitting on the road the card rests on.
+              Explicit width and height: an aspect ratio alone was being ignored
+              on his phone, so the picture blew up and lost its edges. */}
+          <Image
+            source={SCENE}
+            style={[styles.scene, { width, height: sceneHeight }]}
+            resizeMode="contain"
+          />
 
           <View style={styles.card}>
             {!isConfigured ? (
@@ -136,7 +150,7 @@ const styles = StyleSheet.create({
     paddingBottom: SPACE.xxl,
   },
   brand: { alignItems: 'center', paddingHorizontal: SPACE.xl },
-  scene: { width: '100%', aspectRatio: 840 / 430, marginTop: SPACE.lg },
+  scene: { marginTop: SPACE.lg, alignSelf: 'center' },
   card: {
     backgroundColor: COLORS.card,
     borderRadius: RADIUS.lg,
