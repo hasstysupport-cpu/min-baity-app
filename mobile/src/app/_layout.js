@@ -47,7 +47,7 @@ function RootNavigator({ rtlNeedsRestart }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: COLORS.bg }}>
-      {rtlNeedsRestart && segments[0] !== '(auth)' ? (
+      {__DEV__ && rtlNeedsRestart && segments[0] !== '(auth)' ? (
         <View
           style={{
             backgroundColor: COLORS.warnSoft,

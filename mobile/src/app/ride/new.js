@@ -70,7 +70,7 @@ export default function NewRideScreen() {
   );
   const [pickup, setPickup] = useState(null);
   const [drop, setDrop] = useState(null);
-  const [price, setPrice] = useState(VEHICLES[0].base + 5);
+  const [price, setPrice] = useState(VEHICLES[0].base);
   const [error, setError] = useState('');
   const [locating, setLocating] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -87,7 +87,7 @@ export default function NewRideScreen() {
 
   useEffect(() => {
     const chosen = VEHICLES.find((item) => item.id === vehicle);
-    setPrice(chosen ? chosen.base + 5 : 20);
+    setPrice(chosen ? chosen.base : VEHICLES[0].base);
   }, [vehicle]);
 
   const useMyLocation = async () => {
@@ -211,7 +211,7 @@ export default function NewRideScreen() {
     key: item.id,
     label: item.id === 'tuktuk' ? 'توك توك عادي' : item.label,
     hint: item.hint,
-    price: item.base + 5,
+    price: item.base,
     icon: item.id === 'tuktuk' ? 'car-sport' : 'car',
     onPress: () => setVehicle(item.id),
     selected: vehicle === item.id,
@@ -324,30 +324,33 @@ export default function NewRideScreen() {
           contentContainerStyle={{ paddingBottom: SPACE.sm }}
         >
           <View style={styles.sheetHead}>
-          <View style={styles.distanceChip}>
-            <Txt size={11} weight="semi" color={COLORS.accent}>
-              {routeInfo.points.length > 1
-                ? [formatDistance(routeInfo.distanceM), formatDuration(routeInfo.durationS)]
-                    .filter(Boolean)
-                    .join(' · ')
-                : 'اختار الوصول'}
-            </Txt>
-          </View>
           <Txt size={16} weight="bold">
             اختار الخدمة اللي تناسبك
           </Txt>
-        </View>
 
-        <Pressable onPress={useMyLocation} style={styles.locateRow}>
-          {locating ? (
-            <ActivityIndicator size="small" color={COLORS.accent} />
-          ) : (
-            <Icon name="navigate" size={15} color={COLORS.accent} />
-          )}
-          <Txt size={12} weight="semi" color={COLORS.accent}>
-            استخدم موقعي الحالي
-          </Txt>
-        </Pressable>
+          <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+            <Pressable onPress={useMyLocation} style={styles.distanceChip}>
+              {locating ? (
+                <ActivityIndicator size="small" color={COLORS.accent} />
+              ) : (
+                <Icon name="navigate" size={12} color={COLORS.accent} />
+              )}
+              <Txt size={11} weight="semi" color={COLORS.accent}>
+                موقعي
+              </Txt>
+            </Pressable>
+
+            <View style={styles.distanceChip}>
+              <Txt size={11} weight="semi" color={COLORS.accent}>
+                {routeInfo.points.length > 1
+                  ? [formatDistance(routeInfo.distanceM), formatDuration(routeInfo.durationS)]
+                      .filter(Boolean)
+                      .join(' · ')
+                  : 'اختار الوصول'}
+              </Txt>
+            </View>
+          </View>
+        </View>
 
         {serviceRows.map((row) => (
           <Pressable
@@ -520,18 +523,13 @@ const styles = StyleSheet.create({
     marginBottom: SPACE.sm,
   },
   distanceChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     backgroundColor: COLORS.tealSoft,
     borderRadius: RADIUS.pill,
     paddingHorizontal: SPACE.sm,
-    paddingVertical: 5,
-  },
-  locateRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: 5,
     paddingVertical: 6,
-    marginBottom: 2,
   },
 
   serviceRow: {

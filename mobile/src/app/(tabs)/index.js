@@ -18,7 +18,7 @@ import { Empty, ErrorNote, SkeletonList, Txt } from '../../components/ui';
 import { getProviders } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { useCart } from '../../lib/cart';
-import { COLORS, FONTS, FUWWAH, RADIUS, SPACE } from '../../lib/constants';
+import { COLORS, FONTS, FUWWAH, RADIUS, SPACE, VEHICLES } from '../../lib/constants';
 import { useNearbyDrivers } from '../../lib/useNearbyDrivers';
 
 const APP_MARK = require('../../../assets/images/app-mark.png');
@@ -98,8 +98,39 @@ export default function HomeScreen() {
     [providers],
   );
 
-  const cheapestTuktuk = 12;
+  // One fare source for the whole app: the vehicle table. The card and the
+  // ride screen read the same number, so they cannot drift apart.
+  const tuktukBase = (VEHICLES.find((item) => item.id === 'tuktuk') || VEHICLES[0]).base;
   const nearest = markers.length;
+
+  // Tile prices come from the providers themselves, not from typing a number
+  // into the design: the cheapest delivery fee per type, and the cheapest
+  // starting price for the craftsmen.
+  const tileNotes = useMemo(() => {
+    const cheapestFee = (type) => {
+      const fees = providers
+        .filter((row) => row.type === type && Number(row.delivery_fee) > 0)
+        .map((row) => Number(row.delivery_fee));
+      return fees.length ? Math.min(...fees) : null;
+    };
+    const cheapestStart = () => {
+      const prices = providers
+        .filter((row) => row.type === 'craftsman' && Number(row.base_price) > 0)
+        .map((row) => Number(row.base_price));
+      return prices.length ? Math.min(...prices) : null;
+    };
+
+    const restaurantFee = cheapestFee('restaurant');
+    const shopFee = cheapestFee('shop');
+    const craftStart = cheapestStart();
+
+    return {
+      tuktuk: `من ${tuktukBase} ج.م`,
+      restaurant: restaurantFee ? `توصيل ${restaurantFee}` : '',
+      shop: shopFee ? `توصيل ${shopFee}` : '',
+      craftsman: craftStart ? `من ${craftStart} ج.م` : '',
+    };
+  }, [providers, tuktukBase]);
 
   // "Cheapest" is a real fact from the data, not decoration: the card that
   // carries the badge is the one with the lowest minimum order on screen.
@@ -114,7 +145,7 @@ export default function HomeScreen() {
   const tiles = [
     {
       label: 'توك توك',
-      note: `من ${cheapestTuktuk} ج.م`,
+      note: tileNotes.tuktuk,
       icon: 'car-sport-outline',
       tint: COLORS.orangeSoft,
       ink: COLORS.orangeDeep,
@@ -122,7 +153,7 @@ export default function HomeScreen() {
     },
     {
       label: 'أكل',
-      note: 'توصيل 10',
+      note: tileNotes.restaurant,
       icon: 'fast-food-outline',
       tint: COLORS.orangeSoft,
       ink: COLORS.orangeDeep,
@@ -130,7 +161,7 @@ export default function HomeScreen() {
     },
     {
       label: 'ماركت',
-      note: 'توصيل 10',
+      note: tileNotes.shop,
       icon: 'basket-outline',
       tint: COLORS.tealSoft,
       ink: COLORS.accent,
@@ -138,7 +169,7 @@ export default function HomeScreen() {
     },
     {
       label: 'حرفيين',
-      note: 'توصيل 15',
+      note: tileNotes.craftsman,
       icon: 'construct-outline',
       tint: COLORS.tealSoft,
       ink: COLORS.accent,
@@ -281,7 +312,7 @@ export default function HomeScreen() {
 
             <View style={{ alignItems: 'center', marginHorizontal: SPACE.sm }}>
               <Txt size={17} weight="bold" color={COLORS.ink}>
-                {cheapestTuktuk}
+                {tuktukBase}
               </Txt>
               <Txt size={10} color={COLORS.muted}>
                 ج.م
@@ -321,11 +352,13 @@ export default function HomeScreen() {
               <Txt size={12} weight="semi" align="center" style={{ marginTop: 6 }}>
                 {tile.label}
               </Txt>
-              <View style={styles.tileNote}>
-                <Txt size={10} weight="semi" color={COLORS.orangeDeep}>
-                  {tile.note}
-                </Txt>
-              </View>
+              {tile.note ? (
+                <View style={styles.tileNote}>
+                  <Txt size={10} weight="semi" color={COLORS.orangeDeep}>
+                    {tile.note}
+                  </Txt>
+                </View>
+              ) : null}
             </Pressable>
           ))}
         </View>

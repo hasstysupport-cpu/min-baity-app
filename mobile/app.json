@@ -55,6 +55,13 @@
         {
           "photosPermission": "بنحتاج الصور علشان تضيف صورة للمنتج أو المحل."
         }
+      ],
+      [
+        "expo-localization",
+        {
+          "forcesRTL": true,
+          "supportsRTL": true
+        }
       ]
     ],
     "extra": {}
