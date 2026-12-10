@@ -23,19 +23,27 @@ export const COLORS = {
   warnSoft: '#FDF3E7',
   ok: '#067647',
   okSoft: '#E7F5EC',
+  // The second half of his logo: the amber that carries every action button in
+  // the approved screens.
+  orange: '#F7941D',
+  orangeDeep: '#E07C0B',
+  orangeSoft: '#FDF0DC',
+  tealDeep: '#0B4F4A',
+  tealSoft: '#E6F4F1',
 };
 
 export const RADIUS = { sm: 10, md: 14, lg: 20, pill: 999 };
 export const SPACE = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 };
 
-// One family for the whole app: IBM Plex Sans Arabic, bundled in
-// assets/fonts and loaded in app/_layout.js before the first paint. Every
-// text style asks for a weight by name, so nothing falls back to a system face.
+// One family for the whole app: Cairo, the face his approved screens are drawn
+// in. Bundled in assets/fonts and loaded in app/_layout.js before the first
+// paint. Every text style asks for a weight by name, so nothing falls back to a
+// system face.
 export const FONTS = {
-  regular: 'IBMPlexSansArabic-Regular',
-  medium: 'IBMPlexSansArabic-Medium',
-  semi: 'IBMPlexSansArabic-SemiBold',
-  bold: 'IBMPlexSansArabic-Bold',
+  regular: 'Cairo-Regular',
+  medium: 'Cairo-Medium',
+  semi: 'Cairo-SemiBold',
+  bold: 'Cairo-Bold',
 };
 
 // Fuwwah centre, verified against OpenStreetMap (Nominatim, town "فوه").

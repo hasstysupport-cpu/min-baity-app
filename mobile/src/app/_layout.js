@@ -73,17 +73,17 @@ function RootNavigator({ rtlNeedsRestart }) {
 }
 
 export default function RootLayout() {
-  // IBM Plex Sans Arabic ships inside the app as four real weights, so the
+  // Cairo ships inside the app as four real weights, so the
   // first paint is already in the right face and nothing is fetched at runtime.
   const [fontsLoaded, fontError] = useFonts({
     // These keys ARE the family names React Native looks up, so they must match
     // the FONTS map in lib/constants.js character for character. They were
     // written with underscores here while every style asked for hyphens, so the
     // lookup missed and every screen fell back to the device font.
-    'IBMPlexSansArabic-Regular': require('../../assets/fonts/IBMPlexSansArabic-Regular.ttf'),
-    'IBMPlexSansArabic-Medium': require('../../assets/fonts/IBMPlexSansArabic-Medium.ttf'),
-    'IBMPlexSansArabic-SemiBold': require('../../assets/fonts/IBMPlexSansArabic-SemiBold.ttf'),
-    'IBMPlexSansArabic-Bold': require('../../assets/fonts/IBMPlexSansArabic-Bold.ttf'),
+    'Cairo-Regular': require('../../assets/fonts/Cairo-Regular.ttf'),
+    'Cairo-Medium': require('../../assets/fonts/Cairo-Medium.ttf'),
+    'Cairo-SemiBold': require('../../assets/fonts/Cairo-SemiBold.ttf'),
+    'Cairo-Bold': require('../../assets/fonts/Cairo-Bold.ttf'),
   });
   const [rtlNeedsRestart, setRtlNeedsRestart] = useState(false);
 
