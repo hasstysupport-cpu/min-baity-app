@@ -16,6 +16,7 @@ import LiveMap from '../../components/LiveMap';
 import Photo from '../../components/Photo';
 import { Empty, ErrorNote, SkeletonList, Txt } from '../../components/ui';
 import { getProviders } from '../../lib/api';
+import { haversineKm } from '../../lib/format';
 import { useAuth } from '../../lib/auth';
 import { useCart } from '../../lib/cart';
 import { COLORS, FONTS, FUWWAH, RADIUS, SPACE, VEHICLES } from '../../lib/constants';
@@ -102,6 +103,13 @@ export default function HomeScreen() {
   // ride screen read the same number, so they cannot drift apart.
   const tuktukBase = (VEHICLES.find((item) => item.id === 'tuktuk') || VEHICLES[0]).base;
   const nearest = markers.length;
+
+  // The card says how far the closest captain actually is. No row, no number.
+  const nearestMetres = useMemo(() => {
+    if (!markers.length) return null;
+    const metres = markers.map((marker) => haversineKm(FUWWAH, marker) * 1000);
+    return Math.round(Math.min(...metres));
+  }, [markers]);
 
   // Tile prices come from the providers themselves, not from typing a number
   // into the design: the cheapest delivery fee per type, and the cheapest
@@ -303,10 +311,14 @@ export default function HomeScreen() {
 
             <View style={{ flex: 1, alignItems: 'flex-end' }}>
               <Txt size={14} weight="bold">
-                توك توك · 4 دقايق
+                توك توك
               </Txt>
-              <Txt size={11} color={COLORS.muted} style={{ marginTop: 1 }}>
-                {tappedDriver?.label || 'أقرب سواق على 600 متر'}
+              <Txt size={11} color={COLORS.muted} style={{ marginTop: 1 }} numberOfLines={1}>
+                {tappedDriver?.label
+                  ? tappedDriver.label
+                  : nearestMetres
+                    ? `أقرب سواق على ${nearestMetres} متر`
+                    : 'مفيش سواق متاح دلوقتي'}
               </Txt>
             </View>
 
