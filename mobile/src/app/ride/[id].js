@@ -14,6 +14,7 @@ import LiveMap from '../../components/LiveMap';
 import { ErrorNote, Txt } from '../../components/ui';
 import { cancelRide, getDriverLocation, getRide, pingRide } from '../../lib/api';
 import { COLORS, FUWWAH, RADIUS, SPACE } from '../../lib/constants';
+import { realtimeChannel, supabase } from '../../lib/supabase';
 import { fetchRoute, formatDistance, formatDuration } from '../../lib/route';
 
 const STEPS = [
@@ -56,9 +57,21 @@ export default function RideScreen() {
 
   useEffect(() => {
     load();
-    const timer = setInterval(load, 5000);
-    return () => clearInterval(timer);
-  }, [load]);
+    // The captain accepting shows up here in under a second; the poll is only a
+    // fallback for a dropped socket.
+    const channel = realtimeChannel(`ride-${id}`)
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'rides', filter: `id=eq.${id}` },
+        () => load(),
+      )
+      .subscribe();
+    const timer = setInterval(load, 20000);
+    return () => {
+      clearInterval(timer);
+      supabase.removeChannel(channel);
+    };
+  }, [load, id]);
 
   // The trip's own road route: pickup to drop.
   useEffect(() => {

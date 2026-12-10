@@ -242,6 +242,18 @@ function driverFlow() {
   }
   sleep(7000);
   shot('23-driver-online');
+
+  // The request the customer placed a minute ago in this same run: accept it and
+  // walk the trip states, which is the whole loop in one pass.
+  if (tapText('استلم المشوار', { label: 'accept-ride', optional: true })) {
+    sleep(5000);
+    shot('24-driver-trip');
+    tapText('وصلت للعميل', { label: 'trip-arriving', optional: true });
+    sleep(4000);
+    shot('25-driver-arrived');
+  } else {
+    note('no open request reached the driver screen');
+  }
 }
 
 function rideFlow() {

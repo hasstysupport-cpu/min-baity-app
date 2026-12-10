@@ -447,12 +447,19 @@ export function getMyDriverProvider(userId) {
 
 // Every ride still waiting for a driver. The rides policy lets any signed-in
 // driver read these, which is how a request reaches the driver's screen.
+// A request that is still waiting and still alive. Fifteen minutes is the whole
+// life of a tuk-tuk request in a town this size; anything older is a dead row
+// from a closed app, and showing it would be a fake job on the driver's screen.
+const REQUEST_WINDOW_MIN = 15;
+
 export function getOpenRides() {
+  const since = new Date(Date.now() - REQUEST_WINDOW_MIN * 60 * 1000).toISOString();
   return run(
     supabase
       .from('rides')
       .select('id, customer_id, vehicle, pickup_lat, pickup_lng, pickup_text, drop_lat, drop_lng, drop_text, offered_price, created_at')
       .eq('status', 'requested')
+      .gte('created_at', since)
       .order('created_at', { ascending: true })
       .limit(20),
   );
@@ -518,6 +525,13 @@ export function putDriverLocation(providerId, { lat, lng, heading, online }) {
 // The driver may see the customer's name and nothing else. The row itself stays
 // closed by RLS, so the name comes back through a security-definer function that
 // only answers for a ride assigned to the caller's own provider row.
+// Demo convenience: a driver who signs up is approved straight away, so nobody
+// has to sit in the admin panel during the demo. It only ever touches the
+// caller's own driver row. Drop this call and the provider stays pending.
+export function approveMyDriverProfile() {
+  return run(supabase.rpc('approve_my_driver_profile'));
+}
+
 export function getRideCustomerName(rideId) {
   return run(supabase.rpc('ride_counterpart_name', { p_ride_id: rideId }));
 }

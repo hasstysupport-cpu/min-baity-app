@@ -23,6 +23,7 @@ import {
 } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { COLORS, FUWWAH, RADIUS, SPACE } from '../../lib/constants';
+import { realtimeChannel, supabase } from '../../lib/supabase';
 import { haversineKm } from '../../lib/format';
 
 const LOGO = require('../../../assets/images/logo.png');
@@ -109,8 +110,19 @@ export default function DriverHome() {
 
   useEffect(() => {
     load();
-    const timer = setInterval(load, 8000);
-    return () => clearInterval(timer);
+    // Realtime is the path that matters: a request lands on this screen the
+    // moment the customer sends it. The slower poll is only there in case the
+    // socket drops on a bad connection.
+    const channel = realtimeChannel('driver-requests')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'rides' }, () => {
+        load();
+      })
+      .subscribe();
+    const timer = setInterval(load, 30000);
+    return () => {
+      clearInterval(timer);
+      supabase.removeChannel(channel);
+    };
   }, [load]);
 
   // --- publishing his position while he is online ------------------------

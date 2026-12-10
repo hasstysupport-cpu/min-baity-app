@@ -123,6 +123,24 @@ async function loadBotCustomers() {
   botCustomerIds = new Set((data || []).map((row) => row.id));
 }
 
+// A request nobody took is dead after fifteen minutes. Without this sweep the
+// table fills with old requests that would show up as fake jobs on a driver's
+// screen.
+async function expireStaleRequests() {
+  const cutoff = new Date(now() - 15 * 60 * 1000).toISOString();
+  const { data, error } = await supabase
+    .from('rides')
+    .update({ status: 'cancelled' })
+    .eq('status', 'requested')
+    .lt('created_at', cutoff)
+    .select('id');
+  if (error) {
+    log('could not expire stale requests:', error.message);
+    return;
+  }
+  if ((data || []).length > 0) log(`expired ${data.length} stale request(s)`);
+}
+
 async function findNewRides() {
   if (!botCustomerIds) await loadBotCustomers();
   const since = new Date(now() - LOOKBACK_MS).toISOString();
@@ -579,6 +597,7 @@ async function main() {
     const started = now();
 
     try {
+      await expireStaleRequests();
       await findNewRides();
 
       for (const [rideId, dueAt] of offerQueue) {

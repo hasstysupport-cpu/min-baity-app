@@ -6,6 +6,7 @@ import Button from '../../components/Button';
 import Field from '../../components/Field';
 import { ErrorNote, Txt } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
+import { approveMyDriverProfile } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
 import { COLORS, EGYPT_PHONE, MIN_PASSWORD, SPACE } from '../../lib/constants';
 
@@ -64,6 +65,7 @@ export default function RegisterScreen() {
             base_price: 15,
             is_bot: false,
           });
+          await approveMyDriverProfile().catch(() => null);
           router.replace('/driver');
           return;
         }
