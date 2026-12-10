@@ -1,130 +1,164 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import Screen from '../../components/Screen';
-import { Card, Divider, Row, Txt } from '../../components/ui';
-import { getMyProvider } from '../../lib/api';
+import Icon from '../../components/Icon';
+import { Txt } from '../../components/ui';
+import { getMyDriverProvider } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { APP, COLORS, SPACE } from '../../lib/constants';
+import { APP, COLORS, RADIUS, SPACE } from '../../lib/constants';
 
-function LinkRow({ label, hint, onPress }) {
+const LOGO = require('../../../assets/images/logo.png');
+
+function LinkRow({ icon, label, hint, onPress, tone }) {
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [{ opacity: pressed ? 0.7 : 1 }]}>
-      <Row style={{ justifyContent: 'space-between', paddingVertical: SPACE.md }}>
-        <View style={{ flex: 1 }}>
-          <Txt size={15} weight="semi">
-            {label}
-          </Txt>
-          {hint ? (
-            <Txt size={12} color={COLORS.muted} style={{ marginTop: 2 }}>
-              {hint}
-            </Txt>
-          ) : null}
-        </View>
-        <Txt size={18} color={COLORS.faint}>
-          ‹
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}>
+      <View style={[styles.rowIcon, tone === 'accent' && { backgroundColor: COLORS.accentSoft }]}>
+        <Icon name={icon} size={17} color={tone === 'accent' ? COLORS.accent : COLORS.orange} />
+      </View>
+      <View style={{ flex: 1, alignItems: 'flex-end' }}>
+        <Txt size={14} weight="semi">
+          {label}
         </Txt>
-      </Row>
+        {hint ? (
+          <Txt size={11} color={COLORS.muted} style={{ marginTop: 2 }}>
+            {hint}
+          </Txt>
+        ) : null}
+      </View>
+      <Txt size={16} color={COLORS.faint}>
+        ‹
+      </Txt>
     </Pressable>
   );
 }
 
 export default function AccountScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { user, profile, signOut } = useAuth();
-  const [provider, setProvider] = useState(null);
+  const [driver, setDriver] = useState(null);
 
-  const loadProvider = useCallback(async () => {
+  const loadDriver = useCallback(async () => {
     if (!user?.id) return;
     try {
-      const row = await getMyProvider(user.id);
-      setProvider(row || null);
+      const row = await getMyDriverProvider(user.id);
+      setDriver(row || null);
     } catch {
-      setProvider(null);
+      setDriver(null);
     }
   }, [user?.id]);
 
   useEffect(() => {
-    loadProvider();
-  }, [loadProvider]);
+    loadDriver();
+  }, [loadDriver]);
 
   return (
-    <Screen title="حسابي" subtitle={APP.name_ar}>
-      <Card>
-        <Row style={{ gap: SPACE.md }}>
-          <View
-            style={{
-              width: 54,
-              height: 54,
-              borderRadius: 27,
-              backgroundColor: COLORS.accentSoft,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Txt size={22} color={COLORS.accent} weight="bold">
+    <View style={styles.root}>
+      <View style={[styles.header, { paddingTop: insets.top + SPACE.sm }]}>
+        <Image source={LOGO} style={styles.logo} resizeMode="contain" />
+      </View>
+
+      <View style={{ paddingHorizontal: SPACE.lg }}>
+        <View style={styles.card}>
+          <View style={styles.avatar}>
+            <Txt size={22} weight="bold" color={COLORS.orange}>
               {(profile?.full_name || '؟').slice(0, 1)}
             </Txt>
           </View>
-          <View style={{ flex: 1 }}>
+          <View style={{ flex: 1, alignItems: 'flex-end' }}>
             <Txt size={17} weight="bold">
               {profile?.full_name || 'مستخدم'}
             </Txt>
-            <Txt size={13} color={COLORS.muted} style={{ marginTop: 2 }}>
+            <Txt size={12} color={COLORS.muted} style={{ marginTop: 2 }}>
               {profile?.phone || user?.email || ''}
             </Txt>
           </View>
-        </Row>
-      </Card>
+        </View>
 
-      <Card style={{ marginTop: SPACE.lg, paddingVertical: SPACE.xs }}>
-        <LinkRow label="بياناتي" hint="الاسم ورقم الموبايل" onPress={() => router.push('/profile-edit')} />
-        <Divider style={{ marginVertical: 0 }} />
-        <LinkRow label="طلباتي" hint="طلبات ومشاوير وخدمات" onPress={() => router.push('/orders')} />
-        <Divider style={{ marginVertical: 0 }} />
-        <LinkRow label="السلة" hint="اللي محفوظ للطلب" onPress={() => router.push('/cart')} />
-      </Card>
+        <View style={[styles.card, { paddingVertical: SPACE.xs, marginTop: SPACE.md }]}>
+          <LinkRow icon="person-outline" label="بياناتي" hint="الاسم ورقم الموبايل" onPress={() => router.push('/profile-edit')} />
+          <View style={styles.divider} />
+          <LinkRow icon="car-outline" label="مشاويري" hint="كل مشوار وحالته" onPress={() => router.push('/orders')} />
+        </View>
 
-      <Card style={{ marginTop: SPACE.lg, paddingVertical: SPACE.xs }}>
-        {provider ? (
-          provider.status === 'approved' ? (
+        <View style={[styles.card, { paddingVertical: SPACE.xs, marginTop: SPACE.md }]}>
+          {driver ? (
             <LinkRow
-              label="وضع مقدم الخدمة"
-              hint={`${provider.name} — شغال`}
-              onPress={() => router.push('/panel')}
+              icon="flash"
+              label="وضع السواق"
+              hint={driver.status === 'approved' ? 'شغال، استلم مشاوير' : 'حسابك مستني تفعيل'}
+              tone="accent"
+              onPress={() => router.push('/driver')}
             />
           ) : (
             <LinkRow
-              label="طلبك كمقدم خدمة"
-              hint={provider.status === 'pending' ? 'مستني موافقة الإدارة' : 'موقوف مؤقتًا'}
-              onPress={() => router.push('/panel')}
+              icon="flash"
+              label="سجّل كسواق"
+              hint="استقبل مشاوير واكسب"
+              tone="accent"
+              onPress={() => router.push('/register?role=driver')}
             />
-          )
-        ) : (
-          <LinkRow
-            label="سجّل كمقدم خدمة"
-            hint="محل، مطعم، حرفي، مدرس، أو سواق"
-            onPress={() => router.push('/become-provider')}
-          />
-        )}
-      </Card>
+          )}
+        </View>
 
-      <Pressable
-        onPress={async () => {
-          await signOut();
-          router.replace('/login');
-        }}
-        style={{ marginTop: SPACE.xl, alignItems: 'center' }}
-      >
-        <Txt size={14} weight="semi" color={COLORS.danger}>
-          تسجيل خروج
+        <Pressable
+          onPress={async () => {
+            await signOut();
+            router.replace('/login');
+          }}
+          style={styles.signOut}
+        >
+          <Txt size={14} weight="semi" color={COLORS.danger}>
+            تسجيل خروج
+          </Txt>
+        </Pressable>
+
+        <Txt size={11} color={COLORS.faint} align="center" style={{ marginTop: SPACE.xl }}>
+          {APP.name_en} — نسخة تجريبية للمستثمرين
         </Txt>
-      </Pressable>
-
-      <Txt size={11} color={COLORS.faint} align="center" style={{ marginTop: SPACE.xl }}>
-        {APP.name_en} — نسخة تجريبية للمستثمرين
-      </Txt>
-    </Screen>
+      </View>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: COLORS.bg },
+  header: { paddingHorizontal: SPACE.lg, paddingBottom: SPACE.md },
+  logo: { width: 64, height: 44 },
+  card: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.md,
+    backgroundColor: COLORS.card,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    borderRadius: RADIUS.md,
+    padding: SPACE.md,
+  },
+  avatar: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: COLORS.orangeSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.md,
+    paddingVertical: SPACE.md,
+  },
+  rowIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 11,
+    backgroundColor: COLORS.orangeSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  divider: { height: 1, backgroundColor: COLORS.line },
+  signOut: { marginTop: SPACE.xl, alignItems: 'center' },
+});

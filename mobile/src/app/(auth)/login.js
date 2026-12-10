@@ -1,6 +1,6 @@
-import { Link } from 'expo-router';
+import { Link, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import Button from '../../components/Button';
 import Field from '../../components/Field';
@@ -9,22 +9,18 @@ import { useAuth } from '../../lib/auth';
 import { APP, COLORS, EGYPT_PHONE, MIN_PASSWORD, RADIUS, SPACE } from '../../lib/constants';
 import { isConfigured } from '../../lib/supabase';
 
-// His street illustration, cut out of the checkerboard plate and bundled, so the
-// first screen works with no connection.
-const SCENE = require('../../../assets/images/login-scene.png');
-// His own logo, background removed, bundled at 480px so it stays small.
+// His Flash lockup, on the black it was drawn on. No plate, no tint.
 const LOGO = require('../../../assets/images/logo.png');
 
-// The scene is drawn at 840x430. Its height is worked out from the window width
-// so the whole picture fits the screen edge to edge and nothing is ever cropped,
-// on a short phone or a tall one.
-const SCENE_W = 840;
-const SCENE_H = 430;
+const ROLES = [
+  { key: 'customer', label: 'عميل', hint: 'اطلب مشوار' },
+  { key: 'driver', label: 'سواق', hint: 'استلم مشاوير' },
+];
 
 export default function LoginScreen() {
-  const { width } = useWindowDimensions();
-  const sceneHeight = Math.round((width * SCENE_H) / SCENE_W);
+  const router = useRouter();
   const { signIn } = useAuth();
+  const [role, setRole] = useState('customer');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -45,6 +41,8 @@ export default function LoginScreen() {
     setBusy(true);
     try {
       await signIn(phone.trim(), password);
+      // The account's own role decides the screen; this only points the way in.
+      router.replace(role === 'driver' ? '/driver' : '/');
     } catch (caught) {
       const message = String(caught?.message || '');
       if (message.toLowerCase().includes('invalid login')) {
@@ -65,29 +63,17 @@ export default function LoginScreen() {
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-        {/* keyboardShouldPersistTaps: without it the first tap on دخول only closes
-            the keyboard, so the button looks dead on the very first screen anyone
-            sees. keyboardDismissMode lets a drag put the keyboard away. */}
         <ScrollView
           contentContainerStyle={styles.scroll}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
         >
           <View style={styles.brand}>
-            <Image source={LOGO} style={{ width: 150, height: 154 }} resizeMode="contain" />
-            <Txt size={15} align="center" color={COLORS.muted} style={{ marginTop: SPACE.sm }}>
+            <Image source={LOGO} style={styles.logo} resizeMode="contain" />
+            <Txt size={14} align="center" color={COLORS.muted} style={{ marginTop: SPACE.sm }}>
               {APP.tagline_ar}
             </Txt>
           </View>
-
-          {/* His scene, edge to edge, sitting on the road the card rests on.
-              Explicit width and height: an aspect ratio alone was being ignored
-              on his phone, so the picture blew up and lost its edges. */}
-          <Image
-            source={SCENE}
-            style={[styles.scene, { width, height: sceneHeight }]}
-            resizeMode="contain"
-          />
 
           <View style={styles.card}>
             {!isConfigured ? (
@@ -95,6 +81,29 @@ export default function LoginScreen() {
                 <ErrorNote message="محتاجين إعدادات Supabase. انسخ mobile/.env.example لـ mobile/.env وحط المفاتيح، وبعدها شغّل npx expo start --clear" />
               </View>
             ) : null}
+
+            <Txt size={12} color={COLORS.muted} style={{ marginBottom: SPACE.sm }}>
+              داخل كإيه؟
+            </Txt>
+            <View style={styles.roles}>
+              {ROLES.map((item) => {
+                const active = role === item.key;
+                return (
+                  <Pressable
+                    key={item.key}
+                    onPress={() => setRole(item.key)}
+                    style={[styles.role, active && styles.roleActive]}
+                  >
+                    <Txt size={14} weight="bold" color={active ? '#FFFFFF' : COLORS.muted}>
+                      {item.label}
+                    </Txt>
+                    <Txt size={10} color={active ? 'rgba(255,255,255,0.8)' : COLORS.faint}>
+                      {item.hint}
+                    </Txt>
+                  </Pressable>
+                );
+              })}
+            </View>
 
             <Field
               label="رقم الموبايل"
@@ -123,8 +132,8 @@ export default function LoginScreen() {
             />
 
             <View style={{ marginTop: SPACE.lg, alignItems: 'center', gap: SPACE.md }}>
-              <Link href="/register" asChild>
-                <Txt size={14} weight="semi" color={COLORS.accent}>
+              <Link href={`/register?role=${role}`} asChild>
+                <Txt size={14} weight="semi" color={COLORS.orange}>
                   معندكش حساب؟ سجّل
                 </Txt>
               </Link>
@@ -135,6 +144,10 @@ export default function LoginScreen() {
               </Link>
             </View>
           </View>
+
+          <Txt size={11} color={COLORS.faint} align="center" style={{ marginTop: SPACE.xl }}>
+            {APP.name_en} — نسخة تجريبية للمستثمرين
+          </Txt>
         </ScrollView>
       </KeyboardAvoidingView>
     </View>
@@ -145,22 +158,39 @@ const styles = StyleSheet.create({
   bg: { flex: 1, backgroundColor: COLORS.bg },
   scroll: {
     flexGrow: 1,
-    justifyContent: 'flex-end',
+    justifyContent: 'center',
     paddingTop: SPACE.xxl,
     paddingBottom: SPACE.xxl,
   },
   brand: { alignItems: 'center', paddingHorizontal: SPACE.xl },
-  scene: { marginTop: SPACE.lg, alignSelf: 'center' },
+  logo: { width: 260, height: 150 },
   card: {
     backgroundColor: COLORS.card,
     borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    borderColor: COLORS.line,
     padding: SPACE.lg,
-    marginHorizontal: SPACE.xl,
-    marginTop: -SPACE.md,
-    shadowColor: '#000000',
-    shadowOpacity: 0.18,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 8,
+    marginHorizontal: SPACE.lg,
+    marginTop: SPACE.xl,
+  },
+  roles: { flexDirection: 'row', gap: SPACE.sm, marginBottom: SPACE.lg },
+  role: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: SPACE.md,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    backgroundColor: COLORS.bg,
+    gap: 2,
+  },
+  roleActive: {
+    backgroundColor: COLORS.accent,
+    borderColor: COLORS.accent,
+    shadowColor: COLORS.accent,
+    shadowOpacity: 0.45,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 6,
   },
 });

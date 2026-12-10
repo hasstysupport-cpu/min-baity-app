@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "من بيتي",
+    "name": "Flash",
     "slug": "min-baity",
     "version": "1.0.0",
     "orientation": "portrait",
     "scheme": "minbaity",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
     "icon": "./assets/images/icon.png",
     "ios": {
       "supportsTablet": true,
@@ -19,7 +19,7 @@
       "package": "app.minbaity.demo",
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundColor": "#0F766E"
+        "backgroundColor": "#000000"
       },
       "permissions": [
         "ACCESS_COARSE_LOCATION",
@@ -32,15 +32,15 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#0F766E",
+          "backgroundColor": "#000000",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 96
+          "imageWidth": 128
         }
       ],
       [
         "expo-notifications",
         {
-          "color": "#0F766E",
+          "color": "#D92129",
           "defaultChannel": "default"
         }
       ],

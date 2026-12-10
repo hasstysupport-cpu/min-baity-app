@@ -8,7 +8,6 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 
 import { Txt } from '../components/ui';
 import { AuthProvider, useAuth } from '../lib/auth';
-import { CartProvider } from '../lib/cart';
 import { COLORS, SPACE } from '../lib/constants';
 import { setupRtl } from '../lib/rtl';
 
@@ -16,7 +15,7 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function RootNavigator({ rtlNeedsRestart }) {
   const insets = useSafeAreaInsets();
-  const { session, loading } = useAuth();
+  const { session, profile, loading } = useAuth();
   const segments = useSegments();
   const router = useRouter();
 
@@ -24,6 +23,7 @@ function RootNavigator({ rtlNeedsRestart }) {
     if (loading) return;
 
     const inAuthGroup = segments[0] === '(auth)';
+    const inDriver = segments[0] === 'driver';
 
     if (!session && !inAuthGroup) {
       router.replace('/login');
@@ -31,9 +31,16 @@ function RootNavigator({ rtlNeedsRestart }) {
     }
 
     if (session && inAuthGroup) {
-      router.replace('/');
+      router.replace(profile?.role === 'driver' ? '/driver' : '/');
+      return;
     }
-  }, [session, loading, segments, router]);
+
+    // A driver account lives on the driver screen, a customer on the tabs.
+    if (session && profile && !inAuthGroup) {
+      if (profile.role === 'driver' && !inDriver) router.replace('/driver');
+      if (profile.role !== 'driver' && inDriver) router.replace('/');
+    }
+  }, [session, profile, loading, segments, router]);
 
   if (loading) {
     return (
@@ -76,10 +83,6 @@ export default function RootLayout() {
   // Cairo ships inside the app as four real weights, so the
   // first paint is already in the right face and nothing is fetched at runtime.
   const [fontsLoaded, fontError] = useFonts({
-    // These keys ARE the family names React Native looks up, so they must match
-    // the FONTS map in lib/constants.js character for character. They were
-    // written with underscores here while every style asked for hyphens, so the
-    // lookup missed and every screen fell back to the device font.
     'Cairo-Regular': require('../../assets/fonts/Cairo-Regular.ttf'),
     'Cairo-Medium': require('../../assets/fonts/Cairo-Medium.ttf'),
     'Cairo-SemiBold': require('../../assets/fonts/Cairo-SemiBold.ttf'),
@@ -104,10 +107,8 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <AuthProvider>
-        <CartProvider>
-          <StatusBar style="dark" />
-          <RootNavigator rtlNeedsRestart={rtlNeedsRestart} />
-        </CartProvider>
+        <StatusBar style="light" />
+        <RootNavigator rtlNeedsRestart={rtlNeedsRestart} />
       </AuthProvider>
     </SafeAreaProvider>
   );

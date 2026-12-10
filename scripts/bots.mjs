@@ -109,7 +109,22 @@ async function notify(userIds, title, body, data = {}) {
 // rides
 // ---------------------------------------------------------------------------
 
+// The bot drivers fill the map and serve the bot customers, but a ride created
+// by a real person belongs to the real driver account. Without this, the bots
+// answered every request within seconds and the human driver never saw one.
+let botCustomerIds = null;
+
+async function loadBotCustomers() {
+  const { data, error } = await supabase.from('profiles').select('id').eq('is_bot', true).limit(2000);
+  if (error) {
+    log('could not read the bot customers:', error.message);
+    return;
+  }
+  botCustomerIds = new Set((data || []).map((row) => row.id));
+}
+
 async function findNewRides() {
+  if (!botCustomerIds) await loadBotCustomers();
   const since = new Date(now() - LOOKBACK_MS).toISOString();
 
   const { data, error } = await supabase
@@ -126,6 +141,7 @@ async function findNewRides() {
   }
 
   for (const ride of data || []) {
+    if (botCustomerIds && !botCustomerIds.has(ride.customer_id)) continue;
     if (!offerQueue.has(ride.id) && !handledRides.has(ride.id)) {
       const delay = OFFER_DELAY_MIN_MS + Math.random() * (OFFER_DELAY_MAX_MS - OFFER_DELAY_MIN_MS);
       offerQueue.set(ride.id, now() + delay);

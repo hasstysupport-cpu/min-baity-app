@@ -396,6 +396,17 @@ async function main() {
     isBot: false,
   });
 
+  const driverOwnerId = await ensureUser(supabase, {
+    ...DEMO_ACCOUNTS.driver,
+    isBot: false,
+  });
+
+  const { error: driverRoleError } = await supabase
+    .from('profiles')
+    .update({ role: 'driver' })
+    .eq('id', driverOwnerId);
+  if (driverRoleError) die('could not make the demo driver a driver', driverRoleError);
+
   const botCustomerIds = [];
   for (const customer of BOT_CUSTOMERS) {
     botCustomerIds.push(
@@ -408,7 +419,7 @@ async function main() {
     );
   }
 
-  console.log('  3 demo accounts + ' + botCustomerIds.length + ' bot customers');
+  console.log('  4 demo accounts + ' + botCustomerIds.length + ' bot customers');
   console.log('  ' + photoCount() + ' real photos resolved for this catalogue');
 
   // --- shops -------------------------------------------------------------
@@ -586,6 +597,33 @@ async function main() {
     providerCount += 1;
   }
   console.log('  ' + DRIVERS.length + ' drivers on the map');
+
+  // The demo driver account owns a provider row of its own, approved and not a
+  // bot, so the app can find it and the rides policies can check it.
+  const { data: existingDemoDriver } = await supabase
+    .from('providers')
+    .select('id')
+    .eq('owner_id', driverOwnerId)
+    .eq('type', 'driver')
+    .maybeSingle();
+
+  if (!existingDemoDriver) {
+    const { error: demoDriverError } = await supabase.from('providers').insert({
+      owner_id: driverOwnerId,
+      type: 'driver',
+      name: DEMO_ACCOUNTS.driver.fullName,
+      bio: 'توك توك، مشاوير داخل فوه.',
+      area_id: areaIds.get('مدينة فوه') ?? null,
+      phone: DEMO_ACCOUNTS.driver.phone,
+      status: 'approved',
+      vehicle_type: 'tuktuk',
+      base_price: 15,
+      rating: 5,
+      is_open: true,
+      is_bot: false,
+    });
+    if (demoDriverError) die('could not create the demo driver', demoDriverError);
+  }
 
   // --- bot heartbeat -----------------------------------------------------
   const { error: botError } = await supabase.from('bot_status').upsert(

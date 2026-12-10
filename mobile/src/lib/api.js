@@ -417,3 +417,90 @@ export function getPromos() {
       .order('sort'),
   );
 }
+
+// --- driver side -----------------------------------------------------------
+
+export function getMyDriverProvider(userId) {
+  return run(
+    supabase
+      .from('providers')
+      .select('id, owner_id, name, type, status, vehicle_type, phone, is_bot')
+      .eq('owner_id', userId)
+      .eq('type', 'driver')
+      .maybeSingle(),
+  );
+}
+
+// Every ride still waiting for a driver. The rides policy lets any signed-in
+// driver read these, which is how a request reaches the driver's screen.
+export function getOpenRides() {
+  return run(
+    supabase
+      .from('rides')
+      .select('id, customer_id, vehicle, pickup_lat, pickup_lng, pickup_text, drop_lat, drop_lng, drop_text, offered_price, created_at')
+      .eq('status', 'requested')
+      .order('created_at', { ascending: true })
+      .limit(20),
+  );
+}
+
+export function getDriverActiveRide(providerId) {
+  return run(
+    supabase
+      .from('rides')
+      .select('id, status, vehicle, pickup_lat, pickup_lng, pickup_text, drop_lat, drop_lng, drop_text, offered_price, final_price, customer_id, created_at')
+      .eq('driver_id', providerId)
+      .in('status', ['accepted', 'arriving', 'started'])
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  );
+}
+
+export function getDriverCompletedToday(providerId, sinceIso) {
+  return run(
+    supabase
+      .from('rides')
+      .select('id, final_price, offered_price, created_at')
+      .eq('driver_id', providerId)
+      .eq('status', 'completed')
+      .gte('created_at', sinceIso)
+      .limit(100),
+  );
+}
+
+export function acceptRideAsDriver(rideId, providerId, price) {
+  return run(
+    supabase
+      .from('rides')
+      .update({ status: 'accepted', driver_id: providerId, final_price: price })
+      .eq('id', rideId)
+      .eq('status', 'requested')
+      .select()
+      .maybeSingle(),
+  );
+}
+
+export function setRideStatus(rideId, status) {
+  return run(supabase.from('rides').update({ status }).eq('id', rideId).select().maybeSingle());
+}
+
+export function putDriverLocation(providerId, { lat, lng, heading, online }) {
+  return run(
+    supabase.from('driver_locations').upsert(
+      {
+        driver_id: providerId,
+        lat,
+        lng,
+        heading: heading ?? null,
+        is_online: online !== false,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'driver_id' },
+    ),
+  );
+}
+
+export function getProfileName(profileId) {
+  return run(supabase.from('profiles').select('id, full_name, phone').eq('id', profileId).maybeSingle());
+}

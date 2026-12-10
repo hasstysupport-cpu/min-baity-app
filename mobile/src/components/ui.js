@@ -134,6 +134,6 @@ const styles = StyleSheet.create({
   divider: { height: 1, backgroundColor: COLORS.line, marginVertical: SPACE.md },
   chip: { paddingHorizontal: SPACE.md, paddingVertical: 4, borderRadius: RADIUS.pill, alignSelf: 'flex-start' },
   empty: { paddingVertical: SPACE.xxl, paddingHorizontal: SPACE.lg, alignItems: 'center' },
-  skeleton: { backgroundColor: '#EFEAE3', borderRadius: RADIUS.sm },
+  skeleton: { backgroundColor: '#1E1E23', borderRadius: RADIUS.sm },
   loading: { paddingVertical: SPACE.xl, alignItems: 'center' },
 });

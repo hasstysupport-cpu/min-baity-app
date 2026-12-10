@@ -217,16 +217,6 @@ export default function NewRideScreen() {
     selected: vehicle === item.id,
   }));
 
-  serviceRows.push({
-    key: 'delivery',
-    label: 'توصيل طلب',
-    hint: 'اطلب من أي مطعم في فوه',
-    price: null,
-    icon: 'basket',
-    onPress: () => router.push('/search?type=restaurant'),
-    selected: false,
-  });
-
   const mapHeight = Math.round(winH * 0.48);
 
   return (

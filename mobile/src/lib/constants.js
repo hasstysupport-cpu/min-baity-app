@@ -1,35 +1,41 @@
 // The one place the app name lives. Change it here and it changes everywhere.
 export const APP = {
-  name_ar: 'من بيتي',
-  name_en: 'Min Beity',
+  name_ar: 'فلاش',
+  name_en: 'Flash',
   slug: 'min-baity',
-  tagline_ar: 'كل حاجة في فوه، من البيت للبيت',
+  tagline_ar: 'مشاوير فوه في لمح البصر',
 };
 
 export const CURRENCY = 'ج';
 
 export const COLORS = {
-  bg: '#FBF8F4',
-  card: '#FFFFFF',
-  ink: '#1F2328',
-  muted: '#6B7280',
-  faint: '#9CA3AF',
-  line: '#EDE7DF',
-  accent: '#0F766E',
-  accentSoft: '#E4F1EF',
-  danger: '#B42318',
-  dangerSoft: '#FDECEA',
-  warn: '#B45309',
-  warnSoft: '#FDF3E7',
-  ok: '#067647',
-  okSoft: '#E7F5EC',
-  // The second half of his logo: the amber that carries every action button in
-  // the approved screens.
-  orange: '#F7941D',
-  orangeDeep: '#E07C0B',
-  orangeSoft: '#FDF0DC',
-  tealDeep: '#0B4F4A',
-  tealSoft: '#E6F4F1',
+  // His Flash palette, sampled from the two brand files he sent: the red of the
+  // mark, the amber of the route line, and black. Every screen reads these
+  // tokens, so the whole app is dark from one place.
+  bg: '#0A0A0B',
+  card: '#16161A',
+  raised: '#1F1F24',
+  ink: '#F7F7F8',
+  muted: '#A3A3AB',
+  faint: '#6E6E78',
+  line: '#26262C',
+  accent: '#D92129',
+  accentSoft: '#2A1214',
+  danger: '#FF6B6B',
+  dangerSoft: '#33161A',
+  warn: '#FDBD03',
+  warnSoft: '#2C2410',
+  ok: '#3DD68C',
+  okSoft: '#12291E',
+  // The amber of the route line: every action that is not the red primary.
+  orange: '#FDBD03',
+  orangeDeep: '#FFC53D',
+  orangeSoft: '#2C2410',
+  tealDeep: '#B0131A',
+  tealSoft: '#2A1214',
+  // Map plate, so the tiles sit on the same black as everything else.
+  mapBg: '#101013',
+  glow: 'rgba(217,33,41,0.28)',
 };
 
 export const RADIUS = { sm: 10, md: 14, lg: 20, pill: 999 };
@@ -61,10 +67,7 @@ export const VEHICLES = [
 
 export const CATEGORY_TILES = [
   { key: 'ride', label: 'مواصلات', icon: 'car-outline', href: '/ride/new' },
-  { key: 'food', label: 'أكل', icon: 'fast-food-outline', href: '/search?type=restaurant' },
-  { key: 'shop', label: 'محلات', icon: 'cart-outline', href: '/search?type=shop' },
-  { key: 'craft', label: 'حرفيين', icon: 'construct-outline', href: '/services?type=craftsman' },
-  { key: 'teacher', label: 'مدرسين', icon: 'school-outline', href: '/services?type=teacher' },
+  { key: 'car', label: 'عربية', icon: 'car-sport-outline', href: '/ride/new?vehicle=car' },
 ];
 
 export const ORDER_STEPS = [

@@ -1,187 +1,133 @@
+// المشاوير — the customer's ride history. Rides only: no food orders here.
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import Screen from '../../components/Screen';
-import { Card, Chip, Empty, ErrorNote, Row, SkeletonList, Txt } from '../../components/ui';
-import { getMyOrders, getMyRequests, getMyRides } from '../../lib/api';
+import Icon from '../../components/Icon';
+import { Empty, ErrorNote, Txt } from '../../components/ui';
+import { getMyRides } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import {
-  COLORS,
-  ORDER_STATUS_LABEL,
-  RADIUS,
-  REQUEST_STATUS_LABEL,
-  RIDE_STATUS_LABEL,
-  SPACE,
-} from '../../lib/constants';
-import { formatDateTime, money } from '../../lib/format';
+import { COLORS, RADIUS, SPACE } from '../../lib/constants';
+import { formatDateTime } from '../../lib/format';
 
-const TABS = [
-  { key: 'orders', label: 'طلبات' },
-  { key: 'rides', label: 'مشاوير' },
-  { key: 'requests', label: 'خدمات' },
-];
-
-const STATUS_TONE = {
-  placed: 'neutral',
-  accepted: 'accent',
-  preparing: 'warn',
-  on_the_way: 'warn',
-  delivered: 'ok',
-  cancelled: 'danger',
-  requested: 'neutral',
-  arriving: 'warn',
-  started: 'accent',
-  completed: 'ok',
-  sent: 'neutral',
-  in_progress: 'warn',
-  done: 'ok',
+const STATUS = {
+  requested: { label: 'بندور على سواق', color: COLORS.warn },
+  accepted: { label: 'السواق جاي', color: COLORS.orange },
+  arriving: { label: 'السواق وصل', color: COLORS.orange },
+  started: { label: 'في المشوار', color: COLORS.ok },
+  completed: { label: 'خلص', color: COLORS.ok },
+  cancelled: { label: 'ملغي', color: COLORS.danger },
 };
 
-export default function OrdersScreen() {
+export default function MyRides() {
   const router = useRouter();
-  const { user } = useAuth();
-
-  const [tab, setTab] = useState('orders');
-  const [orders, setOrders] = useState([]);
+  const { profile } = useAuth();
   const [rides, setRides] = useState([]);
-  const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
-    if (!user?.id) return;
+    if (!profile?.id) return;
     setError('');
     try {
-      const [orderRows, rideRows, requestRows] = await Promise.all([
-        getMyOrders(user.id),
-        getMyRides(user.id),
-        getMyRequests(user.id),
-      ]);
-      setOrders(orderRows || []);
-      setRides(rideRows || []);
-      setRequests(requestRows || []);
+      const rows = await getMyRides(profile.id);
+      setRides(rows || []);
     } catch (caught) {
-      setError(caught.message || 'مش عارفين نجيب طلباتك');
+      setError(caught.message);
     } finally {
       setLoading(false);
-      setRefreshing(false);
     }
-  }, [user?.id]);
+  }, [profile?.id]);
 
   useEffect(() => {
     load();
   }, [load]);
 
   return (
-    <Screen
-      title="طلباتي"
-      subtitle="كل اللي طلبته في مكان واحد"
-      refreshing={refreshing}
-      onRefresh={() => {
-        setRefreshing(true);
-        load();
-      }}
-    >
-      <Row style={{ gap: SPACE.sm, marginBottom: SPACE.lg }}>
-        {TABS.map((item) => {
-          const active = tab === item.key;
-          return (
-            <Pressable
-              key={item.key}
-              onPress={() => setTab(item.key)}
-              style={{
-                paddingHorizontal: SPACE.lg,
-                paddingVertical: SPACE.sm,
-                borderRadius: RADIUS.pill,
-                backgroundColor: active ? COLORS.accent : COLORS.card,
-                borderWidth: 1,
-                borderColor: active ? COLORS.accent : COLORS.line,
-              }}
-            >
-              <Txt size={13} weight="semi" color={active ? '#FFFFFF' : COLORS.ink}>
-                {item.label}
-              </Txt>
-            </Pressable>
-          );
-        })}
-      </Row>
+    <View style={styles.root}>
+      <View style={styles.header}>
+        <Txt size={20} weight="bold">
+          مشاويري
+        </Txt>
+        <Txt size={12} color={COLORS.muted} style={{ marginTop: 2 }}>
+          كل مشوار طلبته وحالته
+        </Txt>
+      </View>
 
-      {error ? <ErrorNote message={error} onRetry={load} /> : null}
+      <ScrollView contentContainerStyle={{ padding: SPACE.lg, paddingBottom: SPACE.xxl }}>
+        {error ? <ErrorNote message={error} onRetry={load} /> : null}
 
-      {loading ? (
-        <SkeletonList rows={3} height={84} />
-      ) : tab === 'orders' ? (
-        orders.length === 0 ? (
-          <Empty title="مفيش طلبات لسه" hint="اطلب أكل أو حاجة من محل، وهتلاقيها هنا" />
+        {loading ? (
+          <ActivityIndicator color={COLORS.orange} style={{ marginTop: SPACE.xl }} />
+        ) : rides.length === 0 ? (
+          <Empty title="لسه مفيش مشاوير" hint="أول مشوار هيظهر هنا" />
         ) : (
-          orders.map((order) => (
-            <Pressable key={order.id} onPress={() => router.push(`/order/${order.id}`)}>
-              <Card style={{ marginBottom: SPACE.sm }}>
-                <Row style={{ justifyContent: 'space-between' }}>
-                  <Txt size={15} weight="semi">
-                    {order.providers?.name || 'طلب'}
-                  </Txt>
-                  <Chip label={ORDER_STATUS_LABEL[order.status] || order.status} tone={STATUS_TONE[order.status]} />
-                </Row>
-                <Row style={{ justifyContent: 'space-between', marginTop: SPACE.sm }}>
-                  <Txt size={12} color={COLORS.muted}>
-                    {formatDateTime(order.created_at)}
-                  </Txt>
-                  <Txt size={14} weight="semi">
-                    {money(order.total)}
-                  </Txt>
-                </Row>
-              </Card>
-            </Pressable>
-          ))
-        )
-      ) : tab === 'rides' ? (
-        rides.length === 0 ? (
-          <Empty title="مفيش مشاوير لسه" hint="اطلب توك توك أو عربية من الرئيسية" />
-        ) : (
-          rides.map((ride) => (
-            <Pressable key={ride.id} onPress={() => router.push(`/ride/${ride.id}`)}>
-              <Card style={{ marginBottom: SPACE.sm }}>
-                <Row style={{ justifyContent: 'space-between' }}>
-                  <Txt size={14} weight="semi" numberOfLines={1} style={{ flex: 1 }}>
-                    {ride.pickup_text || 'من مكاني'} ← {ride.drop_text || 'المكان اللي اخترته'}
-                  </Txt>
-                  <Chip label={RIDE_STATUS_LABEL[ride.status] || ride.status} tone={STATUS_TONE[ride.status]} />
-                </Row>
-                <Row style={{ justifyContent: 'space-between', marginTop: SPACE.sm }}>
-                  <Txt size={12} color={COLORS.muted}>
+          <View style={{ gap: SPACE.sm }}>
+            {rides.map((ride) => {
+              const tone = STATUS[ride.status] || STATUS.requested;
+              return (
+                <Pressable
+                  key={ride.id}
+                  onPress={() => router.push(`/ride/${ride.id}`)}
+                  style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}
+                >
+                  <View style={styles.top}>
+                    <View style={[styles.statusPill, { backgroundColor: COLORS.raised }]}>
+                      <View style={[styles.dot, { backgroundColor: tone.color }]} />
+                      <Txt size={11} weight="semi" color={tone.color}>
+                        {tone.label}
+                      </Txt>
+                    </View>
+                    <Txt size={15} weight="bold" color={COLORS.ink}>
+                      {ride.final_price || ride.offered_price || 0} ج.م
+                    </Txt>
+                  </View>
+
+                  <View style={styles.line}>
+                    <Icon name="ellipse" size={9} color={COLORS.orange} />
+                    <Txt size={13} weight="semi" numberOfLines={1} style={{ flex: 1 }}>
+                      {ride.pickup_text || 'الاستلام'}
+                    </Txt>
+                  </View>
+                  <View style={styles.line}>
+                    <Icon name="location" size={12} color={COLORS.accent} />
+                    <Txt size={13} numberOfLines={1} style={{ flex: 1 }} color={COLORS.muted}>
+                      {ride.drop_text || 'الوصول'}
+                    </Txt>
+                  </View>
+
+                  <Txt size={11} color={COLORS.faint} style={{ marginTop: SPACE.sm }}>
                     {formatDateTime(ride.created_at)}
                   </Txt>
-                  <Txt size={14} weight="semi">
-                    {money(ride.final_price || ride.offered_price)}
-                  </Txt>
-                </Row>
-              </Card>
-            </Pressable>
-          ))
-        )
-      ) : requests.length === 0 ? (
-        <Empty title="مفيش طلبات خدمة" hint="اطلب حرفي أو درس من صفحة الخدمات" />
-      ) : (
-        requests.map((request) => (
-          <Card key={request.id} style={{ marginBottom: SPACE.sm }}>
-            <Row style={{ justifyContent: 'space-between' }}>
-              <Txt size={14} weight="semi">
-                {request.providers?.name || 'طلب خدمة'}
-              </Txt>
-              <Chip
-                label={REQUEST_STATUS_LABEL[request.status] || request.status}
-                tone={STATUS_TONE[request.status]}
-              />
-            </Row>
-            <Txt size={13} color={COLORS.muted} numberOfLines={2} style={{ marginTop: SPACE.sm }}>
-              {request.description}
-            </Txt>
-          </Card>
-        ))
-      )}
-    </Screen>
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
+      </ScrollView>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: COLORS.bg },
+  header: { paddingHorizontal: SPACE.lg, paddingTop: SPACE.xxl, paddingBottom: SPACE.sm },
+  card: {
+    backgroundColor: COLORS.card,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    borderRadius: RADIUS.md,
+    padding: SPACE.md,
+  },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  statusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: SPACE.sm,
+    paddingVertical: 4,
+    borderRadius: RADIUS.pill,
+  },
+  dot: { width: 6, height: 6, borderRadius: 3 },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: SPACE.sm },
+});

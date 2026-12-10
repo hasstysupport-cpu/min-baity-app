@@ -15,6 +15,8 @@ const OUT = 'screens';
 const PKG = 'app.minbaity.demo';
 const PHONE = '01000000001';
 const PASSWORD = 'Demo@1234';
+const DRIVER_PHONE = '01000000003';
+const DRIVER_PASSWORD = 'Driver@1234';
 
 mkdirSync(OUT, { recursive: true });
 
@@ -207,68 +209,39 @@ function goHome() {
   return true;
 }
 
-function foodFlow() {
-  note('--- food order flow ---');
-  tapText('أكل', { label: 'food-tab' });
-  sleep(3500);
-  shot('05-search-food');
-
-  if (!tapText('مشويات', { label: 'open-provider' })) {
-    note('provider list did not open from search');
-    return;
-  }
-  sleep(3000);
-  shot('06-provider');
-
-  adb(['shell', 'input', 'swipe', '195', '700', '195', '320', '300']);
-  sleep(1200);
-  shot('07-provider-menu');
-
-  // The first card that has a price on it is a real menu item.
-  if (!tapText('كيلو', { label: 'open-listing' }) && !tapText('فراخ', { label: 'open-listing-2' })) {
-    note('no menu item opened');
-    return;
-  }
-  sleep(3000);
-  shot('08-listing');
-
-  if (!tapText('ضيف للسلة', { label: 'add-to-cart' })) {
-    note('add-to-cart button not found');
-  }
+function driverFlow() {
+  note('--- driver side ---');
+  goHome();
+  sleep(1500);
+  tapText('حسابي', { label: 'account-tab-driver', optional: true });
   sleep(2500);
-  shot('09-listing-added');
+  shot('20-account');
+  tapText('تسجيل خروج', { label: 'sign-out', optional: true });
+  sleep(4500);
+  shot('21-login-driver');
 
-  if (!tapText('السلة فيها', { label: 'open-cart' }) && !tapText('افتحها', { label: 'open-cart-2' })) {
-    deepLink('cart', 'cart');
-  }
-  sleep(3000);
-  shot('11-cart');
+  tapText('سواق', { label: 'role-driver', optional: true });
+  sleep(1200);
+  typeInto(0, DRIVER_PHONE);
+  typeInto(1, DRIVER_PASSWORD);
+  tapText('دخول', { label: 'driver-sign-in' });
+  sleep(9000);
+  shot('22-driver-home');
+  note(alive() ? 'driver signed in' : 'app DIED signing in as the driver');
 
-  if (!tapText('كمّل الطلب', { label: 'open-checkout' })) {
-    note('checkout button not found');
-  }
-  sleep(3500);
-  shot('12-checkout');
+  // A position inside Fuwwah, so going online publishes a real point.
+  adb(['emu', 'geo', 'fix', '30.5488', '31.2049'], { allowFail: true });
+  sleep(2000);
 
-  // The landmark note is required before the order button will do anything.
-  const fields = uiNodes().filter((node) => node.cls.includes('EditText'));
-  if (fields.length > 0) {
-    adb(['shell', 'input', 'tap', String(fields[0].x), String(fields[0].y)]);
-    sleep(700);
-    adb(['shell', 'input', 'text', 'NearBigMosque1']);
-    sleep(700);
-    hideKeyboard();
+  const toggle = uiNodes().find((node) => node.cls.includes('Switch') || node.cls.includes('ToggleButton'));
+  if (toggle) {
+    adb(['shell', 'input', 'tap', String(toggle.x), String(toggle.y)]);
+    note('tapped the online switch');
   } else {
-    note('checkout has no landmark field on screen');
+    note('online switch not found on the screen');
   }
-  shot('12b-checkout-filled');
-
-  if (!tapText('أكّد الطلب', { label: 'place-order' })) {
-    note('confirm button not found');
-  }
-  sleep(6000);
-  shot('13-order-tracking');
-  note(alive() ? 'app still running after placing the order' : 'app DIED placing the order');
+  sleep(7000);
+  shot('23-driver-online');
 }
 
 function rideFlow() {
@@ -340,12 +313,12 @@ function main() {
   sleep(1500);
   shot('04-home-scrolled');
 
-  foodFlow();
   rideFlow();
+  driverFlow();
 
   goHome();
   sleep(1500);
-  tapText('طلباتي', { label: 'orders-tab', optional: true });
+  tapText('مشاويري', { label: 'rides-tab', optional: true });
   sleep(3000);
   shot('18-orders');
   tapText('حسابي', { label: 'account-tab', optional: true });

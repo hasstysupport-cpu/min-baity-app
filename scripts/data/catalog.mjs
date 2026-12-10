@@ -18,6 +18,9 @@ export const DEMO_ACCOUNTS = {
   admin: { phone: '01000000000', password: 'Admin@1234', fullName: 'مشرف من بيتي' },
   customer: { phone: '01000000001', password: 'Demo@1234', fullName: 'عميل تجريبي' },
   shopOwner: { phone: '01000000002', password: 'Demo@1234', fullName: 'صاحب سوبر ماركت النور' },
+  // The driver side of the demo: this account owns a driver provider row and
+  // lands on the driver screen.
+  driver: { phone: '01000000003', password: 'Driver@1234', fullName: 'سواق فلاش التجريبي' },
 };
 
 export const BOT_CUSTOMERS = [
