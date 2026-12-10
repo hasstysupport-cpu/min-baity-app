@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Image, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Icon from '../../components/Icon';
@@ -8,6 +8,7 @@ import { Txt } from '../../components/ui';
 import { getMyDriverProvider } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { APP, COLORS, RADIUS, SPACE } from '../../lib/constants';
+import { LEGAL_URLS } from '../../lib/legal';
 
 const LOGO = require('../../../assets/images/logo.png');
 
@@ -101,6 +102,22 @@ export default function AccountScreen() {
               onPress={() => router.push('/register?role=driver')}
             />
           )}
+        </View>
+
+        <View style={[styles.card, { paddingVertical: SPACE.xs, marginTop: SPACE.md }]}>
+          <LinkRow
+            icon="shield-checkmark-outline"
+            label="سياسة الخصوصية"
+            hint="بناخد إيه من بياناتك وليه"
+            onPress={() => Linking.openURL(LEGAL_URLS.privacy).catch(() => {})}
+          />
+          <View style={styles.divider} />
+          <LinkRow
+            icon="document-text-outline"
+            label="شروط الاستخدام"
+            hint="إيه اللي متفق عليه بينا"
+            onPress={() => Linking.openURL(LEGAL_URLS.terms).catch(() => {})}
+          />
         </View>
 
         <Pressable

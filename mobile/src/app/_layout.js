@@ -6,8 +6,10 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import ConsentScreen from '../components/ConsentScreen';
 import { Txt } from '../components/ui';
 import { AuthProvider, useAuth } from '../lib/auth';
+import { readConsent, saveConsent } from '../lib/consent';
 import { COLORS, SPACE } from '../lib/constants';
 import { setupRtl } from '../lib/rtl';
 
@@ -19,8 +21,21 @@ function RootNavigator({ rtlNeedsRestart }) {
   const segments = useSegments();
   const router = useRouter();
 
+  // null until the device has been read, then true/false.
+  const [consented, setConsented] = useState(null);
+
   useEffect(() => {
-    if (loading) return;
+    let alive = true;
+    readConsent().then((value) => {
+      if (alive) setConsented(value);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (loading || !consented) return;
 
     const inAuthGroup = segments[0] === '(auth)';
     const inDriver = segments[0] === 'driver';
@@ -40,15 +55,28 @@ function RootNavigator({ rtlNeedsRestart }) {
       if (profile.role === 'driver' && !inDriver) router.replace('/driver');
       if (profile.role !== 'driver' && inDriver) router.replace('/');
     }
-  }, [session, profile, loading, segments, router]);
+  }, [session, profile, loading, consented, segments, router]);
 
-  if (loading) {
+  if (consented === null || loading) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.bg }}>
         <Txt size={15} color={COLORS.muted}>
           لحظة...
         </Txt>
       </View>
+    );
+  }
+
+  // Nothing else renders on a fresh install until the two documents have been
+  // shown and accepted. Asked once per device, before any account exists.
+  if (!consented) {
+    return (
+      <ConsentScreen
+        onAccept={async () => {
+          await saveConsent();
+          setConsented(true);
+        }}
+      />
     );
   }
 

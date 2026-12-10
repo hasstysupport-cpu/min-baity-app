@@ -14,6 +14,7 @@ import LiveMap from '../../components/LiveMap';
 import { ErrorNote, Txt } from '../../components/ui';
 import { cancelRide, getDriverLocation, getRide, pingRide } from '../../lib/api';
 import { COLORS, FUWWAH, RADIUS, SPACE } from '../../lib/constants';
+import { DEMO_LINE } from '../../lib/legal';
 import { realtimeChannel, supabase } from '../../lib/supabase';
 import { fetchRoute, formatDistance, formatDuration } from '../../lib/route';
 
@@ -175,6 +176,13 @@ export default function RideScreen() {
       </View>
 
       <ScrollView contentContainerStyle={{ padding: SPACE.lg, paddingBottom: SPACE.xxl }}>
+        <View style={styles.demoLine}>
+          <Icon name="information-circle-outline" size={13} color={COLORS.warn} />
+          <Txt size={11} color={COLORS.warn} style={{ flex: 1, marginRight: 6 }}>
+            {DEMO_LINE}
+          </Txt>
+        </View>
+
         <View style={styles.steps}>
           {STEPS.map((item, index) => (
             <View key={item.key} style={styles.step}>
@@ -195,7 +203,7 @@ export default function RideScreen() {
               </Txt>
             </View>
             <Txt size={12} color={COLORS.muted} style={{ marginTop: SPACE.sm }}>
-              أول سواق يقبل المشوار هيظهر هنا بصورته ورقمه
+              أول سواق يقبل المشوار هيظهر هنا باسمه ونوع عربيته
             </Txt>
           </View>
         ) : ride.driver_id ? (
@@ -279,6 +287,17 @@ export default function RideScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.bg },
+  demoLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.warnSoft,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+    borderColor: 'rgba(253,189,3,0.25)',
+    paddingHorizontal: SPACE.sm,
+    paddingVertical: 6,
+    marginBottom: SPACE.md,
+  },
   center: { alignItems: 'center', justifyContent: 'center' },
   back: {
     position: 'absolute',
