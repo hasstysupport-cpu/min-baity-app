@@ -310,6 +310,12 @@ function main() {
 
   adb(['shell', 'am', 'start', '-n', `${PKG}/.MainActivity`]);
   sleep(14000);
+  // A fresh install opens on the consent screen, before any account exists.
+  shot('00-consent');
+  if (!tapText('أوافق وأكمل', { label: 'accept-consent', optional: true })) {
+    note('consent screen not shown');
+  }
+  sleep(3000);
   shot('01-login');
   if (!alive()) crashDump('launch');
 
