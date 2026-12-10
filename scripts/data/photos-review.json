@@ -1,0 +1,479 @@
+{
+  "reviewed_on": "2026-12-10",
+  "method": "visual contact sheet, all 163 slots reviewed in sheets of 60",
+  "rejected": [
+    {
+      "key": "cover:موبايلات فوه",
+      "query": "mobile phone shop",
+      "file": "Mobile Phone Repairs - International Food Shop - geograph.org.uk - 1624351.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "cover:عصائر الشفاء",
+      "query": "juice shop",
+      "file": "Sugarcane juice shop at marina beach, chennai.jpeg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "cover:مأكولات الشرق",
+      "query": "grilled meat restaurant",
+      "file": "Meat roasting at Carnivore restaurant in Nairobi.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "cover:نجار فوه",
+      "query": "carpentry workshop",
+      "file": "Kane Kwei Carpentry Workshop.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:سوبر ماركت النور|مكرونة إيطالية 400 جم",
+      "query": "dry pasta",
+      "file": "DEMACO Short Goods Dry Pasta Line 1985.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:سوبر ماركت النور|لبن جهينة 1 لتر",
+      "query": "milk carton",
+      "file": "The Milk Carton Kids at 9-30 Club in Washington DC August 2012.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:سوبر ماركت النور|نسكافيه 200 جم",
+      "query": "instant coffee jar",
+      "file": "Instant Coffee In a Glass Jar.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:بقالة الأمانة|لبن جهينة 1 لتر",
+      "query": "milk carton",
+      "file": "The Milk Carton Kids at Electric Factory in Philadelphia PA - August 2012.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:بقالة الأمانة|مياه معدنية 1.5 لتر",
+      "query": "bottled water",
+      "file": "Flaskevann 1 bottled water truck.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:أدوات منزلية الوفاء|شماعة بلاستيك 10 قطع",
+      "query": "clothes hanger",
+      "file": "Textile abrasion damage from clothes hanger-01.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:أدوات منزلية الوفاء|مقشة",
+      "query": "broom",
+      "file": "Broom - Broom Lane (B6410) Junction with Broom Road (A6021) - geograph.org.uk - 956823.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:بقالة الأمانة|جبنة بيضاء كيلو",
+      "query": "white cheese",
+      "file": "White cheese from Turkey.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "cover:محمد التوك توك",
+      "query": "tuk tuk egypt",
+      "file": "Upper Egypt R08.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "cover:مس عبير حسن",
+      "query": "classroom students",
+      "file": "Reading Wikipedia in the Classroom for Secondary School Students 02.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:تكييف الفتح|تركيب تكييف",
+      "query": "air conditioner",
+      "file": "Air conditioner 2.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:سوبر ماركت النور|مناديل 550 ورقة",
+      "query": "paper napkins",
+      "file": "Snob Napkins São Paulo March 2012-3.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:عالم الموبايل|شاحن سيارة",
+      "query": "phone charger",
+      "file": "Panasonic BQ-CC22 battery charger.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:عالم الموبايل|ميموري كارد 64 جيجا",
+      "query": "memory card",
+      "file": "IBall CR222 Memory Card Reader.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:عصائر الشفاء|تمر هندي",
+      "query": "dates fruit",
+      "file": "Dates fruit.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:عصائر الشفاء|خروب",
+      "query": "soft drink",
+      "file": "Fanta Soft Drink.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:عصائر الشفاء|ليمون بالنعناع",
+      "query": "soft drink",
+      "file": "Cocacola Soft Drink.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:فول وطعمية الصفا|بطاطس محمرة",
+      "query": "falafel",
+      "file": "Bowl of falafel.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:فول وطعمية الصفا|بيض مسلوق",
+      "query": "chicken eggs carton",
+      "file": "Egg cartons with chicken eggs 02.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:فول وطعمية الصفا|حلبة",
+      "query": "falafel",
+      "file": "Dishes at falafel shop in Roppongi.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:كشري التحرير|حمص بالزيت",
+      "query": "cooking oil bottle",
+      "file": "9129Processing and cooking of coconut healing oil in the Philippines 11.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:كشري التحرير|دقة",
+      "query": "koshary egyptian food",
+      "file": "Egyptian food Koshary.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:كشري التحرير|رز باللبن",
+      "query": "milk carton",
+      "file": "The Milk Carton Kids Calvin College Grand Rapids MI May 2014.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:كشري التحرير|سلطة",
+      "query": "salad bowl",
+      "file": "Salad Bowl MET DP258642.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:كشري التحرير|مكرونة بالصلصة",
+      "query": "dry pasta",
+      "file": "DEMACO HT-VHT 3,300 Lbs-hr Long Goods Dry Pasta Line.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:كشري التحرير|ملوخية",
+      "query": "molokhia",
+      "file": "-ꦮꦶꦗꦶꦭ꧀ ꦩꦸꦭꦸꦑꦶꦪꦃ-biji molokhia-Pilangsari-2019.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:كهربائي النور|تركيب نجفة",
+      "query": "food plate",
+      "file": "Zakuski, Plate with food, Rostov-on-Don, Russia.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:كهربائي النور|تغيير لوحة كهرباء",
+      "query": "food plate",
+      "file": "Fried potatoes, Dried flowers, Food collage, Plate with food, Rostov-on-Don, Russia.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:كهربائي النور|تمديد نقطة كهرباء",
+      "query": "food plate",
+      "file": "Empty Food plate with minimal food wastage.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:مأكولات الشرق|صينية بطاطس باللحمة",
+      "query": "serving tray",
+      "file": "Designs for Three Planters, Three Candelabras, a Dish and a Serving Tray MET DP809366.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:مأكولات الشرق|ملوخية بالفراخ",
+      "query": "molokhia",
+      "file": "-ꦮꦶꦗꦶꦭ꧀ ꦩꦸꦭꦸꦑꦶꦪꦃ-biji molokhia-Pilangsari-2019.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:مؤسسة الرشيدي|سلك كهرباء 2 مللي 100 متر",
+      "query": "electrical wire",
+      "file": "A bird on electrical wire in Northern Ghana.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:محل الأناقة|تيشيرت قطن",
+      "query": "t-shirt",
+      "file": "T-shirt (drawing).jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:محل الأناقة|عباية خليجي",
+      "query": "abaya",
+      "file": "Lake Abaya.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:مشويات البركة|سلطة خضراء",
+      "query": "salad bowl",
+      "file": "Salad bowl, Chantilly Porcelain Factory, c. 1735-1740, soft-paste porcelain - Wadsworth Atheneum - Hartford, CT - DSC05417.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:مشويات البركة|طحينة وسلطة",
+      "query": "salad bowl",
+      "file": "Salad Bowl MET 9058.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:مشويات البركة|فراخ مشوية نص فرخة",
+      "query": "grilled kebab",
+      "file": "Grilled meat ( kebab) in Ghana.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:مشويات البركة|كفتة كيلو",
+      "query": "fatteh",
+      "file": "Hummos Fatteh.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:موبايلات فوه|سامسونج A15 128 جيجا",
+      "query": "samsung smartphone",
+      "file": "Samsung smartphone battery, Hillegersberg, Rotterdam (2022) 02.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:موبايلات فوه|سماعة بلوتوث",
+      "query": "earphones",
+      "file": "Earphones BW 2011-12-10 15-49-08.JPG",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:موبايلات فوه|شاحن سريع 25 وات",
+      "query": "phone charger",
+      "file": "Panasonic ENELOOP PRO Ni-MH BATTERIES & BATTERY CHARGER BQ-CC55C (2).jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:ميكانيكي الجراج|تصليح فرامل",
+      "query": "food plate",
+      "file": "A heap of shrimp shells on a plate in Tuntorp 1.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:ميكانيكي الجراج|تغيير زيت وفلاتر",
+      "query": "cooking oil bottle",
+      "file": "9129Processing and cooking of coconut healing oil in the Philippines 18.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:ميكانيكي الجراج|فحص شامل",
+      "query": "food plate",
+      "file": "Piece of chocolate cake on a white plate decorated with chocolate sauce.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:نقاش الحرمين|معجون وتأسيس",
+      "query": "painter wall",
+      "file": "Painter and Abstract Design on Wall - Salvador - Brazil.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:مس دعاء إبراهيم|حل امتحانات",
+      "query": "food plate",
+      "file": "Zakuski, Plate with food, Rostov-on-Don, Russia.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:مس دعاء إبراهيم|شرح منهج",
+      "query": "food plate",
+      "file": "Zakuski, Plate with food, Rostov-on-Don, Russia.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:مس دعاء إبراهيم|مراجعة نهائية",
+      "query": "food plate",
+      "file": "Zakuski, Plate with food, Rostov-on-Don, Russia.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:مس عبير حسن|تأسيس قراءة",
+      "query": "food plate",
+      "file": "Zakuski, Plate with food, Rostov-on-Don, Russia.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:مس عبير حسن|تدريب على التعبير",
+      "query": "food plate",
+      "file": "Zakuski, Plate with food, Rostov-on-Don, Russia.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:مس عبير حسن|مراجعة نحو",
+      "query": "food plate",
+      "file": "Zakuski, Plate with food, Rostov-on-Don, Russia.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:مستر أحمد فتحي|حصة خصوصية",
+      "query": "food plate",
+      "file": "Zakuski, Plate with food, Rostov-on-Don, Russia.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:مستر أحمد فتحي|حل نماذج",
+      "query": "food plate",
+      "file": "Zakuski, Plate with food, Rostov-on-Don, Russia.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:مستر أحمد فتحي|مراجعة ليلة الامتحان",
+      "query": "food plate",
+      "file": "Zakuski, Plate with food, Rostov-on-Don, Russia.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:مستر حسام عبد الله|حل نماذج",
+      "query": "food plate",
+      "file": "Zakuski, Plate with food, Rostov-on-Don, Russia.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:مستر حسام عبد الله|مراجعة تاريخ",
+      "query": "food plate",
+      "file": "Zakuski, Plate with food, Rostov-on-Don, Russia.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:مستر حسام عبد الله|مراجعة جغرافيا",
+      "query": "food plate",
+      "file": "Zakuski, Plate with food, Rostov-on-Don, Russia.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:مستر كريم سمير|تأسيس إنجليزي",
+      "query": "english books",
+      "file": "Books on the English language at Books Kinokuniya, Singapore - 20130515.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:مستر كريم سمير|محادثة",
+      "query": "food plate",
+      "file": "Zakuski, Plate with food, Rostov-on-Don, Russia.jpg",
+      "why": "picture does not show the item"
+    },
+    {
+      "key": "item:مستر كريم سمير|مراجعة قواعد",
+      "query": "food plate",
+      "file": "Zakuski, Plate with food, Rostov-on-Don, Russia.jpg",
+      "why": "picture does not show the item"
+    }
+  ],
+  "unsure": [
+    {
+      "key": "cover:أدوات منزلية الوفاء",
+      "query": "kitchenware shop",
+      "file": "Takei Sanshodo & Hanaichi Flower Shop & Maruni Kitchenware Store 20200822-2.jpg"
+    },
+    {
+      "key": "cover:مؤسسة الرشيدي",
+      "query": "hardware store",
+      "file": "Hardware Store, Childers (former) (2000).jpg"
+    },
+    {
+      "key": "cover:فول وطعمية الصفا",
+      "query": "restaurant food table",
+      "file": "HK Arena Sunday AsiaWorld Expo Restaurant Food Table a.jpg"
+    },
+    {
+      "key": "cover:كهربائي النور",
+      "query": "electrical tools",
+      "file": "School staff are testing the electrical tools (6086446967).jpg"
+    },
+    {
+      "key": "item:سوبر ماركت النور|شاي العروسة 250 جم",
+      "query": "black tea loose",
+      "file": "Black Tea sold in JianYang.JPG"
+    },
+    {
+      "key": "item:سوبر ماركت النور|مسحوق غسيل 3 كجم",
+      "query": "laundry detergent powder",
+      "file": "Plastic spoon n Laundry detergent n Washing powder in white.jpg"
+    },
+    {
+      "key": "item:بقالة الأمانة|جبنة بيضاء كيلو",
+      "query": "white cheese",
+      "file": "White cheese from Turkey.jpg"
+    },
+    {
+      "key": "item:بقالة الأمانة|فول مدمس 400 جم",
+      "query": "fava beans",
+      "file": "Fava beans at the Sonoma Farmer's Market - Sarah Stierch.jpg"
+    }
+  ],
+  "rejectedUrls": [
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0d/Grilled_meat_%28_kebab%29_in_Ghana.jpg/960px-Grilled_meat_%28_kebab%29_in_Ghana.jpg",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/15/Dates_fruit.jpg/960px-Dates_fruit.jpg",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/19/Kane_Kwei_Carpentry_Workshop.jpg/960px-Kane_Kwei_Carpentry_Workshop.jpg",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1a/A_heap_of_shrimp_shells_on_a_plate_in_Tuntorp_1.jpg/960px-A_heap_of_shrimp_shells_on_a_plate_in_Tuntorp_1.jpg",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1b/-%EA%A6%AE%EA%A6%B6%EA%A6%97%EA%A6%B6%EA%A6%AD%EA%A7%80_%EA%A6%A9%EA%A6%B8%EA%A6%AD%EA%A6%B8%EA%A6%91%EA%A6%B6%EA%A6%AA%EA%A6%83-biji_molokhia-Pilangsari-2019.jpg/960px--%EA%A6%AE%EA%A6%B6%EA%A6%97%EA%A6%B6%EA%A6%AD%EA%A7%80_%EA%A6%A9%EA%A6%B8%EA%A6%AD%EA%A6%B8%EA%A6%91%EA%A6%B6%EA%A6%AA%EA%A6%83-biji_molokhia-Pilangsari-2019.jpg",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1d/Earphones_BW_2011-12-10_15-49-08.JPG/960px-Earphones_BW_2011-12-10_15-49-08.JPG",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1e/Fried_potatoes%2C_Dried_flowers%2C_Food_collage%2C_Plate_with_food%2C_Rostov-on-Don%2C_Russia.jpg/960px-Fried_potatoes%2C_Dried_flowers%2C_Food_collage%2C_Plate_with_food%2C_Rostov-on-Don%2C_Russia.jpg",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/28/Upper_Egypt_R08.jpg/960px-Upper_Egypt_R08.jpg",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2b/DEMACO_HT-VHT_3%2C300_Lbs-hr_Long_Goods_Dry_Pasta_Line.jpg/960px-DEMACO_HT-VHT_3%2C300_Lbs-hr_Long_Goods_Dry_Pasta_Line.jpg",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2c/Bowl_of_falafel.jpg/960px-Bowl_of_falafel.jpg",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/32/9129Processing_and_cooking_of_coconut_healing_oil_in_the_Philippines_18.jpg/960px-9129Processing_and_cooking_of_coconut_healing_oil_in_the_Philippines_18.jpg",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/45/9129Processing_and_cooking_of_coconut_healing_oil_in_the_Philippines_11.jpg/960px-9129Processing_and_cooking_of_coconut_healing_oil_in_the_Philippines_11.jpg",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/49/Fanta_Soft_Drink.jpg/960px-Fanta_Soft_Drink.jpg",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4c/Egg_cartons_with_chicken_eggs_02.jpg/960px-Egg_cartons_with_chicken_eggs_02.jpg",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5b/Painter_and_Abstract_Design_on_Wall_-_Salvador_-_Brazil.jpg/960px-Painter_and_Abstract_Design_on_Wall_-_Salvador_-_Brazil.jpg",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/A_bird_on_electrical_wire_in_Northern_Ghana.jpg/960px-A_bird_on_electrical_wire_in_Northern_Ghana.jpg",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/61/Dishes_at_falafel_shop_in_Roppongi.jpg/960px-Dishes_at_falafel_shop_in_Roppongi.jpg",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6e/Salad_Bowl_MET_DP258642.jpg/960px-Salad_Bowl_MET_DP258642.jpg",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/70/Reading_Wikipedia_in_the_Classroom_for_Secondary_School_Students_02.jpg/960px-Reading_Wikipedia_in_the_Classroom_for_Secondary_School_Students_02.jpg",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/78/Books_on_the_English_language_at_Books_Kinokuniya%2C_Singapore_-_20130515.jpg/960px-Books_on_the_English_language_at_Books_Kinokuniya%2C_Singapore_-_20130515.jpg",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7a/Panasonic_BQ-CC22_battery_charger.jpg/960px-Panasonic_BQ-CC22_battery_charger.jpg",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7d/Designs_for_Three_Planters%2C_Three_Candelabras%2C_a_Dish_and_a_Serving_Tray_MET_DP809366.jpg/960px-Designs_for_Three_Planters%2C_Three_Candelabras%2C_a_Dish_and_a_Serving_Tray_MET_DP809366.jpg",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7e/Cocacola_Soft_Drink.jpg/960px-Cocacola_Soft_Drink.jpg",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/Salad_bowl%2C_Chantilly_Porcelain_Factory%2C_c._1735-1740%2C_soft-paste_porcelain_-_Wadsworth_Atheneum_-_Hartford%2C_CT_-_DSC05417.jpg/960px-Salad_bowl%2C_Chantilly_Porcelain_Factory%2C_c._1735-1740%2C_soft-paste_porcelain_-_Wadsworth_Atheneum_-_Hartford%2C_CT_-_DSC05417.jpg",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8b/DEMACO_Short_Goods_Dry_Pasta_Line_1985.jpg/960px-DEMACO_Short_Goods_Dry_Pasta_Line_1985.jpg",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/93/Zakuski%2C_Plate_with_food%2C_Rostov-on-Don%2C_Russia.jpg/960px-Zakuski%2C_Plate_with_food%2C_Rostov-on-Don%2C_Russia.jpg",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/99/Meat_roasting_at_Carnivore_restaurant_in_Nairobi.jpg/960px-Meat_roasting_at_Carnivore_restaurant_in_Nairobi.jpg",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9f/Samsung_smartphone_battery%2C_Hillegersberg%2C_Rotterdam_%282022%29_02.jpg/960px-Samsung_smartphone_battery%2C_Hillegersberg%2C_Rotterdam_%282022%29_02.jpg",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b3/Panasonic_ENELOOP_PRO_Ni-MH_BATTERIES_%26_BATTERY_CHARGER_BQ-CC55C_%282%29.jpg/960px-Panasonic_ENELOOP_PRO_Ni-MH_BATTERIES_%26_BATTERY_CHARGER_BQ-CC55C_%282%29.jpg",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bb/IBall_CR222_Memory_Card_Reader.jpg/960px-IBall_CR222_Memory_Card_Reader.jpg",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/be/Sugarcane_juice_shop_at_marina_beach%2C_chennai.jpeg/960px-Sugarcane_juice_shop_at_marina_beach%2C_chennai.jpeg",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c0/Hummos_Fatteh.jpg/960px-Hummos_Fatteh.jpg",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cb/Empty_Food_plate_with_minimal_food_wastage.jpg/960px-Empty_Food_plate_with_minimal_food_wastage.jpg",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d4/Snob_Napkins_S%C3%A3o_Paulo_March_2012-3.jpg/960px-Snob_Napkins_S%C3%A3o_Paulo_March_2012-3.jpg",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d5/Salad_Bowl_MET_9058.jpg/960px-Salad_Bowl_MET_9058.jpg",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e2/Air_conditioner_2.jpg/960px-Air_conditioner_2.jpg",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e9/Egyptian_food_Koshary.jpg/960px-Egyptian_food_Koshary.jpg",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ef/Piece_of_chocolate_cake_on_a_white_plate_decorated_with_chocolate_sauce.jpg/960px-Piece_of_chocolate_cake_on_a_white_plate_decorated_with_chocolate_sauce.jpg",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f6/Lake_Abaya.jpg/960px-Lake_Abaya.jpg",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f7/The_Milk_Carton_Kids_at_Electric_Factory_in_Philadelphia_PA_-_August_2012.jpg/960px-The_Milk_Carton_Kids_at_Electric_Factory_in_Philadelphia_PA_-_August_2012.jpg",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f7/White_cheese_from_Turkey.jpg/960px-White_cheese_from_Turkey.jpg",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f8/The_Milk_Carton_Kids_Calvin_College_Grand_Rapids_MI_May_2014.jpg/960px-The_Milk_Carton_Kids_Calvin_College_Grand_Rapids_MI_May_2014.jpg",
+    "https://upload.wikimedia.org/wikipedia/commons/5/50/The_Milk_Carton_Kids_at_9-30_Club_in_Washington_DC_August_2012.jpg",
+    "https://upload.wikimedia.org/wikipedia/commons/b/bc/Broom_-_Broom_Lane_%28B6410%29_Junction_with_Broom_Road_%28A6021%29_-_geograph.org.uk_-_956823.jpg",
+    "https://upload.wikimedia.org/wikipedia/commons/c/c9/T-shirt_%28drawing%29.jpg"
+  ]
+}

@@ -1,0 +1,49 @@
+name: bots
+# Keeps the demo's bot crew running without a laptop or a sandbox: every few
+# minutes a fresh runner picks the bots up, moves rides and orders forward and
+# writes the heartbeat the admin dashboard reads.
+#
+# A broken run only loses a few seconds of motion, and a dispatch by hand keeps
+# the bots live continuously through a demo.
+on:
+  # 09:00-23:00 Cairo only (Cairo is UTC+2, so 07:00-21:00 UTC), every ten
+  # minutes. Each run is slightly longer than the gap, so the next runner is up
+  # before the previous stops and the heartbeat never goes cold during the hours
+  # anyone is actually watching the demo.
+  schedule:
+    - cron: '*/10 7-20 * * *'
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: How long to keep the bots running in this run
+        default: '620'
+        required: false
+
+concurrency:
+  group: bots
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # The scripts are plain ESM with two dependencies and no package.json of
+      # their own, so they are installed here rather than versioned.
+      - name: install script dependencies
+        run: npm install --no-save --no-audit --no-fund @supabase/supabase-js@2 expo-server-sdk@3
+      - name: run the bots
+        env:
+          # The scripts read these from the environment before they look for a
+          # .env file, so nothing has to be written to disk.
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          BOT_SECONDS: ${{ github.event.inputs.seconds || '620' }}
+        run: |
+          echo "running the bots for ${BOT_SECONDS}s"
+          timeout --signal=INT "${BOT_SECONDS}" node scripts/bots.mjs || true

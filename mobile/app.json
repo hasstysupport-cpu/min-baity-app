@@ -1,0 +1,62 @@
+{
+  "expo": {
+    "name": "من بيتي",
+    "slug": "min-baity",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "minbaity",
+    "userInterfaceStyle": "light",
+    "icon": "./assets/images/icon.png",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "app.minbaity.demo",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "بنحتاج موقعك علشان نحدد مكانك في المشوار.",
+        "NSPhotoLibraryUsageDescription": "بنحتاج الصور علشان تضيف صورة للمنتج أو المحل."
+      }
+    },
+    "android": {
+      "package": "app.minbaity.demo",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/android-icon-foreground.png",
+        "backgroundColor": "#0F766E"
+      },
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "POST_NOTIFICATIONS"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#0F766E",
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 96
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#0F766E",
+          "defaultChannel": "default"
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "بنحتاج موقعك علشان نحدد مكانك في المشوار."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "بنحتاج الصور علشان تضيف صورة للمنتج أو المحل."
+        }
+      ]
+    ],
+    "extra": {}
+  }
+}

@@ -1,0 +1,16 @@
+node_modules/
+.expo/
+android/
+dist/
+
+# Keys never live in a file in this repo. The workflows read them from GitHub
+# Actions secrets, and the local scripts read them from the environment.
+.env
+.env.*
+!.env.example
+scripts/.env
+scripts/.env.*
+!scripts/.env.example
+mobile/.env
+mobile/.env.*
+!mobile/.env.example

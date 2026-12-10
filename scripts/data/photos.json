@@ -1,0 +1,876 @@
+{
+  "slots": {
+    "cover:سوبر ماركت النور": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/72/Fresh_produce_shelves_in_L_Intermarche_supermarket_in_Quebec_City.jpg/960px-Fresh_produce_shelves_in_L_Intermarche_supermarket_in_Quebec_City.jpg",
+      "query": "supermarket shelves",
+      "title": "Fresh produce shelves in L Intermarche supermarket in Quebec City.jpg",
+      "width": 3819,
+      "height": 2768,
+      "score": 1
+    },
+    "item:سوبر ماركت النور|أرز مصري معبأ 1 كجم": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7f/WhiteRice.jpg/960px-WhiteRice.jpg",
+      "query": "white rice grains",
+      "title": "WhiteRice.jpg",
+      "width": 1194,
+      "height": 798,
+      "score": 0.6666666666666666
+    },
+    "item:سوبر ماركت النور|سكر أبيض 1 كجم": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/65/Bowl_of_white_sugar_without_background.jpg/960px-Bowl_of_white_sugar_without_background.jpg",
+      "query": "white sugar bowl",
+      "title": "Bowl of white sugar without background.jpg",
+      "width": 2015,
+      "height": 2035,
+      "score": 1
+    },
+    "item:سوبر ماركت النور|زيت عافية 1 لتر": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/16/Peanut_oil_bottle.jpg/960px-Peanut_oil_bottle.jpg",
+      "query": "cooking oil bottle",
+      "title": "Peanut oil bottle.jpg",
+      "width": 1944,
+      "height": 2592,
+      "score": 0.5
+    },
+    "item:سوبر ماركت النور|جبنة رومي ربع كيلو": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/80/White_brine_cheese_2.jpg/960px-White_brine_cheese_2.jpg",
+      "query": "white cheese",
+      "title": "White brine cheese 2.jpg",
+      "width": 2735,
+      "height": 2735,
+      "score": 1
+    },
+    "item:سوبر ماركت النور|بيض بلدي طبق 30 بيضة": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/85/Egg_cartons_with_chicken_eggs_01.jpg/960px-Egg_cartons_with_chicken_eggs_01.jpg",
+      "query": "chicken eggs carton",
+      "title": "Egg cartons with chicken eggs 01.jpg",
+      "width": 2889,
+      "height": 1926,
+      "score": 1
+    },
+    "item:سوبر ماركت النور|عسل نحل 500 جم": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/47/Honey_jar_%28411317929%29.jpg/960px-Honey_jar_%28411317929%29.jpg",
+      "query": "honey jar",
+      "title": "Honey jar (411317929).jpg",
+      "width": 3456,
+      "height": 2304,
+      "score": 1
+    },
+    "item:سوبر ماركت النور|شيبسي عائلي": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/69/Potato-Chips.jpg/960px-Potato-Chips.jpg",
+      "query": "potato chips",
+      "title": "Potato-Chips.jpg",
+      "width": 3072,
+      "height": 2304,
+      "score": 1
+    },
+    "cover:بقالة الأمانة": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/56/Thorpes_Grocery_Shop_in_Jamestown.jpg/960px-Thorpes_Grocery_Shop_in_Jamestown.jpg",
+      "query": "grocery shop",
+      "title": "Thorpes Grocery Shop in Jamestown.jpg",
+      "width": 3168,
+      "height": 4752,
+      "score": 1
+    },
+    "item:بقالة الأمانة|عسل نحل كيلو": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c9/Antique_Glass_Honey_Jar_With_Rusted_Metal_Cap_%2831009798197%29.jpg/960px-Antique_Glass_Honey_Jar_With_Rusted_Metal_Cap_%2831009798197%29.jpg",
+      "query": "honey jar",
+      "title": "Antique Glass Honey Jar With Rusted Metal Cap (31009798197).jpg",
+      "width": 5575,
+      "height": 3717,
+      "score": 1
+    },
+    "item:بقالة الأمانة|تونة قطع 140 جم": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8d/Canned_and_packaged_tuna_on_supermarket_shelves.jpg/960px-Canned_and_packaged_tuna_on_supermarket_shelves.jpg",
+      "query": "canned tuna",
+      "title": "Canned and packaged tuna on supermarket shelves.jpg",
+      "width": 2542,
+      "height": 1450,
+      "score": 1
+    },
+    "item:بقالة الأمانة|نسكافيه 100 جم": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7d/Instant_Coffee_Grains_Inside_Jar.jpeg/960px-Instant_Coffee_Grains_Inside_Jar.jpeg",
+      "query": "instant coffee jar",
+      "title": "Instant Coffee Grains Inside Jar.jpeg",
+      "width": 3456,
+      "height": 3456,
+      "score": 1
+    },
+    "item:بقالة الأمانة|بسكويت شاي": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/71/Christmas_Cookies_Plateful.JPG/960px-Christmas_Cookies_Plateful.JPG",
+      "query": "biscuits cookies",
+      "title": "Christmas Cookies Plateful.JPG",
+      "width": 2048,
+      "height": 1536,
+      "score": 0.5
+    },
+    "item:بقالة الأمانة|تونة صن شاين": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/04/Kooddoo_canned_tuna.jpeg/960px-Kooddoo_canned_tuna.jpeg",
+      "query": "canned tuna",
+      "title": "Kooddoo canned tuna.jpeg",
+      "width": 1846,
+      "height": 2443,
+      "score": 1
+    },
+    "item:بقالة الأمانة|دقيق فاخر 1 كجم": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/66/Whole_wheat_grain_flour_being_scooped.jpg/960px-Whole_wheat_grain_flour_being_scooped.jpg",
+      "query": "wheat flour",
+      "title": "Whole wheat grain flour being scooped.jpg",
+      "width": 5184,
+      "height": 3456,
+      "score": 1
+    },
+    "item:بقالة الأمانة|مياه معدنية 6 قوارير": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/89/Bottled_water_in_Ghana.jpg/960px-Bottled_water_in_Ghana.jpg",
+      "query": "bottled water",
+      "title": "Bottled water in Ghana.jpg",
+      "width": 3023,
+      "height": 2437,
+      "score": 1
+    },
+    "cover:محل الأناقة": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/79/Clothing_store_downtown_Boston.jpg/960px-Clothing_store_downtown_Boston.jpg",
+      "query": "clothing store",
+      "title": "Clothing store downtown Boston.jpg",
+      "width": 4048,
+      "height": 3036,
+      "score": 1
+    },
+    "item:محل الأناقة|قميص قطني رجالي": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7e/Shirt-Wikipedia.JPG/960px-Shirt-Wikipedia.JPG",
+      "query": "mens shirt",
+      "title": "Shirt-Wikipedia.JPG",
+      "width": 3888,
+      "height": 2592,
+      "score": 0.5
+    },
+    "item:محل الأناقة|فستان سواريه": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cc/Evening_dress_MET_1985.155_d2.jpg/960px-Evening_dress_MET_1985.155_d2.jpg",
+      "query": "evening dress",
+      "title": "Evening dress MET 1985.155 d2.jpg",
+      "width": 2202,
+      "height": 3359,
+      "score": 1
+    },
+    "item:محل الأناقة|حجاب قطن": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d1/Pink_hijab_libya.jpg/960px-Pink_hijab_libya.jpg",
+      "query": "hijab scarf",
+      "title": "Pink hijab libya.jpg",
+      "width": 2135,
+      "height": 1514,
+      "score": 0.5
+    },
+    "cover:بيت الكتان": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/84/Textile_shop_Bogyoke_Aung_San_Market.jpg/960px-Textile_shop_Bogyoke_Aung_San_Market.jpg",
+      "query": "textile shop",
+      "title": "Textile shop Bogyoke Aung San Market.jpg",
+      "width": 3024,
+      "height": 4032,
+      "score": 1
+    },
+    "item:بيت الكتان|فوطة قطن": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/%E4%BB%8A%E6%B2%BB%E6%AF%9B%E5%B7%BE%E7%BE%8E%E8%A1%93%E9%A4%A8-%E6%A3%89%E4%B9%8B%E8%B7%AF_Ichihiro_Towel_Museum-Cotton_Road_-_panoramio.jpg/960px-%E4%BB%8A%E6%B2%BB%E6%AF%9B%E5%B7%BE%E7%BE%8E%E8%A1%93%E9%A4%A8-%E6%A3%89%E4%B9%8B%E8%B7%AF_Ichihiro_Towel_Museum-Cotton_Road_-_panoramio.jpg",
+      "query": "cotton towel",
+      "title": "今治毛巾美術館-棉之路 Ichihiro Towel Museum-Cotton Road - panoramio.jpg",
+      "width": 4000,
+      "height": 3000,
+      "score": 1
+    },
+    "item:بيت الكتان|بطانية صوف": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e1/US_Navy_030108-N-2338M-006_U.S._Navy_nurse_Cmdr._Brian_Lewis_covers_a_rescued_fisherman_with_a_wool_blanket_as_the_attending_doctor.jpg/960px-US_Navy_030108-N-2338M-006_U.S._Navy_nurse_Cmdr._Brian_Lewis_covers_a_rescued_fisherman_with_a_wool_blanket_as_the_attending_doctor.jpg",
+      "query": "wool blanket",
+      "title": "US Navy 030108-N-2338M-006 U.S. Navy nurse Cmdr. Brian Lewis covers a rescued fisherman with a wool blanket as the attending doctor.jpg",
+      "width": 2272,
+      "height": 1704,
+      "score": 1
+    },
+    "item:بيت الكتان|سجادة صلاة": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/64/Prayermat.jpg/960px-Prayermat.jpg",
+      "query": "prayer rug",
+      "title": "Prayermat.jpg",
+      "width": 1536,
+      "height": 2048,
+      "score": 1
+    },
+    "item:بيت الكتان|ستارة قماش": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4b/A_curtain_in_the_door_with_a_wall_clock.jpg/960px-A_curtain_in_the_door_with_a_wall_clock.jpg",
+      "query": "curtain",
+      "title": "A curtain in the door with a wall clock.jpg",
+      "width": 4128,
+      "height": 2322,
+      "score": 1
+    },
+    "item:بيت الكتان|مفارش سفرة": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9d/Tablecloth_01.JPG/960px-Tablecloth_01.JPG",
+      "query": "tablecloth",
+      "title": "Tablecloth 01.JPG",
+      "width": 2048,
+      "height": 1536,
+      "score": 1
+    },
+    "item:موبايلات فوه|كفر حماية": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/62/Mobile_phone_case.jpg/960px-Mobile_phone_case.jpg",
+      "query": "phone case",
+      "title": "Mobile phone case.jpg",
+      "width": 1654,
+      "height": 1938,
+      "score": 1
+    },
+    "item:موبايلات فوه|شاشة حماية زجاج": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/34/IPhone_with_Matte_Screen_Protector_vs._Plain_iPod.jpg/960px-IPhone_with_Matte_Screen_Protector_vs._Plain_iPod.jpg",
+      "query": "screen protector",
+      "title": "IPhone with Matte Screen Protector vs. Plain iPod.jpg",
+      "width": 3008,
+      "height": 2000,
+      "score": 1
+    },
+    "item:موبايلات فوه|كابل Type-C": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6d/Huawei_EC226_with_USB_cable_%283384718751%29.jpg/960px-Huawei_EC226_with_USB_cable_%283384718751%29.jpg",
+      "query": "usb cable",
+      "title": "Huawei EC226 with USB cable (3384718751).jpg",
+      "width": 4000,
+      "height": 3000,
+      "score": 1
+    },
+    "cover:عالم الموبايل": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/85/Mobile_phone_shop_%287550611126%29.jpg/960px-Mobile_phone_shop_%287550611126%29.jpg",
+      "query": "mobile phone shop",
+      "title": "Mobile phone shop (7550611126).jpg",
+      "width": 3888,
+      "height": 2592,
+      "score": 1
+    },
+    "item:عالم الموبايل|ريلمي C67 256 جيجا": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c6/5_different_Smartphones.jpg/960px-5_different_Smartphones.jpg",
+      "query": "smartphone",
+      "title": "5 different Smartphones.jpg",
+      "width": 6016,
+      "height": 4000,
+      "score": 1
+    },
+    "item:عالم الموبايل|سماعة سلكية": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2f/Beige_Earphones.jpg/960px-Beige_Earphones.jpg",
+      "query": "earphones",
+      "title": "Beige Earphones.jpg",
+      "width": 1045,
+      "height": 1568,
+      "score": 1
+    },
+    "item:عالم الموبايل|حافظة سيليكون": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d4/Mobile_phone_cage_in_high_school.jpg/960px-Mobile_phone_cage_in_high_school.jpg",
+      "query": "phone case",
+      "title": "Mobile phone cage in high school.jpg",
+      "width": 2560,
+      "height": 2347,
+      "score": 0.5
+    },
+    "item:عالم الموبايل|كابل لايتنينج": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3f/USB_A_%26_B_cable.agr.jpg/960px-USB_A_%26_B_cable.agr.jpg",
+      "query": "usb cable",
+      "title": "USB A & B cable.agr.jpg",
+      "width": 2794,
+      "height": 2794,
+      "score": 1
+    },
+    "item:أدوات منزلية الوفاء|طقم حلل استانلس 3 قطع": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/50/020210817_144819_Copper_cookware%2C_early_20th_century%2C_bourgeois_kitchen%2C_Poland.jpg/960px-020210817_144819_Copper_cookware%2C_early_20th_century%2C_bourgeois_kitchen%2C_Poland.jpg",
+      "query": "cookware pots",
+      "title": "020210817 144819 Copper cookware, early 20th century, bourgeois kitchen, Poland.jpg",
+      "width": 3648,
+      "height": 2736,
+      "score": 0.5
+    },
+    "item:أدوات منزلية الوفاء|طاسة تيفال 26 سم": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1b/Frying_pan_with_black_handle.jpg/960px-Frying_pan_with_black_handle.jpg",
+      "query": "frying pan",
+      "title": "Frying pan with black handle.jpg",
+      "width": 2108,
+      "height": 1362,
+      "score": 1
+    },
+    "item:أدوات منزلية الوفاء|كوباية شاي 6 قطع": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4e/Glass_of_tea_05119.jpg/960px-Glass_of_tea_05119.jpg",
+      "query": "tea glass",
+      "title": "Glass of tea 05119.jpg",
+      "width": 2592,
+      "height": 1944,
+      "score": 1
+    },
+    "item:أدوات منزلية الوفاء|صحن تقديم ميلامين": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ee/Dinner_Plate_MET_ADA2660.jpg/960px-Dinner_Plate_MET_ADA2660.jpg",
+      "query": "dinner plate",
+      "title": "Dinner Plate MET ADA2660.jpg",
+      "width": 2470,
+      "height": 1925,
+      "score": 1
+    },
+    "item:أدوات منزلية الوفاء|حلة ضغط 5 لتر": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/58/Pressure_cooker.jpg/960px-Pressure_cooker.jpg",
+      "query": "pressure cooker",
+      "title": "Pressure cooker.jpg",
+      "width": 1806,
+      "height": 1178,
+      "score": 1
+    },
+    "item:أدوات منزلية الوفاء|كيس مكنسة": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/02/Dust_pan_for_central_vacuum_cleaner.jpg/960px-Dust_pan_for_central_vacuum_cleaner.jpg",
+      "query": "vacuum cleaner",
+      "title": "Dust pan for central vacuum cleaner.jpg",
+      "width": 4128,
+      "height": 3096,
+      "score": 1
+    },
+    "item:مؤسسة الرشيدي|لمبة ليد 9 وات": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6c/7W_LED_light_bulb_%28GU10%29.JPG/960px-7W_LED_light_bulb_%28GU10%29.JPG",
+      "query": "led light bulb",
+      "title": "7W LED light bulb (GU10).JPG",
+      "width": 3648,
+      "height": 2736,
+      "score": 1
+    },
+    "item:مؤسسة الرشيدي|مشترك كهرباء 5 مخرج": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/75/REML_power_strip.JPG/960px-REML_power_strip.JPG",
+      "query": "power strip",
+      "title": "REML power strip.JPG",
+      "width": 3648,
+      "height": 2056,
+      "score": 1
+    },
+    "item:مؤسسة الرشيدي|مفتاح نور": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fd/White_light_switch.jpg/960px-White_light_switch.jpg",
+      "query": "light switch",
+      "title": "White light switch.jpg",
+      "width": 3648,
+      "height": 2736,
+      "score": 1
+    },
+    "item:مؤسسة الرشيدي|طقم مفكات": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/22/Macro_shot_of_screwdriver_bits.jpg/960px-Macro_shot_of_screwdriver_bits.jpg",
+      "query": "screwdriver set",
+      "title": "Macro shot of screwdriver bits.jpg",
+      "width": 1600,
+      "height": 1063,
+      "score": 1
+    },
+    "item:مؤسسة الرشيدي|شاكوش": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b0/Armorer%27s_Hammer_MET_12.230.2_002feb2014.jpg/960px-Armorer%27s_Hammer_MET_12.230.2_002feb2014.jpg",
+      "query": "hammer tool",
+      "title": "Armorer's Hammer MET 12.230.2 002feb2014.jpg",
+      "width": 2667,
+      "height": 4000,
+      "score": 0.5
+    },
+    "item:مؤسسة الرشيدي|متر قياس 5 متر": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5e/Tape_measure_colored.jpeg/960px-Tape_measure_colored.jpeg",
+      "query": "tape measure",
+      "title": "Tape measure colored.jpeg",
+      "width": 4310,
+      "height": 2868,
+      "score": 1
+    },
+    "cover:مشويات البركة": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/84/Grilled_meat_in_local_restaurant.jpg/960px-Grilled_meat_in_local_restaurant.jpg",
+      "query": "grilled meat restaurant",
+      "title": "Grilled meat in local restaurant.jpg",
+      "width": 4000,
+      "height": 3000,
+      "score": 1
+    },
+    "item:فول وطعمية الصفا|طعمية 5 قطع": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c8/Falafel_1.JPG/960px-Falafel_1.JPG",
+      "query": "falafel",
+      "title": "Falafel 1.JPG",
+      "width": 2816,
+      "height": 2112,
+      "score": 1
+    },
+    "item:فول وطعمية الصفا|جبنة بيضاء": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0d/White_cheddar_cheese_sliced_CNE.jpg/960px-White_cheddar_cheese_sliced_CNE.jpg",
+      "query": "white cheese",
+      "title": "White cheddar cheese sliced CNE.jpg",
+      "width": 4096,
+      "height": 3072,
+      "score": 1
+    },
+    "cover:كشري التحرير": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e9/Egyptian_food_Koshary.jpg/960px-Egyptian_food_Koshary.jpg",
+      "query": "koshary dish",
+      "title": "Egyptian food Koshary.jpg",
+      "width": 3031,
+      "height": 2101,
+      "score": 0.5
+    },
+    "item:كشري التحرير|كشري وسط": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/50/Egyptian_Food.jpg/960px-Egyptian_Food.jpg",
+      "query": "koshary egyptian food",
+      "title": "Egyptian Food.jpg",
+      "width": 4043,
+      "height": 3249,
+      "score": 0.6666666666666666
+    },
+    "item:كشري التحرير|كشري كبير": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e4/Koshary.jpg/960px-Koshary.jpg",
+      "query": "koshary egyptian food",
+      "title": "Koshary.jpg",
+      "width": 3024,
+      "height": 4032,
+      "score": 0.3333333333333333
+    },
+    "item:كشري التحرير|مكرونة بالبشاميل": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3f/%28Pasta%29_by_David_Adam_Kess_%28pic.2%29.jpg/960px-%28Pasta%29_by_David_Adam_Kess_%28pic.2%29.jpg",
+      "query": "dry pasta",
+      "title": "(Pasta) by David Adam Kess (pic.2).jpg",
+      "width": 4608,
+      "height": 3456,
+      "score": 1
+    },
+    "item:كشري التحرير|أرز بلبن": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/22/Rice_pudding_cinnamon.jpg/960px-Rice_pudding_cinnamon.jpg",
+      "query": "rice pudding",
+      "title": "Rice pudding cinnamon.jpg",
+      "width": 1024,
+      "height": 1024,
+      "score": 1
+    },
+    "item:عصائر الشفاء|عصير مانجو": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/14/Cocktail_of_passion_fruit_juice_and_watermelon_juice_in_a_glass.jpg/960px-Cocktail_of_passion_fruit_juice_and_watermelon_juice_in_a_glass.jpg",
+      "query": "fruit juice glass",
+      "title": "Cocktail of passion fruit juice and watermelon juice in a glass.jpg",
+      "width": 2862,
+      "height": 3683,
+      "score": 1
+    },
+    "item:عصائر الشفاء|عصير برتقال": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b2/Freshly_squeezed_orange_juice_served_in_a_glass_and_pitcher_next_to_a_notebook_and_a_bowl_of_fruits.jpg/960px-Freshly_squeezed_orange_juice_served_in_a_glass_and_pitcher_next_to_a_notebook_and_a_bowl_of_fruits.jpg",
+      "query": "fruit juice glass",
+      "title": "Freshly squeezed orange juice served in a glass and pitcher next to a notebook and a bowl of fruits.jpg",
+      "width": 6016,
+      "height": 4016,
+      "score": 1
+    },
+    "item:عصائر الشفاء|عصير قصب": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/46/Hermetic_fruit_jam_and_juice.jpg/960px-Hermetic_fruit_jam_and_juice.jpg",
+      "query": "fruit juice glass",
+      "title": "Hermetic fruit jam and juice.jpg",
+      "width": 3888,
+      "height": 2608,
+      "score": 0.6666666666666666
+    },
+    "item:مأكولات الشرق|شوربة لسان عصفور": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/57/Soup_bowl_MET_DP234526.jpg/960px-Soup_bowl_MET_DP234526.jpg",
+      "query": "soup bowl",
+      "title": "Soup bowl MET DP234526.jpg",
+      "width": 3613,
+      "height": 4000,
+      "score": 1
+    },
+    "cover:أسطى محمود السباك": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b4/Plumbing_tools_in_2004_Paris.jpg/960px-Plumbing_tools_in_2004_Paris.jpg",
+      "query": "plumbing tools",
+      "title": "Plumbing tools in 2004 Paris.jpg",
+      "width": 960,
+      "height": 1280,
+      "score": 1
+    },
+    "cover:ميكانيكي الجراج": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/Bodhisattwa_Mandal_Conducting_Wikimedia_Commons_Tools_Workshop_-_01.jpg/960px-Bodhisattwa_Mandal_Conducting_Wikimedia_Commons_Tools_Workshop_-_01.jpg",
+      "query": "workshop tools",
+      "title": "Bodhisattwa Mandal Conducting Wikimedia Commons Tools Workshop - 01.jpg",
+      "width": 6000,
+      "height": 4000,
+      "score": 1
+    },
+    "cover:تكييف الفتح": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/34/McQuay_AIR_CONDITIONING_AIR_CONDITIONER_OUTDOOR_UNIT.jpg/960px-McQuay_AIR_CONDITIONING_AIR_CONDITIONER_OUTDOOR_UNIT.jpg",
+      "query": "air conditioning unit",
+      "title": "McQuay AIR CONDITIONING AIR CONDITIONER OUTDOOR UNIT.jpg",
+      "width": 6513,
+      "height": 4529,
+      "score": 1
+    },
+    "cover:نقاش الحرمين": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3d/Wall_Painting_MET_wb-40.170.177b.jpeg/960px-Wall_Painting_MET_wb-40.170.177b.jpeg",
+      "query": "painting wall",
+      "title": "Wall Painting MET wb-40.170.177b.jpeg",
+      "width": 2048,
+      "height": 1536,
+      "score": 1
+    },
+    "cover:مستر أحمد فتحي": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/12/Students_at_a_classroom_at_the_CU.jpg/960px-Students_at_a_classroom_at_the_CU.jpg",
+      "query": "classroom students",
+      "title": "Students at a classroom at the CU.jpg",
+      "width": 2448,
+      "height": 3264,
+      "score": 1
+    },
+    "cover:مستر كريم سمير": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0a/Reading_Wikipedia_in_the_Classroom_for_Secondary_School_Students_08.jpg/960px-Reading_Wikipedia_in_the_Classroom_for_Secondary_School_Students_08.jpg",
+      "query": "classroom students",
+      "title": "Reading Wikipedia in the Classroom for Secondary School Students 08.jpg",
+      "width": 4032,
+      "height": 3024,
+      "score": 1
+    },
+    "cover:مس دعاء إبراهيم": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c0/Reading_Wikipedia_in_the_Classroom_for_Secondary_School_Students_10.jpg/960px-Reading_Wikipedia_in_the_Classroom_for_Secondary_School_Students_10.jpg",
+      "query": "classroom students",
+      "title": "Reading Wikipedia in the Classroom for Secondary School Students 10.jpg",
+      "width": 4032,
+      "height": 3024,
+      "score": 1
+    },
+    "cover:مستر حسام عبد الله": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/19/Reading_Wikipedia_in_the_Classroom_for_Secondary_School_Students_70.jpg/960px-Reading_Wikipedia_in_the_Classroom_for_Secondary_School_Students_70.jpg",
+      "query": "classroom students",
+      "title": "Reading Wikipedia in the Classroom for Secondary School Students 70.jpg",
+      "width": 3024,
+      "height": 4032,
+      "score": 1
+    },
+    "cover:أسطى سيد": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2f/Tuk_-tuk_in_Egypt.JPG/960px-Tuk_-tuk_in_Egypt.JPG",
+      "query": "tuk tuk egypt",
+      "title": "Tuk -tuk in Egypt.JPG",
+      "width": 2846,
+      "height": 2472,
+      "score": 1
+    },
+    "item:سوبر ماركت النور|زبدة فلاحي ربع كيلو": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/84/Butter_block.JPG/960px-Butter_block.JPG",
+      "query": "butter block",
+      "title": "Butter block.JPG",
+      "width": 3008,
+      "height": 2000,
+      "score": 1
+    },
+    "item:مشويات البركة|كباب كيلو": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/24/Kebab_meat_at_the_Grill_Kebab_House%2C_Camden_Town%2C_August_2022.jpg/960px-Kebab_meat_at_the_Grill_Kebab_House%2C_Camden_Town%2C_August_2022.jpg",
+      "query": "kebab grilled meat",
+      "title": "Kebab meat at the Grill Kebab House, Camden Town, August 2022.jpg",
+      "width": 4032,
+      "height": 3024,
+      "score": 0.6666666666666666
+    },
+    "item:مشويات البركة|ريش ضاني كيلو": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d6/Lamb_meat.jpg/960px-Lamb_meat.jpg",
+      "query": "lamb meat",
+      "title": "Lamb meat.jpg",
+      "width": 1000,
+      "height": 1019,
+      "score": 1
+    },
+    "item:مشويات البركة|طرب": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5b/Lula_kebab_2.jpg/960px-Lula_kebab_2.jpg",
+      "query": "grilled kebab",
+      "title": "Lula kebab 2.jpg",
+      "width": 5184,
+      "height": 3456,
+      "score": 0.5
+    },
+    "item:مشويات البركة|عيش بلدي": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/59/Baladi_bread.JPG/960px-Baladi_bread.JPG",
+      "query": "baladi bread",
+      "title": "Baladi bread.JPG",
+      "width": 1280,
+      "height": 1072,
+      "score": 1
+    },
+    "item:مشويات البركة|كباب وكفتة مشكل": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b2/Salim%27s%2C_Turnpike_Lane%2C_London%2C_England_preparing_and_grilling_kebabs.jpg/960px-Salim%27s%2C_Turnpike_Lane%2C_London%2C_England_preparing_and_grilling_kebabs.jpg",
+      "query": "kebab grilled meat",
+      "title": "Salim's, Turnpike Lane, London, England preparing and grilling kebabs.jpg",
+      "width": 4032,
+      "height": 3024,
+      "score": 0.3333333333333333
+    },
+    "item:مشويات البركة|شيش طاووق": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9c/Shish_taouk.jpg/960px-Shish_taouk.jpg",
+      "query": "shish tawook chicken",
+      "title": "Shish taouk.jpg",
+      "width": 1280,
+      "height": 960,
+      "score": 0.3333333333333333
+    },
+    "item:فول وطعمية الصفا|عيش بلدي": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/69/Freshly_Baked_Egyptian_Baladi_Bread.jpg/960px-Freshly_Baked_Egyptian_Baladi_Bread.jpg",
+      "query": "baladi bread",
+      "title": "Freshly Baked Egyptian Baladi Bread.jpg",
+      "width": 1080,
+      "height": 720,
+      "score": 1
+    },
+    "item:كشري التحرير|رز معمر": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f9/Bap_%28cooked_rice%29_2.jpg/960px-Bap_%28cooked_rice%29_2.jpg",
+      "query": "cooked rice",
+      "title": "Bap (cooked rice) 2.jpg",
+      "width": 3072,
+      "height": 2048,
+      "score": 1
+    },
+    "item:عصائر الشفاء|سوبيا": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3c/Maltina_Soft_Drink.jpg/960px-Maltina_Soft_Drink.jpg",
+      "query": "soft drink",
+      "title": "Maltina Soft Drink.jpg",
+      "width": 3120,
+      "height": 4160,
+      "score": 1
+    },
+    "item:فول وطعمية الصفا|فول مدمس": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c1/Fava_beans_at_the_Sonoma_Farmer%27s_Market_-_Sarah_Stierch.jpg/960px-Fava_beans_at_the_Sonoma_Farmer%27s_Market_-_Sarah_Stierch.jpg",
+      "query": "fava beans",
+      "title": "Fava beans at the Sonoma Farmer's Market - Sarah Stierch.jpg",
+      "width": 2736,
+      "height": 3648,
+      "score": 1
+    },
+    "item:فول وطعمية الصفا|شاي": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/Black_Tea_sold_in_JianYang.JPG/960px-Black_Tea_sold_in_JianYang.JPG",
+      "query": "black tea loose",
+      "title": "Black Tea sold in JianYang.JPG",
+      "width": 1600,
+      "height": 1200,
+      "score": 0.5
+    },
+    "cover:عم رجب": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2f/Tuk_-tuk_in_Egypt.JPG/960px-Tuk_-tuk_in_Egypt.JPG",
+      "query": "tuk tuk egypt",
+      "title": "Tuk -tuk in Egypt.JPG",
+      "width": 2846,
+      "height": 2472,
+      "score": 1
+    },
+    "cover:حمدي أبو حجر": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2f/Tuk_-tuk_in_Egypt.JPG/960px-Tuk_-tuk_in_Egypt.JPG",
+      "query": "tuk tuk egypt",
+      "title": "Tuk -tuk in Egypt.JPG",
+      "width": 2846,
+      "height": 2472,
+      "score": 1
+    },
+    "cover:كابتن شريف": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2f/Tuk_-tuk_in_Egypt.JPG/960px-Tuk_-tuk_in_Egypt.JPG",
+      "query": "tuk tuk egypt",
+      "title": "Tuk -tuk in Egypt.JPG",
+      "width": 2846,
+      "height": 2472,
+      "score": 1
+    },
+    "cover:كابتن علاء": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2f/Tuk_-tuk_in_Egypt.JPG/960px-Tuk_-tuk_in_Egypt.JPG",
+      "query": "tuk tuk egypt",
+      "title": "Tuk -tuk in Egypt.JPG",
+      "width": 2846,
+      "height": 2472,
+      "score": 1
+    },
+    "cover:كابتن مصطفى": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2f/Tuk_-tuk_in_Egypt.JPG/960px-Tuk_-tuk_in_Egypt.JPG",
+      "query": "tuk tuk egypt",
+      "title": "Tuk -tuk in Egypt.JPG",
+      "width": 2846,
+      "height": 2472,
+      "score": 1
+    },
+    "cover:كابتن طارق": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2f/Tuk_-tuk_in_Egypt.JPG/960px-Tuk_-tuk_in_Egypt.JPG",
+      "query": "tuk tuk egypt",
+      "title": "Tuk -tuk in Egypt.JPG",
+      "width": 2846,
+      "height": 2472,
+      "score": 1
+    },
+    "item:موبايلات فوه|باور بانك 10000": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c0/Cheero_powerbank_%26_Samsung_Galaxy_S4_20140910.jpg/960px-Cheero_powerbank_%26_Samsung_Galaxy_S4_20140910.jpg",
+      "query": "powerbank battery",
+      "title": "Cheero powerbank & Samsung Galaxy S4 20140910.jpg",
+      "width": 4314,
+      "height": 3096,
+      "score": 0.5
+    },
+    "item:مأكولات الشرق|فتة لحمة": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b0/Syrian_Fatteh_sold_in_Mardin%2C_Turkey.jpg/960px-Syrian_Fatteh_sold_in_Mardin%2C_Turkey.jpg",
+      "query": "fatteh",
+      "title": "Syrian Fatteh sold in Mardin, Turkey.jpg",
+      "width": 2654,
+      "height": 3539,
+      "score": 1
+    },
+    "item:مأكولات الشرق|رز بشعرية": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f2/Fideo_%28coiled_vermicelli%29.JPG/960px-Fideo_%28coiled_vermicelli%29.JPG",
+      "query": "vermicelli",
+      "title": "Fideo (coiled vermicelli).JPG",
+      "width": 1949,
+      "height": 1383,
+      "score": 1
+    },
+    "item:مأكولات الشرق|مسقعة": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cc/Moussaka_and_Greek_Salad_at_a_taverna_in_Greece.jpg/960px-Moussaka_and_Greek_Salad_at_a_taverna_in_Greece.jpg",
+      "query": "moussaka greek",
+      "title": "Moussaka and Greek Salad at a taverna in Greece.jpg",
+      "width": 3264,
+      "height": 2448,
+      "score": 1
+    },
+    "item:مأكولات الشرق|ورق عنب": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/82/Lebanese_Stuffed_Grapevine_Leaves_Waraq_%27Inab_Dolma_Newton_Massachusetts.jpg/960px-Lebanese_Stuffed_Grapevine_Leaves_Waraq_%27Inab_Dolma_Newton_Massachusetts.jpg",
+      "query": "dolma vine leaves",
+      "title": "Lebanese Stuffed Grapevine Leaves Waraq 'Inab Dolma Newton Massachusetts.jpg",
+      "width": 4000,
+      "height": 3000,
+      "score": 1
+    },
+    "item:تكييف الفتح|تنظيف تكييف": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7f/Air_Conditioners.jpg/960px-Air_Conditioners.jpg",
+      "query": "air conditioner",
+      "title": "Air Conditioners.jpg",
+      "width": 3000,
+      "height": 4000,
+      "score": 1
+    },
+    "item:تكييف الفتح|شحن فريون": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/05/LG_AIR_CONDITIONER_OUTDOOR_UNIT%2C_Panasonic_AIR_CONDITIONER_OUTDOOR_UNIT%2C_National_%28Panasonic%29_AIR_CONDITIONER_OUTDOOR_UNIT_%26_DAIKIN_AIR_CONDITIONER_OUTDOOR_UNIT.jpg/960px-thumbnail.jpg",
+      "query": "air conditioner",
+      "title": "LG AIR CONDITIONER OUTDOOR UNIT, Panasonic AIR CONDITIONER OUTDOOR UNIT, National (Panasonic) AIR CONDITIONER OUTDOOR UNIT & DAIKIN AIR CONDITIONER OUTDOOR UNIT.jpg",
+      "width": 6474,
+      "height": 4326,
+      "score": 1
+    },
+    "item:نقاش الحرمين|دهان غرفة": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/de/US_Navy_070823-N-9195K-025_Aerographer%27s_Mate_1st_Class_William_Palmer_uses_a_roller_to_add_a_second_coat_of_paint_to_a_wall_during_a_community_relations_project_at_Voza_Medical_Clinic_in_support_of_Pacific_Partnership.jpg/960px-thumbnail.jpg",
+      "query": "paint roller wall",
+      "title": "US Navy 070823-N-9195K-025 Aerographer's Mate 1st Class William Palmer uses a roller to add a second coat of paint to a wall during a community relations project at Voza Medical Clinic in support of Pacific Partnership.jpg",
+      "width": 2100,
+      "height": 1500,
+      "score": 1
+    },
+    "item:نقاش الحرمين|ورق حائط": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/33/A_painter_at_work_on_a_house_wall_%28SM_1658%29.png/960px-A_painter_at_work_on_a_house_wall_%28SM_1658%29.png",
+      "query": "painter wall",
+      "title": "A painter at work on a house wall (SM 1658).png",
+      "width": 5271,
+      "height": 8047,
+      "score": 1
+    },
+    "item:سوبر ماركت النور|مسحوق غسيل 3 كجم": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7a/Plastic_spoon_n_Laundry_detergent_n_Washing_powder_in_white.jpg/960px-Plastic_spoon_n_Laundry_detergent_n_Washing_powder_in_white.jpg",
+      "query": "laundry detergent powder",
+      "title": "Plastic spoon n Laundry detergent n Washing powder in white.jpg",
+      "width": 1010,
+      "height": 755,
+      "score": 1
+    },
+    "item:بقالة الأمانة|جبنة بيضاء كيلو": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ef/Grilled_Cheese_Sandwich_on_White_Bread.jpg/960px-Grilled_Cheese_Sandwich_on_White_Bread.jpg",
+      "query": "white cheese",
+      "title": "Grilled Cheese Sandwich on White Bread.jpg",
+      "width": 3024,
+      "height": 4032,
+      "score": 1
+    },
+    "item:بقالة الأمانة|مياه معدنية 1.5 لتر": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/44/Home_water_filters%2C_water_purifiers%2C_and_bottled_water_in_India.jpg/960px-Home_water_filters%2C_water_purifiers%2C_and_bottled_water_in_India.jpg",
+      "query": "bottled water",
+      "title": "Home water filters, water purifiers, and bottled water in India.jpg",
+      "width": 4096,
+      "height": 4096,
+      "score": 1
+    },
+    "cover:موبايلات فوه": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/b/b4/Mobile_Phone_Repairs_-_International_Food_Shop_-_geograph.org.uk_-_1624351.jpg",
+      "query": "mobile phone shop",
+      "title": "Mobile Phone Repairs - International Food Shop - geograph.org.uk - 1624351.jpg",
+      "width": 640,
+      "height": 480,
+      "score": 1
+    },
+    "cover:أدوات منزلية الوفاء": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/43/Takei_Sanshodo_%26_Hanaichi_Flower_Shop_%26_Maruni_Kitchenware_Store_20200822-2.jpg/960px-Takei_Sanshodo_%26_Hanaichi_Flower_Shop_%26_Maruni_Kitchenware_Store_20200822-2.jpg",
+      "query": "kitchenware shop",
+      "title": "Takei Sanshodo & Hanaichi Flower Shop & Maruni Kitchenware Store 20200822-2.jpg",
+      "width": 4320,
+      "height": 3240,
+      "score": 1
+    },
+    "item:أدوات منزلية الوفاء|مقشة": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ca/Hue_Vietnam_Broom-in-C%C3%A0n-Th%C3%A0nh-Palace-01.jpg/960px-Hue_Vietnam_Broom-in-C%C3%A0n-Th%C3%A0nh-Palace-01.jpg",
+      "query": "broom",
+      "title": "Hue Vietnam Broom-in-Càn-Thành-Palace-01.jpg",
+      "width": 2848,
+      "height": 4272,
+      "score": 1
+    },
+    "item:أدوات منزلية الوفاء|شماعة بلاستيك 10 قطع": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0f/Textile_abrasion_damage_from_clothes_hanger-01.jpg/960px-Textile_abrasion_damage_from_clothes_hanger-01.jpg",
+      "query": "clothes hanger",
+      "title": "Textile abrasion damage from clothes hanger-01.jpg",
+      "width": 4227,
+      "height": 2843,
+      "score": 1
+    },
+    "cover:مؤسسة الرشيدي": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/41/Hardware_Store%2C_Childers_%28former%29_%282000%29.jpg/960px-Hardware_Store%2C_Childers_%28former%29_%282000%29.jpg",
+      "query": "hardware store",
+      "title": "Hardware Store, Childers (former) (2000).jpg",
+      "width": 1000,
+      "height": 660,
+      "score": 1
+    },
+    "cover:فول وطعمية الصفا": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/df/HK_Arena_Sunday_AsiaWorld_Expo_Restaurant_Food_Table_a.jpg/960px-HK_Arena_Sunday_AsiaWorld_Expo_Restaurant_Food_Table_a.jpg",
+      "query": "restaurant food table",
+      "title": "HK Arena Sunday AsiaWorld Expo Restaurant Food Table a.jpg",
+      "width": 1200,
+      "height": 1600,
+      "score": 1
+    },
+    "cover:عصائر الشفاء": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b7/Juice_Shop_%2822062293098%29.jpg/960px-Juice_Shop_%2822062293098%29.jpg",
+      "query": "juice shop",
+      "title": "Juice Shop (22062293098).jpg",
+      "width": 1000,
+      "height": 662,
+      "score": 1
+    },
+    "cover:مأكولات الشرق": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c9/Grilled_meat_collection_in_buffet.jpg/960px-Grilled_meat_collection_in_buffet.jpg",
+      "query": "grilled meat restaurant",
+      "title": "Grilled meat collection in buffet.jpg",
+      "width": 4000,
+      "height": 3000,
+      "score": 0.6666666666666666
+    },
+    "cover:كهربائي النور": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/31/School_staff_are_testing_the_electrical_tools_%286086446967%29.jpg/960px-School_staff_are_testing_the_electrical_tools_%286086446967%29.jpg",
+      "query": "electrical tools",
+      "title": "School staff are testing the electrical tools (6086446967).jpg",
+      "width": 2576,
+      "height": 1932,
+      "score": 1
+    },
+    "cover:نجار فوه": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4a/Carpentry_Workshop_%2822349230515%29.jpg/960px-Carpentry_Workshop_%2822349230515%29.jpg",
+      "query": "carpentry workshop",
+      "title": "Carpentry Workshop (22349230515).jpg",
+      "width": 3872,
+      "height": 2581,
+      "score": 1
+    },
+    "item:تكييف الفتح|تركيب تكييف": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6b/Air_conditioner_3.jpg/960px-Air_conditioner_3.jpg",
+      "query": "air conditioner",
+      "title": "Air conditioner 3.jpg",
+      "width": 4160,
+      "height": 3120,
+      "score": 1
+    },
+    "cover:مس عبير حسن": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ee/Reading_Wikipedia_in_the_Classroom_for_Secondary_School_Students_80.jpg/960px-Reading_Wikipedia_in_the_Classroom_for_Secondary_School_Students_80.jpg",
+      "query": "classroom students",
+      "title": "Reading Wikipedia in the Classroom for Secondary School Students 80.jpg",
+      "width": 3024,
+      "height": 4032,
+      "score": 1
+    }
+  }
+}

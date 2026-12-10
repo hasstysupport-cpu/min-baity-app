@@ -1,0 +1,45 @@
+name: android
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    # Expo inlines EXPO_PUBLIC_* into the bundle at build time, so the two public
+    # Supabase values are handed to the whole job from Actions secrets. No key is
+    # ever written into a file in this repository.
+    env:
+      EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      # The gradle layer is the slow part of every build, so keep it between runs.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('mobile/package-lock.json') }}
+          restore-keys: gradle-${{ runner.os }}-
+      - name: install
+        working-directory: mobile
+        run: npm install --no-audit --no-fund
+      - name: prebuild
+        working-directory: mobile
+        run: npx expo prebuild -p android --no-install
+      - name: assemble
+        working-directory: mobile/android
+        run: chmod +x gradlew && ./gradlew assembleRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: min-baity-apk
+          path: mobile/android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error

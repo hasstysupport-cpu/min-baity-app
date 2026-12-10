@@ -1,0 +1,58 @@
+name: emulator
+# Runs after every successful android build and reuses that build's APK, so a UI
+# change costs one emulator boot instead of a whole gradle build.
+on:
+  workflow_run:
+    workflows: [android]
+    types: [completed]
+  workflow_dispatch:
+jobs:
+  run:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: resolve the build to reuse
+        id: build
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_run" ]; then
+            echo "run_id=${{ github.event.workflow_run.id }}" >> "$GITHUB_OUTPUT"
+          else
+            RUN_ID=$(curl -sS -H "Authorization: Bearer $TOKEN" \
+              "https://api.github.com/repos/${{ github.repository }}/actions/workflows/android.yml/runs?status=success&per_page=1" \
+              | python3 -c 'import json,sys; print(json.load(sys.stdin)["workflow_runs"][0]["id"])')
+            echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+          fi
+      - name: fetch the built apk
+        uses: actions/download-artifact@v4
+        with:
+          name: min-baity-apk
+          run-id: ${{ steps.build.outputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: apk
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: enable kvm
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: run the app on an emulator and screenshot every screen
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: node scripts/drive.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-screens
+          path: screens/
+          if-no-files-found: warn

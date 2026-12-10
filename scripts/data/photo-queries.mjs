@@ -1,0 +1,230 @@
+// Arabic catalogue words to the English search term used to find a real photo
+// for that item. The seed asks Wikimedia Commons for the term and keeps the
+// first photo that is a real bitmap of a sensible size, so every card shows the
+// thing it names instead of a random placeholder.
+//
+// Longest keys win, so "حلة ضغط" is matched before "حلة".
+
+export const QUERY_RULES = [
+  // --- grocery ---------------------------------------------------------
+  ['أرز', 'white rice grains'],
+  ['سكر', 'white sugar bowl'],
+  ['زيت', 'cooking oil bottle'],
+  ['شاي', 'black tea loose'],
+  ['مكرونة', 'dry pasta'],
+  ['جبنة', 'white cheese'],
+  ['بيض', 'chicken eggs carton'],
+  ['مسحوق غسيل', 'laundry detergent powder'],
+  ['لبن', 'milk carton'],
+  ['عسل', 'honey jar'],
+  ['تونة', 'canned tuna'],
+  ['نسكافيه', 'instant coffee jar'],
+  ['بسكويت', 'biscuits cookies'],
+  ['مياه', 'bottled water'],
+  ['دقيق', 'wheat flour'],
+  ['ملح', 'table salt'],
+  ['عدس', 'red lentils'],
+  ['فول', 'fava beans'],
+  ['صلصة', 'tomato paste'],
+  ['شيبسي', 'potato chips'],
+  ['شوكولاتة', 'chocolate bar'],
+  ['سمنة', 'ghee butter'],
+  ['مخلل', 'pickled vegetables'],
+  ['تمر', 'dates fruit'],
+  ['مكسرات', 'mixed nuts'],
+  ['قهوة', 'coffee beans'],
+
+  // --- clothing --------------------------------------------------------
+  ['قميص', 'mens shirt'],
+  ['بنطلون', 'jeans trousers'],
+  ['تيشيرت', 't-shirt'],
+  ['فستان', 'evening dress'],
+  ['عباية', 'abaya'],
+  ['حجاب', 'hijab scarf'],
+  ['جاكيت', 'jacket'],
+  ['حذاء', 'shoes pair'],
+  ['شراب', 'socks'],
+
+  // --- linen and home textiles ----------------------------------------
+  ['ملاءات', 'bed sheets'],
+  ['فوطة', 'cotton towel'],
+  ['بطانية', 'wool blanket'],
+  ['سجادة', 'prayer rug'],
+  ['ستارة', 'curtain'],
+  ['مفارش', 'tablecloth'],
+  ['مخدة', 'pillow'],
+  ['كوفرتة', 'quilt bedcover'],
+
+  // --- mobiles and accessories ----------------------------------------
+  ['سامسونج', 'samsung smartphone'],
+  ['ريلمي', 'smartphone'],
+  ['موبايل', 'smartphone'],
+  ['شاحن', 'phone charger'],
+  ['سماعة', 'earphones'],
+  ['كفر', 'phone case'],
+  ['حافظة', 'phone case'],
+  ['شاشة حماية', 'screen protector'],
+  ['كابل', 'usb cable'],
+  ['باور بانك', 'powerbank battery'],
+  ['ميموري', 'memory card'],
+
+  // --- housewares ------------------------------------------------------
+  ['حلة ضغط', 'pressure cooker'],
+  ['حلة', 'cooking pot'],
+  ['حلل', 'cookware pots'],
+  ['طاسة', 'frying pan'],
+  ['كوباية', 'tea glass'],
+  ['صحن', 'dinner plate'],
+  ['مقشة', 'broom'],
+  ['كيس مكنسة', 'vacuum cleaner'],
+  ['شماعة', 'clothes hanger'],
+  ['سكين', 'kitchen knife'],
+  ['صينية', 'serving tray'],
+  ['براد', 'teapot'],
+
+  // --- electrical and hardware ----------------------------------------
+  ['سلك', 'electrical wire'],
+  ['لمبة', 'led light bulb'],
+  ['مشترك', 'power strip'],
+  ['مفتاح', 'light switch'],
+  ['مفكات', 'screwdriver set'],
+  ['شاكوش', 'hammer tool'],
+  ['متر', 'tape measure'],
+  ['زراجين', 'pliers'],
+  ['دسار', 'electrical junction box'],
+
+  // --- food places and dishes -----------------------------------------
+  ['كشري', 'koshary egyptian food'],
+  ['فطير', 'feteer meshaltet'],
+  ['مشوي', 'grilled kebab'],
+  ['سمك', 'fried fish plate'],
+  ['كبدة', 'liver sandwich'],
+  ['طعمية', 'falafel'],
+  ['شاورما', 'shawarma'],
+  ['بيتزا', 'pizza'],
+  ['برجر', 'hamburger'],
+  ['حمام', 'stuffed pigeon'],
+  ['بشاميل', 'macaroni bechamel'],
+  ['رز بلبن', 'rice pudding'],
+  ['كنافة', 'kunafa dessert'],
+  ['بسبوسة', 'basbousa'],
+  ['حلويات', 'oriental sweets'],
+  ['عصير', 'fruit juice glass'],
+  ['كوكتيل', 'fruit cocktail'],
+  ['ملوخية', 'molokhia'],
+  ['فتة', 'fatteh'],
+  ['محشي', 'stuffed vegetables'],
+  ['صيادية', 'rice with fish'],
+  ['سلطة', 'salad bowl'],
+  ['شوربة', 'soup bowl'],
+  ['مكرونة', 'pasta'],
+  ['مشروب', 'soft drink'],
+
+  // --- trades ----------------------------------------------------------
+  ['سباك', 'plumber pipes'],
+  ['كهربائي', 'electrician tools'],
+  ['نجار', 'carpenter workshop'],
+  ['دهان', 'paint roller wall'],
+  ['نقاش', 'painter wall'],
+  ['حداد', 'welding metal'],
+  ['تكييف', 'air conditioner'],
+  ['تبريد', 'refrigeration'],
+  ['محارة', 'plastering wall'],
+  ['ألوميتال', 'aluminium window'],
+  ['جبس', 'gypsum ceiling'],
+  ['سيراميك', 'ceramic tiles'],
+  ['بلاط', 'floor tiles'],
+  ['مباني', 'bricklaying'],
+
+  // --- school subjects -------------------------------------------------
+  ['رياضيات', 'mathematics blackboard'],
+  ['لغة عربية', 'arabic calligraphy'],
+  ['عربي', 'arabic calligraphy'],
+  ['إنجليزي', 'english books'],
+  ['انجليزي', 'english books'],
+  ['علوم', 'science laboratory'],
+  ['فيزياء', 'physics experiment'],
+  ['كيمياء', 'chemistry laboratory'],
+  ['أحياء', 'biology microscope'],
+  ['قرآن', 'quran book'],
+  ['تجويد', 'quran recitation'],
+  ['حاسب', 'computer lab'],
+  ['كمبيوتر', 'computer lab'],
+  ['دراسات', 'social studies books'],
+  ['فرنساوي', 'french books'],
+
+  // --- second pass, added after the first run left these without a photo ---
+  ['كباب', 'kebab grilled meat'],
+  ['ريش', 'lamb chops'],
+  ['ضاني', 'lamb meat'],
+  ['شيش طاووق', 'shish tawook chicken'],
+  ['عيش', 'baladi bread'],
+  ['رز', 'cooked rice'],
+  ['كوارع', 'cow trotters'],
+  ['زبدة', 'butter block'],
+  ['مناديل', 'paper napkins'],
+  ['صابون', 'liquid soap bottle'],
+  ['مسقعة', 'moussaka greek'],
+  ['ورق عنب', 'dolma vine leaves'],
+  ['بشعرية', 'vermicelli'],
+  ['كرنب', 'cabbage rolls'],
+  ['ملوخية', 'molokhia soup'],
+  ['بامية', 'okra stew'],
+  ['شوربة عدس', 'lentil soup'],
+  ['بطة', 'roast duck'],
+  ['سجق', 'sausage'],
+  ['بسطرمة', 'pastirma'],
+  ['ممبار', 'stuffed intestines'],
+  ['فسيخ', 'fesikh salted fish'],
+  ['رنجة', 'smoked herring'],
+  // --- rides -----------------------------------------------------------
+  ['توك توك', 'tuk tuk egypt'],
+  ['موتوسيكل', 'motorcycle'],
+  ['نقل', 'pickup truck'],
+  ['عربية', 'car street'],
+];
+
+// Provider covers: the shop or place itself, not one product.
+export const COVER_RULES = [
+  ['سوبر ماركت', 'supermarket shelves'],
+  ['بقالة', 'grocery shop'],
+  ['أناقة', 'clothing store'],
+  ['كتان', 'textile shop'],
+  ['موبايل', 'mobile phone shop'],
+  ['أدوات منزلية', 'kitchenware shop'],
+  ['الرشيدي', 'hardware store'],
+  ['مطعم', 'restaurant food table'],
+  ['كشري', 'koshary dish'],
+  ['مشويات', 'grilled meat restaurant'],
+  ['سمك', 'fish restaurant'],
+  ['فطير', 'feteer'],
+  ['حلويات', 'sweets shop'],
+  ['عصائر', 'juice shop'],
+  ['كافيه', 'cafe interior'],
+  ['سباك', 'plumbing tools'],
+  ['كهربائي', 'electrical tools'],
+  ['نجار', 'carpentry workshop'],
+  ['نقاش', 'painting wall'],
+  ['حداد', 'welding workshop'],
+  ['تكييف', 'air conditioning unit'],
+  ['مدرس', 'classroom students'],
+  ['دروس', 'classroom students'],
+  ['توك توك', 'tuk tuk egypt'],
+];
+
+export const TYPE_COVER = {
+  restaurant: 'restaurant food table',
+  shop: 'shop storefront egypt',
+  craftsman: 'workshop tools',
+  teacher: 'classroom students',
+  driver: 'tuk tuk egypt',
+};
+
+export function queryFor(text, rules = QUERY_RULES) {
+  const value = String(text || '');
+  let best = null;
+  for (const [needle, query] of rules) {
+    if (value.includes(needle) && (!best || needle.length > best[0].length)) best = [needle, query];
+  }
+  return best ? best[1] : null;
+}

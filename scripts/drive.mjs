@@ -1,0 +1,362 @@
+// Drive the installed Min Beity app on a running Android emulator, walk the two
+// real ordering flows end to end, and capture a screenshot of every screen.
+//
+// Two things this version does that the earlier one did not:
+//   1. It taps the CLICKABLE container around a label instead of the label text
+//      itself. A React Native <Text> inside a <Pressable> swallows the tap, which
+//      is why the previous pass never got past the provider menu.
+//   2. It checks the process after every action and, the moment the app is gone,
+//      dumps logcat. A crash is then evidence in the artifact, not a guess.
+
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync, readdirSync, appendFileSync } from 'node:fs';
+
+const OUT = 'screens';
+const PKG = 'app.minbaity.demo';
+const PHONE = '01000000001';
+const PASSWORD = 'Demo@1234';
+
+mkdirSync(OUT, { recursive: true });
+
+const log = (...args) => console.log('[drive]', ...args);
+const notes = [];
+function note(line) {
+  notes.push(line);
+  log(line);
+}
+
+function adb(args, { allowFail = false } = {}) {
+  try {
+    return execFileSync('adb', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  } catch (error) {
+    if (!allowFail) log('adb failed:', args.join(' '), String(error.stderr || error.message).slice(0, 200));
+    return '';
+  }
+}
+
+const sleep = (ms) => execFileSync('sleep', [String(ms / 1000)]);
+
+function uiNodes() {
+  adb(['shell', 'uiautomator', 'dump', '/sdcard/ui.xml'], { allowFail: true });
+  const xml = adb(['shell', 'cat', '/sdcard/ui.xml'], { allowFail: true });
+  const nodes = [];
+  for (const match of xml.matchAll(/<node\b([^>]*?)\/?>/g)) {
+    const attrs = match[1];
+    const attr = (name) => {
+      const found = attrs.match(new RegExp(`${name}="([^"]*)"`));
+      return found ? found[1] : '';
+    };
+    const bounds = attr('bounds').match(/\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]/);
+    if (!bounds) continue;
+    const [x1, y1, x2, y2] = bounds.slice(1).map(Number);
+    nodes.push({
+      text: attr('text'),
+      desc: attr('content-desc'),
+      cls: attr('class'),
+      clickable: attr('clickable') === 'true',
+      x: Math.round((x1 + x2) / 2),
+      y: Math.round((y1 + y2) / 2),
+      x1,
+      y1,
+      x2,
+      y2,
+      area: (x2 - x1) * (y2 - y1),
+    });
+  }
+  return nodes;
+}
+
+function shot(name) {
+  const png = execFileSync('adb', ['exec-out', 'screencap', '-p'], { encoding: 'buffer', maxBuffer: 32 * 1024 * 1024 });
+  writeFileSync(`${OUT}/${name}.png`, png);
+  const texts = uiNodes()
+    .map((node) => node.text || node.desc)
+    .filter(Boolean);
+  writeFileSync(`${OUT}/${name}.txt`, `${texts.join('\n')}\n`);
+  log('captured', name, `${png.length} bytes, ${texts.length} text nodes`);
+  return texts;
+}
+
+function alive() {
+  return adb(['shell', 'pidof', PKG], { allowFail: true }).trim().length > 0;
+}
+
+// The screen the app is on right now, as text. Used to prove a tap changed
+// something instead of silently missing.
+function screenSignature() {
+  return uiNodes()
+    .map((node) => node.text || node.desc)
+    .filter(Boolean)
+    .join('|');
+}
+
+function crashDump(label) {
+  note(`APP PROCESS GONE after: ${label}`);
+  for (const [name, args] of [
+    ['crash', ['logcat', '-d', '-b', 'crash', '-v', 'time']],
+    ['main', ['logcat', '-d', '-v', 'time']],
+  ]) {
+    const body = adb(['shell', ...args], { allowFail: true });
+    writeFileSync(`${OUT}/crash-${label}-${name}.txt`, body || '(empty)');
+  }
+  try {
+    shot(`99-crash-${label}`);
+  } catch {}
+  const crash = adb(['shell', 'logcat', '-d', '-b', 'crash', '-v', 'time'], { allowFail: true });
+  const lines = crash
+    .split('\n')
+    .filter((line) => /FATAL|Exception|AndroidRuntime|minbaity/i.test(line))
+    .slice(0, 40);
+  note(`crash buffer excerpt:\n${lines.join('\n') || '(nothing matching)'}`);
+}
+
+// Tap the smallest clickable container that holds the label, not the label.
+function target(substring) {
+  const needle = String(substring).trim();
+  const nodes = uiNodes();
+  const label =
+    nodes.find((node) => node.text && node.text.includes(needle)) ||
+    nodes.find((node) => node.desc && node.desc.includes(needle));
+  if (!label) return null;
+  const holders = nodes.filter(
+    (node) =>
+      node.clickable &&
+      node.x1 <= label.x &&
+      node.x2 >= label.x &&
+      node.y1 <= label.y &&
+      node.y2 >= label.y,
+  );
+  holders.sort((a, b) => a.area - b.area);
+  return holders[0] || label;
+}
+
+function tapText(substring, { optional = false, label = null } = {}) {
+  const name = label || String(substring);
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    if (!alive()) {
+      crashDump(`before-tap-${name}`);
+      return false;
+    }
+    const before = screenSignature();
+    const node = target(substring);
+    if (!node) {
+      if (!optional) note(`not found on screen: ${substring}`);
+      return false;
+    }
+    adb(['shell', 'input', 'tap', String(node.x), String(node.y)]);
+    sleep(2600);
+    if (!alive()) {
+      crashDump(`tap-${name}`);
+      return false;
+    }
+    const after = screenSignature();
+    if (after !== before) {
+      note(`tapped ${substring} at ${node.x},${node.y} -> screen changed`);
+      return true;
+    }
+    note(`tap on ${substring} changed nothing (attempt ${attempt})`);
+    hideKeyboard();
+    sleep(600);
+  }
+  note(`gave up on ${substring}`);
+  return false;
+}
+
+function hideKeyboard() {
+  adb(['shell', 'input', 'keyevent', '4'], { allowFail: true });
+  sleep(700);
+}
+
+function typeInto(index, value) {
+  const fields = uiNodes().filter((node) => node.cls.includes('EditText'));
+  const field = fields[index];
+  if (!field) {
+    note(`no input field at index ${index} (found ${fields.length})`);
+    return false;
+  }
+  adb(['shell', 'input', 'tap', String(field.x), String(field.y)]);
+  sleep(600);
+  adb(['shell', 'input', 'text', value]);
+  sleep(600);
+  hideKeyboard();
+  note(`typed into field ${index}`);
+  return true;
+}
+
+function back() {
+  adb(['shell', 'input', 'keyevent', '4']);
+  sleep(1800);
+}
+
+function deepLink(path, label) {
+  note(`deep link fallback -> ${path}`);
+  adb(['shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', `minbaity://${path}`]);
+  sleep(3500);
+  if (!alive()) crashDump(`deeplink-${label}`);
+}
+
+function foodFlow() {
+  note('--- food order flow ---');
+  tapText('أكل', { label: 'food-tab' });
+  sleep(3500);
+  shot('05-search-food');
+
+  if (!tapText('مشويات', { label: 'open-provider' })) {
+    note('provider list did not open from search');
+    return;
+  }
+  sleep(3000);
+  shot('06-provider');
+
+  adb(['shell', 'input', 'swipe', '195', '700', '195', '320', '300']);
+  sleep(1200);
+  shot('07-provider-menu');
+
+  // The first card that has a price on it is a real menu item.
+  if (!tapText('كيلو', { label: 'open-listing' }) && !tapText('فراخ', { label: 'open-listing-2' })) {
+    note('no menu item opened');
+    return;
+  }
+  sleep(3000);
+  shot('08-listing');
+
+  if (!tapText('ضيف للسلة', { label: 'add-to-cart' })) {
+    note('add-to-cart button not found');
+  }
+  sleep(2500);
+  shot('09-listing-added');
+
+  if (!tapText('السلة فيها', { label: 'open-cart' }) && !tapText('افتحها', { label: 'open-cart-2' })) {
+    deepLink('cart', 'cart');
+  }
+  sleep(3000);
+  shot('11-cart');
+
+  if (!tapText('كمّل الطلب', { label: 'open-checkout' })) {
+    note('checkout button not found');
+  }
+  sleep(3500);
+  shot('12-checkout');
+
+  // The landmark note is required before the order button will do anything.
+  const fields = uiNodes().filter((node) => node.cls.includes('EditText'));
+  if (fields.length > 0) {
+    adb(['shell', 'input', 'tap', String(fields[0].x), String(fields[0].y)]);
+    sleep(700);
+    adb(['shell', 'input', 'text', 'NearBigMosque1']);
+    sleep(700);
+    hideKeyboard();
+  } else {
+    note('checkout has no landmark field on screen');
+  }
+  shot('12b-checkout-filled');
+
+  if (!tapText('أكّد الطلب', { label: 'place-order' })) {
+    note('confirm button not found');
+  }
+  sleep(6000);
+  shot('13-order-tracking');
+  note(alive() ? 'app still running after placing the order' : 'app DIED placing the order');
+}
+
+function rideFlow() {
+  note('--- tuk-tuk flow ---');
+  back();
+  back();
+  sleep(1500);
+  if (!alive()) crashDump('back-to-home');
+  shot('14-home-again');
+
+  if (!tapText('اطلب توك توك', { label: 'open-ride' }) && !tapText('مواصلات', { label: 'open-ride-2' })) {
+    deepLink('ride/new', 'ride');
+  }
+  sleep(5000);
+  shot('15-ride-new');
+  note(alive() ? 'app still running on the ride screen' : 'app DIED opening the ride screen');
+
+  // Pick a destination from the area list, then request the ride.
+  tapText('رايح فين', { label: 'pick-drop' });
+  sleep(2000);
+  shot('16-ride-destination');
+
+  const options = uiNodes().filter(
+    (node) => node.clickable && node.y > 400 && node.y < 1500 && node.area > 8000,
+  );
+  if (options.length > 0) {
+    const pick = options[options.length - 1];
+    adb(['shell', 'input', 'tap', String(pick.x), String(pick.y)]);
+    sleep(2000);
+    shot('16b-ride-drop-picked');
+  }
+
+  if (!tapText('اطلب المشوار', { label: 'request-ride' })) {
+    note('request-ride button not found');
+  }
+  sleep(6000);
+  shot('17-ride-tracking');
+  note(alive() ? 'app still running after requesting the ride' : 'app DIED requesting the ride');
+}
+
+function main() {
+  const apk = execFileSync(
+    'bash',
+    ['-lc', 'ls apk/*.apk mobile/android/app/build/outputs/apk/release/*.apk 2>/dev/null | head -1'],
+    { encoding: 'utf8' },
+  ).trim();
+  log('installing', apk);
+  log(adb(['install', '-r', '-g', apk]));
+
+  adb(['shell', 'wm', 'size', '390x844'], { allowFail: true });
+  adb(['shell', 'wm', 'density', '160'], { allowFail: true });
+  sleep(2000);
+
+  adb(['shell', 'logcat', '-c'], { allowFail: true });
+
+  adb(['shell', 'am', 'start', '-n', `${PKG}/.MainActivity`]);
+  sleep(14000);
+  shot('01-login');
+  if (!alive()) crashDump('launch');
+
+  typeInto(0, PHONE);
+  typeInto(1, PASSWORD);
+  shot('02-login-filled');
+  tapText('دخول', { label: 'sign-in' });
+  sleep(9000);
+  shot('03-home');
+  note(alive() ? 'signed in, app running' : 'app DIED signing in');
+
+  adb(['shell', 'input', 'swipe', '540', '1600', '540', '600', '300']);
+  sleep(1500);
+  shot('04-home-scrolled');
+
+  foodFlow();
+  rideFlow();
+
+  tapText('طلباتي', { label: 'orders-tab', optional: true });
+  sleep(3000);
+  shot('18-orders');
+  tapText('حسابي', { label: 'account-tab', optional: true });
+  sleep(3000);
+  shot('19-account');
+
+  const full = adb(['shell', 'logcat', '-d', '-v', 'time'], { allowFail: true });
+  writeFileSync(`${OUT}/logcat-full.txt`, full || '(empty)');
+  const crash = adb(['shell', 'logcat', '-d', '-b', 'crash', '-v', 'time'], { allowFail: true });
+  writeFileSync(`${OUT}/logcat-crash.txt`, crash || '(empty)');
+
+  writeFileSync(`${OUT}/NOTES.md`, `${notes.join('\n')}\n`);
+  log('screens:', readdirSync(OUT).filter((name) => name.endsWith('.png')).join(', '));
+}
+
+try {
+  main();
+} catch (error) {
+  note(`run failed: ${error.message}`);
+  try {
+    shot('99-failure');
+  } catch {}
+  try {
+    writeFileSync(`${OUT}/NOTES.md`, `${notes.join('\n')}\n`);
+  } catch {}
+  process.exitCode = 1;
+}
