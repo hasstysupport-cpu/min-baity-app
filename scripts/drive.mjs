@@ -522,6 +522,13 @@ function main() {
   // without confirming, because the demo accounts have to survive the run.
   if (tapText('حذف بياناتي', { label: 'open-delete-data', optional: true })) {
     sleep(1800);
+  } else {
+    // The tab walk is flaky on this build, so go straight to the screen.
+    note('delete entry not reachable by tapping, opening it directly');
+    deepLink('account/delete?mode=data', 'delete-data');
+    sleep(2500);
+  }
+  if (waitForText('حذف بياناتي', 8000)) {
     shot('20-delete-data');
     if (tapText('متأكد إنك عايز تكمل', { label: 'delete-confirm-step', optional: true })) {
       sleep(1200);
@@ -530,7 +537,7 @@ function main() {
     back();
     sleep(1200);
   } else {
-    note('no delete entry on the account screen');
+    note('delete screen never opened');
   }
 
   const full = adb(['shell', 'logcat', '-d', '-v', 'time'], { allowFail: true });
