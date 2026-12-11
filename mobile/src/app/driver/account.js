@@ -1,0 +1,380 @@
+// حساب السواق — what he opens the app for: his state with the admin, his
+// documents and which one came back, what he made today, and his rides.
+//
+// The state is read from the providers row and the documents from
+// driver_documents, so nothing here is a copy the app has to keep in step.
+
+import * as ImagePicker from 'expo-image-picker';
+import { useRouter } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import Icon from '../../components/Icon';
+import { Empty, ErrorNote, Txt } from '../../components/ui';
+import {
+  getDriverEarnings,
+  getDriverRides,
+  getMyDriverDocuments,
+  getMyDriverProvider,
+  reuploadDriverDocument,
+} from '../../lib/api';
+import { useAuth } from '../../lib/auth';
+import { COLORS, RADIUS, SPACE } from '../../lib/constants';
+import { formatDate, formatTime, money } from '../../lib/format';
+
+const DOC_LABEL = { id_card: 'بطاقتك', selfie: 'صورة السيلفي', vehicle: 'صورة العربية' };
+
+const STATE = {
+  pending: { title: 'طلبك تحت المراجعة', hint: 'أول ما الإدارة تعتمده هتقدر تفتح وضع السواق وتستلم مشاوير', tone: COLORS.warn, icon: 'time-outline' },
+  approved: { title: 'حسابك متفعّل', hint: 'تقدر تفتح وضع السواق وتستلم مشاوير دلوقتي', tone: COLORS.ok, icon: 'shield-checkmark' },
+  rejected: { title: 'محتاجين صور أو بيانات تانية', hint: 'شوف تحت الصورة اللي اترجعت وارفعها تاني', tone: COLORS.danger, icon: 'warning-outline' },
+};
+
+export default function DriverAccount() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { user, profile, signOut } = useAuth();
+
+  const [provider, setProvider] = useState(null);
+  const [documents, setDocuments] = useState([]);
+  const [earnings, setEarnings] = useState({ todayTotal: 0, todayCount: 0, totalTotal: 0, totalCount: 0 });
+  const [rides, setRides] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [busyKind, setBusyKind] = useState(null);
+
+  const load = useCallback(async () => {
+    if (!user?.id) return;
+    setError('');
+    try {
+      const row = await getMyDriverProvider(user.id);
+      setProvider(row || null);
+      if (row?.id) {
+        const [docs, money_, rides_] = await Promise.all([
+          getMyDriverDocuments(row.id).catch(() => []),
+          getDriverEarnings(row.id).catch(() => ({ todayTotal: 0, todayCount: 0, totalTotal: 0, totalCount: 0 })),
+          getDriverRides(row.id).catch(() => []),
+        ]);
+        setDocuments(docs || []);
+        setEarnings(money_);
+        setRides(rides_ || []);
+      }
+    } catch (caught) {
+      setError(caught.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [user?.id]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const reupload = async (kind) => {
+    if (!provider?.id || busyKind) return;
+    setError('');
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      setError('محتاجين إذن الصور علشان ترفع الصورة تاني');
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      quality: 0.6,
+    });
+    if (result.canceled || !result.assets?.[0]?.uri) return;
+
+    setBusyKind(kind);
+    try {
+      await reuploadDriverDocument({ userId: user.id, providerId: provider.id, kind, uri: result.assets[0].uri });
+      await load();
+    } catch (caught) {
+      setError(caught.message);
+    } finally {
+      setBusyKind(null);
+    }
+  };
+
+  const state = STATE[provider?.status] || STATE.pending;
+
+  if (loading) {
+    return (
+      <View style={[styles.root, { alignItems: 'center', justifyContent: 'center' }]}>
+        <ActivityIndicator color={COLORS.orange} />
+      </View>
+    );
+  }
+
+  // No application yet: the account screen is the way in, not a dead end.
+  if (!provider) {
+    return (
+      <View style={styles.root}>
+        <View style={[styles.header, { paddingTop: insets.top + SPACE.sm }]}>
+          <Pressable onPress={() => router.back()} hitSlop={12}>
+            <Icon name="chevron-forward" size={22} color={COLORS.ink} />
+          </Pressable>
+          <Txt size={19} weight="bold" style={{ flex: 1, textAlign: 'right' }}>
+            حساب السواق
+          </Txt>
+        </View>
+        <View style={{ padding: SPACE.lg }}>
+          <Empty title="لسه مسجلتش كسواق" hint="سجّل بياناتك وصورك وهنراجعهم ونفعّل حسابك" />
+          <Pressable onPress={() => router.push('/driver/register')} style={styles.primary}>
+            <Txt size={15} weight="bold" color={COLORS.onPrimary}>
+              سجّل كسواق
+            </Txt>
+          </Pressable>
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.root}>
+      <View style={[styles.header, { paddingTop: insets.top + SPACE.sm }]}>
+        <Pressable onPress={() => router.back()} hitSlop={12}>
+          <Icon name="chevron-forward" size={22} color={COLORS.ink} />
+        </Pressable>
+        <Txt size={19} weight="bold" style={{ flex: 1, textAlign: 'right' }}>
+          حساب السواق
+        </Txt>
+      </View>
+
+      <ScrollView contentContainerStyle={{ padding: SPACE.lg, paddingBottom: SPACE.xxl + insets.bottom, gap: SPACE.md }}>
+        {error ? <ErrorNote message={error} onRetry={load} /> : null}
+
+        {/* 1. his state with the admin */}
+        <View style={[styles.stateCard, { borderColor: state.tone }]}>
+          <View style={styles.stateTop}>
+            <View style={[styles.stateIcon, { backgroundColor: COLORS.raised }]}>
+              <Icon name={state.icon} size={20} color={state.tone} />
+            </View>
+            <View style={{ flex: 1, alignItems: 'flex-end' }}>
+              <Txt size={16} weight="bold" color={state.tone}>
+                {state.title}
+              </Txt>
+              <Txt size={12} color={COLORS.muted} style={{ marginTop: 3, lineHeight: 19 }}>
+                {state.hint}
+              </Txt>
+            </View>
+          </View>
+          <View style={styles.stateMeta}>
+            <Txt size={11} color={COLORS.faint}>
+              {provider.vehicle_type || '—'} · {provider.plate || 'من غير نمرة'}
+            </Txt>
+            {provider.submitted_at ? (
+              <Txt size={11} color={COLORS.faint}>
+                اتبعت {formatDate(provider.submitted_at)}
+              </Txt>
+            ) : null}
+          </View>
+          {provider.status === 'approved' ? (
+            <Pressable onPress={() => router.push('/driver')} style={[styles.primary, { marginTop: SPACE.md }]} testID="open-driver-mode">
+              <Txt size={14} weight="bold" color={COLORS.onPrimary}>
+                افتح وضع السواق
+              </Txt>
+            </Pressable>
+          ) : null}
+        </View>
+
+        {/* 2. the money, which is why he opens the app */}
+        <View style={styles.card}>
+          <Txt size={13} weight="semi" style={{ marginBottom: SPACE.sm }}>
+            أرباحك
+          </Txt>
+          <View style={styles.moneyRow}>
+            <View style={styles.moneyBox}>
+              <Txt size={22} weight="bold" color={COLORS.ink}>
+                {money(earnings.todayTotal)}
+              </Txt>
+              <Txt size={11} color={COLORS.muted} style={{ marginTop: 2 }}>
+                النهاردة · {earnings.todayCount} مشوار
+              </Txt>
+            </View>
+            <View style={styles.moneyDivider} />
+            <View style={styles.moneyBox}>
+              <Txt size={22} weight="bold" color={COLORS.ink}>
+                {money(earnings.totalTotal)}
+              </Txt>
+              <Txt size={11} color={COLORS.muted} style={{ marginTop: 2 }}>
+                من الأول · {earnings.totalCount} مشوار
+              </Txt>
+            </View>
+          </View>
+        </View>
+
+        {/* 3. the documents, each with its own state */}
+        <View style={styles.card}>
+          <Txt size={13} weight="semi" style={{ marginBottom: SPACE.sm }}>
+            صورك
+          </Txt>
+          {documents.length === 0 ? (
+            <Txt size={12} color={COLORS.muted}>
+              مفيش صور مرفوعة
+            </Txt>
+          ) : (
+            documents.map((doc) => {
+              const rejected = doc.status === 'rejected';
+              const tone = rejected ? COLORS.danger : doc.status === 'approved' ? COLORS.ok : COLORS.warn;
+              return (
+                <View key={doc.id} style={styles.docRow} testID={`doc-${doc.kind}`}>
+                  <View style={[styles.docBadge, { borderColor: tone }]}>
+                    <Icon
+                      name={rejected ? 'close-circle-outline' : doc.status === 'approved' ? 'checkmark-circle' : 'time-outline'}
+                      size={15}
+                      color={tone}
+                    />
+                  </View>
+                  <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                    <Txt size={13} weight="semi">
+                      {DOC_LABEL[doc.kind] || doc.kind}
+                    </Txt>
+                    <Txt size={11} color={rejected ? COLORS.danger : COLORS.muted} style={{ marginTop: 2 }} numberOfLines={2}>
+                      {rejected
+                        ? doc.reject_reason || 'الصورة مش واضحة، ارفعها تاني'
+                        : doc.status === 'approved'
+                          ? 'مقبولة'
+                          : 'تحت المراجعة'}
+                    </Txt>
+                  </View>
+                  {rejected || doc.status === 'pending' ? (
+                    <Pressable
+                      onPress={() => reupload(doc.kind)}
+                      style={styles.reupload}
+                      testID={`reupload-${doc.kind}`}
+                    >
+                      {busyKind === doc.kind ? (
+                        <ActivityIndicator size="small" color={COLORS.orange} />
+                      ) : (
+                        <Txt size={11} weight="semi" color={COLORS.orange}>
+                          ارفع تاني
+                        </Txt>
+                      )}
+                    </Pressable>
+                  ) : null}
+                </View>
+              );
+            })
+          )}
+        </View>
+
+        {/* 4. his rides */}
+        <View style={styles.card}>
+          <View style={styles.cardHead}>
+            <Txt size={13} weight="semi">
+              مشاويرك
+            </Txt>
+            <Txt size={11} color={COLORS.faint}>
+              {rides.length} مشوار
+            </Txt>
+          </View>
+          {rides.length === 0 ? (
+            <Txt size={12} color={COLORS.muted}>
+              لسه مفيش مشاوير
+            </Txt>
+          ) : (
+            rides.slice(0, 12).map((ride) => (
+              <View key={ride.id} style={styles.rideRow}>
+                <Txt size={12} weight="semi" color={COLORS.ink}>
+                  {money(ride.final_price || ride.offered_price || 0)}
+                </Txt>
+                <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                  <Txt size={12} numberOfLines={1}>
+                    {ride.pickup_text || 'الاستلام'} ← {ride.drop_text || 'الوصول'}
+                  </Txt>
+                  <Txt size={10.5} color={COLORS.faint} style={{ marginTop: 2 }}>
+                    {formatDate(ride.created_at)} · {formatTime(ride.created_at)}
+                  </Txt>
+                </View>
+              </View>
+            ))
+          )}
+        </View>
+
+        <Pressable
+          onPress={async () => {
+            await signOut();
+            router.replace('/login');
+          }}
+          style={styles.signOut}
+        >
+          <Txt size={14} weight="semi" color={COLORS.danger}>
+            تسجيل خروج
+          </Txt>
+        </Pressable>
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: COLORS.bg },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.md,
+    paddingHorizontal: SPACE.lg,
+    paddingBottom: SPACE.sm,
+  },
+  card: {
+    backgroundColor: COLORS.card,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    borderRadius: RADIUS.md,
+    padding: SPACE.md,
+  },
+  cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: SPACE.sm },
+  stateCard: {
+    backgroundColor: COLORS.card,
+    borderWidth: 1,
+    borderRadius: RADIUS.md,
+    padding: SPACE.md,
+  },
+  stateTop: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md },
+  stateIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  stateMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: SPACE.sm,
+    paddingTop: SPACE.sm,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.line,
+  },
+  moneyRow: { flexDirection: 'row', alignItems: 'center' },
+  moneyBox: { flex: 1, alignItems: 'flex-end' },
+  moneyDivider: { width: 1, height: 40, backgroundColor: COLORS.line, marginHorizontal: SPACE.md },
+  docRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.md,
+    paddingVertical: SPACE.sm,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.line,
+  },
+  docBadge: { width: 32, height: 32, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  reupload: {
+    paddingHorizontal: SPACE.sm,
+    paddingVertical: 6,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    borderColor: COLORS.orange,
+  },
+  rideRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.md,
+    paddingVertical: SPACE.sm,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.line,
+  },
+  primary: {
+    height: 48,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  signOut: { alignItems: 'center', marginTop: SPACE.md, paddingVertical: SPACE.md },
+});

@@ -56,12 +56,12 @@ export default function AppDrawer({ open, onClose, items: givenItems }) {
       { label: 'مشاويري', icon: 'car-outline', path: '/orders' },
       driver
         ? {
-            label: 'وضع السواق',
+            label: 'حساب السواق',
             icon: 'flash',
-            path: '/driver',
+            path: '/driver/account',
             hint: driver.status === 'approved' ? 'شغال، استلم مشاوير' : 'حسابك مستني تفعيل',
           }
-        : { label: 'سجّل كسواق', icon: 'flash', path: '/register?role=driver', hint: 'استقبل مشاوير واكسب' },
+        : { label: 'سجّل كسواق', icon: 'flash', path: '/driver/register', hint: 'استقبل مشاوير واكسب' },
     ];
 
   return (

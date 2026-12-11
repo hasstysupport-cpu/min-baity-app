@@ -436,6 +436,160 @@ export function getPromos() {
 
 // --- driver side -----------------------------------------------------------
 
+// --- driver verification ---------------------------------------------------
+
+// Identity documents never go to the public images bucket. They go to the
+// private one, one folder per account, and the app keeps the path rather than a
+// URL: a URL to a private object would expire, and a public one would be a copy
+// of his ID card on the open internet.
+const IDENTITY_BUCKET = 'identity';
+
+async function uploadIdentityPhoto(userId, uri, kind) {
+  const extension = (uri.split('.').pop() || 'jpg').split('?')[0].slice(0, 4);
+  const path = `${userId}/driver/${kind}-${Date.now()}.${extension}`;
+  const response = await fetch(uri);
+  const buffer = await response.arrayBuffer();
+  const { error } = await supabase.storage
+    .from(IDENTITY_BUCKET)
+    .upload(path, buffer, { contentType: 'image/jpeg', upsert: false });
+  if (error) throw new Error(error.message);
+  return path;
+}
+
+export function getMyDriverDocuments(providerId) {
+  return run(
+    supabase
+      .from('driver_documents')
+      .select('id, kind, path, status, reject_reason, uploaded_at, reviewed_at')
+      .eq('provider_id', providerId),
+  );
+}
+
+// The whole application in one call: the three pictures up first, then the
+// provider row, then one document row per picture. The account goes back to
+// 'pending' on every submit, so a re-upload puts it in the queue again.
+export async function submitDriverApplication({
+  userId,
+  fullName,
+  phone,
+  vehicle,
+  plate,
+  idCardUri,
+  selfieUri,
+  vehicleUri,
+}) {
+  const now = new Date().toISOString();
+  const [idCardPath, selfiePath, vehiclePath] = await Promise.all([
+    uploadIdentityPhoto(userId, idCardUri, 'id-card'),
+    uploadIdentityPhoto(userId, selfieUri, 'selfie'),
+    uploadIdentityPhoto(userId, vehicleUri, 'vehicle'),
+  ]);
+
+  const { data: existing } = await supabase
+    .from('providers')
+    .select('id')
+    .eq('owner_id', userId)
+    .eq('type', 'driver')
+    .maybeSingle();
+
+  const row = {
+    owner_id: userId,
+    type: 'driver',
+    name: fullName,
+    full_name: fullName,
+    phone: phone || null,
+    vehicle_type: vehicle,
+    plate: plate || null,
+    status: 'pending',
+    submitted_at: now,
+    terms_accepted_at: now,
+    is_open: false,
+  };
+
+  let providerId = existing?.id;
+  if (providerId) {
+    const { error } = await supabase.from('providers').update(row).eq('id', providerId);
+    if (error) throw new Error(error.message);
+  } else {
+    const { data, error } = await supabase.from('providers').insert(row).select('id').single();
+    if (error) throw new Error(error.message);
+    providerId = data.id;
+  }
+
+  const { error: docsError } = await supabase.from('driver_documents').upsert(
+    [
+      { provider_id: providerId, kind: 'id_card', path: idCardPath, status: 'pending', reject_reason: null, uploaded_at: now },
+      { provider_id: providerId, kind: 'selfie', path: selfiePath, status: 'pending', reject_reason: null, uploaded_at: now },
+      { provider_id: providerId, kind: 'vehicle', path: vehiclePath, status: 'pending', reject_reason: null, uploaded_at: now },
+    ],
+    { onConflict: 'provider_id,kind' },
+  );
+  if (docsError) throw new Error(docsError.message);
+
+  return providerId;
+}
+
+// One picture replaced, on its own: the other two stay exactly as they were.
+export async function reuploadDriverDocument({ userId, providerId, kind, uri }) {
+  const now = new Date().toISOString();
+  const path = await uploadIdentityPhoto(userId, uri, kind.replace('_', '-'));
+
+  const { error } = await supabase
+    .from('driver_documents')
+    .update({ path, status: 'pending', reject_reason: null, uploaded_at: now, reviewed_at: null })
+    .eq('provider_id', providerId)
+    .eq('kind', kind);
+  if (error) throw new Error(error.message);
+
+  // Back in the queue, with the admin's old note cleared.
+  const { error: providerError } = await supabase
+    .from('providers')
+    .update({ status: 'pending', reject_reason: null, submitted_at: now })
+    .eq('id', providerId);
+  if (providerError) throw new Error(providerError.message);
+
+  return true;
+}
+
+// The driver's own rides, newest first, and what he made on each.
+export function getDriverRides(providerId) {
+  return run(
+    supabase
+      .from('rides')
+      .select('id, pickup_text, drop_text, status, final_price, offered_price, created_at, vehicle')
+      .eq('driver_id', providerId)
+      .order('created_at', { ascending: false })
+      .limit(50),
+  );
+}
+
+// Today's money and the lifetime total, from the rides themselves: no counter
+// the app has to keep in step.
+export async function getDriverEarnings(providerId) {
+  const startOfDay = new Date();
+  startOfDay.setHours(0, 0, 0, 0);
+
+  const rows = await run(
+    supabase
+      .from('rides')
+      .select('id, final_price, offered_price, created_at')
+      .eq('driver_id', providerId)
+      .eq('status', 'completed')
+      .order('created_at', { ascending: false })
+      .limit(500),
+  );
+
+  const list = rows || [];
+  const amount = (ride) => Number(ride.final_price || ride.offered_price || 0);
+  const today = list.filter((ride) => new Date(ride.created_at) >= startOfDay);
+  return {
+    todayTotal: today.reduce((sum, ride) => sum + amount(ride), 0),
+    todayCount: today.length,
+    totalTotal: list.reduce((sum, ride) => sum + amount(ride), 0),
+    totalCount: list.length,
+  };
+}
+
 export function getMyDriverProvider(userId) {
   return run(
     supabase

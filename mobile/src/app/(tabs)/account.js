@@ -102,15 +102,15 @@ export default function AccountScreen() {
               label="وضع السواق"
               hint={driver.status === 'approved' ? 'شغال، استلم مشاوير' : 'حسابك مستني تفعيل'}
               tone="accent"
-              onPress={() => router.push('/driver')}
+              onPress={() => router.push('/driver/account')}
             />
           ) : (
             <LinkRow
               icon="flash"
               label="سجّل كسواق"
-              hint="استقبل مشاوير واكسب"
+              hint="بياناتك وصورك، وبعد المراجعة تستلم مشاوير"
               tone="accent"
-              onPress={() => router.push('/register?role=driver')}
+              onPress={() => router.push('/driver/register')}
             />
           )}
         </View>
