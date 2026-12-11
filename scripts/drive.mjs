@@ -433,6 +433,18 @@ function rideFlow() {
   if (!alive()) crashDump('back-to-home');
   shot('14-home-again');
 
+  // The drawer is the only way to the profile, the trips and sign-out now, so
+  // it has to open from the header and close again on the back key.
+  if (tapText('القائمة', { label: 'open-drawer' })) {
+    sleep(1200);
+    shot('14b-drawer');
+    adb(['shell', 'input', 'keyevent', '4'], { allowFail: true });
+    sleep(1200);
+    shot('14c-drawer-closed');
+  } else {
+    note('drawer trigger not found in the home header');
+  }
+
   // The red اطلب on the fare card is always on screen; the service tile is not.
   if (!tapText('اطلب', { label: 'open-ride' })) {
     deepLink('ride/new', 'ride');
