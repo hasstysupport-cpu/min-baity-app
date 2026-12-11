@@ -446,7 +446,9 @@ function rideFlow() {
   note(tracking ? 'ride tracking screen is up' : 'ride tracking screen never appeared');
   // The bot drivers answer with their own numbers within a few seconds; that
   // list is the negotiation the customer sees.
-  if (waitForText('عروض السواقين', 20000)) note('driver offers are on the customer screen');
+  // The bot drivers answer within a few seconds of the request; give them a
+  // generous window because a run that follows another one can find them busy.
+  if (waitForText('عروض السواقين', 40000)) note('driver offers are on the customer screen');
   else note('no driver offers arrived on the customer screen');
   sleep(2500);
   shot('17-ride-tracking');
