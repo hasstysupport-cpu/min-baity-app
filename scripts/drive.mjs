@@ -170,14 +170,22 @@ function tapText(substring, { optional = false, label = null } = {}) {
       return true;
     }
     note(`tap on ${substring} changed nothing (attempt ${attempt})`);
-    hideKeyboard();
     sleep(600);
   }
   note(`gave up on ${substring}`);
   return false;
 }
 
+function keyboardShown() {
+  const dump = adb(['shell', 'dumpsys', 'input_method'], { allowFail: true });
+  return /mInputShown=true/.test(dump) || /mIsInputViewShown=true/.test(dump);
+}
+
+// BACK is only pressed when a keyboard is really up. Pressing it blind was
+// leaving the login screen and dropping the app on the Android launcher, which
+// is why the driver pass kept reporting that nothing was on screen.
 function hideKeyboard() {
+  if (!keyboardShown()) return;
   adb(['shell', 'input', 'keyevent', '4'], { allowFail: true });
   sleep(700);
 }
@@ -245,25 +253,26 @@ function goHome() {
 
 function driverFlow() {
   note('--- driver side ---');
-  goHome();
-  sleep(1500);
-  tapText('حسابي', { label: 'account-tab-driver', optional: true });
-  sleep(2500);
-  shot('20-account');
-  tapText('تسجيل خروج', { label: 'sign-out', optional: true });
+  // A clean install, so the driver pass starts from the consent screen instead
+  // of racing the sign-out navigation. The account's own role is what decides
+  // the screen, so the role chip does not need to be tapped at all.
+  adb(['shell', 'pm', 'clear', PKG], { allowFail: true });
   sleep(2000);
-  note(waitForText('دخول', 20000) ? 'login screen is up' : 'login screen never appeared');
-  sleep(1500);
-  shot('21-login-driver');
-
-  tapText('سواق', { label: 'role-driver', optional: true });
-  sleep(1200);
+  adb(['shell', 'am', 'start', '-n', `${PKG}/.MainActivity`]);
+  sleep(13000);
+  if (target('أوافق وأكمل')) {
+    tapText('أوافق وأكمل', { label: 'accept-consent-driver', optional: true });
+    sleep(2500);
+  }
+  if (!waitForText('دخول', 20000)) note('driver login screen never appeared');
   const fields = waitForFields(2, 15000);
   if (fields.length < 2) note(`driver login fields missing (found ${fields.length})`);
+  shot('21-login-driver');
   typeInto(0, DRIVER_PHONE);
   typeInto(1, DRIVER_PASSWORD);
   tapText('دخول', { label: 'driver-sign-in' });
-  note(waitForText('الاستقبال', 20000) || waitForText('قافل دلوقتي', 5000) ? 'driver home is up' : 'driver home never appeared');
+  note(waitForText('قافل دلوقتي', 20000) || waitForText('الاستقبال', 8000) ? 'driver home is up' : 'driver home never appeared');
+  sleep(1500);
   sleep(9000);
   shot('22-driver-home');
   note(alive() ? 'driver signed in' : 'app DIED signing in as the driver');
@@ -310,32 +319,33 @@ function rideFlow() {
   if (!alive()) crashDump('back-to-home');
   shot('14-home-again');
 
-  if (!tapText('توك توك', { label: 'open-ride' }) && !tapText('مواصلات', { label: 'open-ride-2' })) {
+  // The red اطلب on the fare card is always on screen; the service tile is not.
+  if (!tapText('اطلب', { label: 'open-ride' })) {
     deepLink('ride/new', 'ride');
   }
-  sleep(5000);
+  if (!waitForText('رايح فين', 15000)) note('ride screen did not show its destination field');
+  sleep(1500);
   shot('15-ride-new');
   note(alive() ? 'app still running on the ride screen' : 'app DIED opening the ride screen');
 
-  // Pick a destination from the area list, then request the ride.
+  // Pick a destination from the area list by name, so the shot is repeatable.
   tapText('رايح فين', { label: 'pick-drop' });
-  sleep(2000);
+  waitForText('دوّر على المنطقة', 8000);
+  sleep(1200);
   shot('16-ride-destination');
-
-  const options = uiNodes().filter(
-    (node) => node.clickable && node.y > 400 && node.y < 1500 && node.area > 8000,
-  );
-  if (options.length > 0) {
-    const pick = options[options.length - 1];
-    adb(['shell', 'input', 'tap', String(pick.x), String(pick.y)]);
-    sleep(2000);
+  if (tapText('شمشيرة', { label: 'pick-area' })) {
+    sleep(2500);
     shot('16b-ride-drop-picked');
+  } else {
+    note('area شمشيرة not on the list');
   }
 
-  if (!tapText('اطلب توك توك', { label: 'request-ride' })) {
+  if (!tapText('اطلب توك توك', { label: 'request-ride', optional: true })) {
     note('request-ride button not found');
   }
-  sleep(6000);
+  const tracking = waitForText('بندور على سواق', 20000);
+  note(tracking ? 'ride tracking screen is up' : 'ride tracking screen never appeared');
+  sleep(1500);
   shot('17-ride-tracking');
   note(alive() ? 'app still running after requesting the ride' : 'app DIED requesting the ride');
 }
