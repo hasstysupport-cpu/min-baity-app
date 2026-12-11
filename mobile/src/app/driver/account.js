@@ -45,7 +45,13 @@ export default function DriverAccount() {
   const [busyKind, setBusyKind] = useState(null);
 
   const load = useCallback(async () => {
-    if (!user?.id) return;
+    // No session is not a reason to spin forever: the screen has a real state
+    // for "you have not applied yet", and a stale sign-out should land on it.
+    if (!user?.id) {
+      setProvider(null);
+      setLoading(false);
+      return;
+    }
     setError('');
     try {
       const row = await getMyDriverProvider(user.id);
