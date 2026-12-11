@@ -259,7 +259,9 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
     '        var el = document.getElementById("map");',
     '        map.resize();',
     '        if (ms === 6000) post({type: "diag", w: el ? el.clientWidth : -1, h: el ? el.clientHeight : -1,',
-    '          zoom: Math.round(map.getZoom() * 100) / 100, loaded: map.loaded(), idled: idled});',
+    '          zoom: Math.round(map.getZoom() * 100) / 100, loaded: map.loaded(), idled: idled,',
+    '          styleLoaded: map.isStyleLoaded(), center: map.getCenter().toArray(),',
+    '          routePts: lastRoute ? lastRoute.length : -1, line: !!map.getLayer("route-line")});',
     '      } catch (e) {}',
     '    }, ms);',
     '  });',
@@ -275,6 +277,9 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
     '  if (msg.type === "route") setRoute(msg.route, msg.ends !== false);',
     '  if (msg.type === "fit") fitTo(msg.points);',
     '  if (msg.type === "center" && msg.center) map.easeTo({center: [msg.center.lng, msg.center.lat], zoom: msg.zoom || map.getZoom(), duration: 400});',
+    // Give the WebGL context back before the WebView goes away, so the next
+    // screen that opens a map is not left without one.
+    '  if (msg.type === "dispose") { try { map.remove(); } catch (e) {} }',
     '}',
     'window.addEventListener("message", onMessage);',
     'document.addEventListener("message", onMessage);',
@@ -382,6 +387,17 @@ export default function LiveMap({
   const webRef = useRef(null);
   const [ready, setReady] = useState(false);
   const [engine, setEngine] = useState('maplibre');
+  // A WebView occasionally comes up without a working WebGL context, which
+  // leaves a map that never paints a tile. One fresh mount fixes it, and a map
+  // that never loads should not leave the person on a spinner forever.
+  const [attempt, setAttempt] = useState(0);
+  const retried = useRef(false);
+  const retry = () => {
+    if (retried.current) return;
+    retried.current = true;
+    setReady(false);
+    setAttempt((value) => value + 1);
+  };
 
   const html = useMemo(
     () =>
@@ -394,6 +410,23 @@ export default function LiveMap({
   const send = (message) => {
     webRef.current?.postMessage(JSON.stringify(message));
   };
+
+  useEffect(() => {
+    if (ready) return undefined;
+    const timer = setTimeout(() => {
+      if (!ready) retry();
+    }, 9000);
+    return () => clearTimeout(timer);
+  }, [ready, attempt]);
+
+  useEffect(
+    () => () => {
+      try {
+        webRef.current?.postMessage(JSON.stringify({ type: 'dispose' }));
+      } catch {}
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!ready) return;
@@ -421,7 +454,7 @@ export default function LiveMap({
   return (
     <View style={[styles.wrap, { height }, style]}>
       <WebView
-        key={engine}
+        key={`${engine}:${attempt}`}
         ref={webRef}
         originWhitelist={['*']}
         source={{ html }}
@@ -445,7 +478,10 @@ export default function LiveMap({
             setReady(false);
             setEngine('leaflet');
           }
-          if (payload.type === 'diag') console.log('[map diag]', JSON.stringify(payload));
+          if (payload.type === 'diag') {
+            console.log('[map diag]', JSON.stringify(payload));
+            if (!payload.styleLoaded && !payload.loaded) retry();
+          }
           if (payload.type === 'failed') console.log('[map failed]', payload.reason);
           if (payload.type === 'tap' && onTap) onTap({ lat: payload.lat, lng: payload.lng });
           if (payload.type === 'markerTap' && onMarkerTap) {
