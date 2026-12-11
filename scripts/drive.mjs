@@ -396,6 +396,36 @@ function driverFlow() {
   }
 }
 
+function accountDeleteFlow() {
+  note('--- account and the two deletion routes ---');
+  goHome();
+  sleep(1200);
+  if (!tapText('حسابي', { label: 'account-tab', optional: true })) note('account tab not found');
+  sleep(2500);
+  if (!waitForText('بياناتي', 8000)) note('account screen did not open');
+  shot('19-account');
+  if (tapText('حذف بياناتي', { label: 'open-delete-data', optional: true })) {
+    sleep(1800);
+  } else {
+    note('delete entry not reachable by tapping, opening it directly');
+    deepLink('account/delete', 'delete-data');
+    sleep(2500);
+  }
+  if (waitForText('حذف بياناتي', 8000)) {
+    shot('20-delete-data');
+    if (tapText('متأكد إنك عايز تكمل', { label: 'delete-confirm-step', optional: true })) {
+      sleep(1200);
+      shot('20b-delete-confirm');
+    }
+    back();
+    sleep(1200);
+  } else {
+    note('delete screen never opened');
+  }
+  goHome();
+  sleep(1000);
+}
+
 function rideFlow() {
   note('--- tuk-tuk flow ---');
   goHome();
@@ -498,6 +528,7 @@ function main() {
   sleep(1500);
   shot('04-home-scrolled');
 
+  accountDeleteFlow();
   rideFlow();
   driverFlow();
 
@@ -506,39 +537,7 @@ function main() {
   tapText('مشاويري', { label: 'rides-tab', optional: true });
   sleep(3000);
   shot('18-orders');
-  tapText('حسابي', { label: 'account-tab', optional: true });
-  sleep(3000);
-  // The account screen is the only one with the two deletion routes; wait for
-  // its own first row instead of photographing whatever screen we landed on.
-  if (!waitForText('بياناتي', 8000)) {
-    note('account screen did not open, retrying through the tab');
-    goHome();
-    sleep(1200);
-    tapText('حسابي', { label: 'account-tab-2', optional: true });
-    sleep(2500);
-  }
-  shot('19-account');
-  // The two deletion routes live here. Open the data one and photograph it
-  // without confirming, because the demo accounts have to survive the run.
-  if (tapText('حذف بياناتي', { label: 'open-delete-data', optional: true })) {
-    sleep(1800);
-  } else {
-    // The tab walk is flaky on this build, so go straight to the screen.
-    note('delete entry not reachable by tapping, opening it directly');
-    deepLink('account/delete?mode=data', 'delete-data');
-    sleep(2500);
-  }
-  if (waitForText('حذف بياناتي', 8000)) {
-    shot('20-delete-data');
-    if (tapText('متأكد إنك عايز تكمل', { label: 'delete-confirm-step', optional: true })) {
-      sleep(1200);
-      shot('20b-delete-confirm');
-    }
-    back();
-    sleep(1200);
-  } else {
-    note('delete screen never opened');
-  }
+
 
   const full = adb(['shell', 'logcat', '-d', '-v', 'time'], { allowFail: true });
   writeFileSync(`${OUT}/logcat-full.txt`, full || '(empty)');
