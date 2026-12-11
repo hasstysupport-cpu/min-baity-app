@@ -6,6 +6,11 @@ on:
     workflows: [android]
     types: [completed]
   workflow_dispatch:
+    inputs:
+      stage:
+        description: 'all runs the whole walk; account-only photographs the driver account after the database moved'
+        required: false
+        default: all
 jobs:
   run:
     if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
@@ -42,6 +47,8 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: run the app on an emulator and screenshot every screen
+        env:
+          DRIVE_STAGE: ${{ inputs.stage || 'all' }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 33

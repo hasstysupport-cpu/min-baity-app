@@ -12,6 +12,9 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync, readdirSync, appendFileSync } from 'node:fs';
 
 const OUT = 'screens';
+// 'all' runs the whole walk. 'account-only' skips the sign-up so the same walk
+// can photograph the approved and the refused states after the database moved.
+const STAGE = process.env.DRIVE_STAGE || 'all';
 const PKG = 'app.minbaity.demo';
 const PHONE = '01000000001';
 const PASSWORD = 'Demo@1234';
@@ -611,6 +614,17 @@ function driverSignupFlow() {
   shot('28-driver-dashboard-blocked');
 }
 
+
+// The driver's own account screen, opened on its own: the state, the documents
+// with whatever the admin said about each one, the money and the rides.
+function driverAccountPass() {
+  note('--- driver account ---');
+  deepLink('driver/account', 'driver-account');
+  sleep(4000);
+  shot('30-driver-account');
+  note(alive() ? 'driver account rendered' : 'app DIED on the driver account');
+}
+
 function main() {
   const apk = execFileSync(
     'bash',
@@ -651,9 +665,13 @@ function main() {
   shot('04-home-scrolled');
 
   accountDeleteFlow();
-  rideFlow();
-  driverSignupFlow();
-  driverFlow();
+  if (STAGE === 'account-only') {
+    driverAccountPass();
+  } else {
+    rideFlow();
+    driverSignupFlow();
+    driverFlow();
+  }
 
   goHome();
   sleep(1500);
