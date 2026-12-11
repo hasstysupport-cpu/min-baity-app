@@ -176,6 +176,31 @@ function tapText(substring, { optional = false, label = null } = {}) {
   return false;
 }
 
+// The driver's online switch asks for location at the moment it is tapped, and
+// that system dialog was swallowing the tap. Grant the runtime permissions up
+// front, and dismiss the dialog if it still appears.
+function grantPermissions() {
+  for (const permission of [
+    'android.permission.ACCESS_FINE_LOCATION',
+    'android.permission.ACCESS_COARSE_LOCATION',
+    'android.permission.POST_NOTIFICATIONS',
+  ]) {
+    adb(['shell', 'pm', 'grant', PKG, permission], { allowFail: true });
+  }
+}
+
+function dismissSystemDialog() {
+  for (const label of ['While using the app', 'أثناء استخدام التطبيق', 'Allow', 'السماح']) {
+    if (target(label)) {
+      tapText(label, { label: 'system-dialog', optional: true });
+      note(`dismissed the system dialog with ${label}`);
+      sleep(1200);
+      return true;
+    }
+  }
+  return false;
+}
+
 function keyboardShown() {
   const dump = adb(['shell', 'dumpsys', 'input_method'], { allowFail: true });
   return /mInputShown=true/.test(dump) || /mIsInputViewShown=true/.test(dump);
@@ -258,6 +283,7 @@ function driverFlow() {
   // the screen, so the role chip does not need to be tapped at all.
   adb(['shell', 'pm', 'clear', PKG], { allowFail: true });
   sleep(2000);
+  grantPermissions();
   adb(['shell', 'am', 'start', '-n', `${PKG}/.MainActivity`]);
   sleep(13000);
   if (target('أوافق وأكمل')) {
@@ -290,8 +316,19 @@ function driverFlow() {
   } else {
     note('online switch not found on the screen');
   }
-  sleep(4000);
-  const wentOnline = Boolean(target('شغال، جاهز للمشاوير'));
+  sleep(2500);
+  if (!target('شغال، جاهز للمشاوير') && dismissSystemDialog()) {
+    note('retrying the switch after the dialog');
+    if (toggle) adb(['shell', 'input', 'tap', String(toggle.x), String(toggle.y)]);
+    sleep(4000);
+  }
+  let wentOnline = Boolean(target('شغال، جاهز للمشاوير'));
+  if (!wentOnline) {
+    note('driver still offline, tapping the card itself');
+    tapText('قافل دلوقتي', { label: 'online-card-retry', optional: true });
+    sleep(4000);
+    wentOnline = Boolean(target('شغال، جاهز للمشاوير'));
+  }
   note(wentOnline ? 'driver is online' : 'driver did NOT go online');
   shot('23-driver-online');
 
@@ -359,6 +396,7 @@ function main() {
   log('installing', apk);
   log(adb(['install', '-r', '-g', apk]));
 
+  grantPermissions();
   adb(['shell', 'wm', 'size', '390x844'], { allowFail: true });
   adb(['shell', 'wm', 'density', '160'], { allowFail: true });
   sleep(2000);
