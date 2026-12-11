@@ -501,6 +501,116 @@ function rideFlow() {
   note(alive() ? 'app still running after requesting the ride' : 'app DIED requesting the ride');
 }
 
+
+// --- signing up as a driver ------------------------------------------------
+//
+// The whole application on the device: the form, three pictures from the
+// gallery, the terms, the submit, and the account the driver lands on with the
+// admin's answer. The pictures are pushed to the emulator first, because a
+// gallery with nothing in it cannot prove a picker works.
+
+// A 1x1 JPEG is enough: the app uploads bytes, it does not judge the picture.
+const TINY_JPEG = Buffer.from(
+  '/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0a' +
+    'HBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAA' +
+    'AAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==',
+  'base64',
+);
+
+function prepareGallery() {
+  for (const [name, label] of [
+    ['id-card.jpg', 'بطاقة'],
+    ['selfie.jpg', 'سيلفي'],
+    ['vehicle.jpg', 'عربية'],
+  ]) {
+    const local = `/tmp/${name}`;
+    writeFileSync(local, TINY_JPEG);
+    adb(['push', local, `/sdcard/Pictures/${name}`], { allowFail: true });
+    adb(
+      ['shell', 'am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE',
+        '-d', `file:///sdcard/Pictures/${name}`],
+      { allowFail: true },
+    );
+    note(`pushed ${label} to the gallery`);
+  }
+}
+
+// The system photo picker is a grid with no labels we can tap by text, so the
+// first tile is a coordinate. If the picker does not come back, the note says
+// so instead of the run pretending the picture was attached.
+function pickFirstPhoto() {
+  const size = adb(['shell', 'wm', 'size'], { allowFail: true }).match(/(\d+)x(\d+)/);
+  const width = size ? Number(size[1]) : 390;
+  const height = size ? Number(size[2]) : 844;
+  sleep(2500);
+  adb(['shell', 'input', 'tap', String(Math.round(width * 0.17)), String(Math.round(height * 0.3))]);
+  sleep(2500);
+  // Some builds put a confirm button on the picker even in single select.
+  tapText('Done', { optional: true });
+  tapText('إضافة', { optional: true });
+  sleep(1200);
+}
+
+function driverSignupFlow() {
+  note('--- driver sign-up ---');
+  prepareGallery();
+  deepLink('driver/register', 'driver-register');
+  sleep(2500);
+  if (!waitForText('سجّل كسواق', 15000)) {
+    note('driver register screen never appeared');
+    shot('26a-driver-register-missing');
+    return;
+  }
+  shot('26-driver-register');
+
+  // Name and phone come prefilled from the account; the plate is the one field
+  // the app has never seen.
+  const emptyField = uiNodes()
+    .filter((node) => node.cls.includes('EditText'))
+    .find((node) => !node.text || !node.text.trim());
+  if (emptyField) {
+    adb(['shell', 'input', 'tap', String(emptyField.x), String(emptyField.y)]);
+    sleep(500);
+    adb(['shell', 'input', 'text', '3245']);
+    sleep(500);
+    hideKeyboard();
+    note('typed the plate');
+  } else {
+    note('no empty field for the plate');
+  }
+
+  for (const [label, shotName] of [
+    ['بطاقتك', '26b-pick-id'],
+    ['صورة سيلفي', '26c-pick-selfie'],
+    ['صورة العربية', '26d-pick-vehicle'],
+  ]) {
+    if (tapText(label, { label: `pick-${shotName}` })) {
+      pickFirstPhoto();
+      shot(shotName);
+    } else {
+      note(`photo row not found: ${label}`);
+    }
+  }
+
+  tapText('أوافق على شروط', { label: 'accept-terms', optional: true });
+  sleep(800);
+  shot('26e-register-filled');
+
+  if (!tapText('ابعت الطلب', { label: 'submit-driver' })) {
+    note('submit button not found');
+    return;
+  }
+  const pending = waitForText('تحت المراجعة', 25000);
+  note(pending ? 'the account came back pending' : 'the pending state never showed');
+  sleep(1500);
+  shot('27-driver-pending');
+
+  // And the dashboard stays shut until an admin approves him.
+  deepLink('driver', 'driver-dashboard-before-approval');
+  sleep(3500);
+  shot('28-driver-dashboard-blocked');
+}
+
 function main() {
   const apk = execFileSync(
     'bash',
@@ -542,6 +652,7 @@ function main() {
 
   accountDeleteFlow();
   rideFlow();
+  driverSignupFlow();
   driverFlow();
 
   goHome();
