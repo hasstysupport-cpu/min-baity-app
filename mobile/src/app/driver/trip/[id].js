@@ -195,8 +195,6 @@ export default function DriverTrip() {
             route={routeInfo.points}
             routeEnds={false}
             fit={markers}
-            center={myPoint || { lat: ride.pickup_lat, lng: ride.pickup_lng }}
-            zoom={15}
             interactive={false}
           />
         </View>

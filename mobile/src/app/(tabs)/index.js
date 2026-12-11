@@ -101,7 +101,7 @@ export default function HomeScreen() {
           <LiveMap
             height={392}
             markers={markers}
-            fit={[]}
+            fit={markers}
             center={FUWWAH}
             zoom={14.8}
             interactive={false}

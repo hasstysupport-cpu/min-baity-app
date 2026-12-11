@@ -240,6 +240,12 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
     '  var rendered = false;',
     '  map.on("render", function(){ rendered = true; });',
     '  setTimeout(function(){ if (!rendered) fail("nothing rendered"); }, 12000);',
+    // A map that paints its pins but never finishes loading the basemap is
+    // worse than a raster map: the person sees an empty white card. If the
+    // style has not gone idle with its tiles in 10s, hand over to the fallback.
+    '  var idled = false;',
+    '  map.on("idle", function(){ idled = true; });',
+    '  setTimeout(function(){ if (!idled) fail("basemap never loaded"); }, 10000);',
     '  map.on("click", function(e){ post({type: "tap", lat: e.lngLat.lat, lng: e.lngLat.lng}); });',
     '} else if (!failed) { fail("maplibre missing"); }',
     'function onMessage(event){',

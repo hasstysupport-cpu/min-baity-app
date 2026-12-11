@@ -334,6 +334,12 @@ function driverFlow() {
     wentOnline = Boolean(target('شغال، جاهز للمشاوير'));
   }
   note(wentOnline ? 'driver is online' : 'driver did NOT go online');
+  // When the switch refuses, the reason lives in the device's location state,
+  // not on the screen. Keep it in the artifact instead of guessing next time.
+  const locationMode = adb(['shell', 'settings', 'get', 'secure', 'location_mode'], { allowFail: true }).trim();
+  const providers = adb(['shell', 'dumpsys', 'location'], { allowFail: true }).slice(0, 4000);
+  const geoFix = adb(['emu', 'geo', 'fix', '30.5488', '31.2049'], { allowFail: true }).trim();
+  writeFileSync(`${OUT}/23-location-state.txt`, `location_mode=${locationMode}\ngeo_fix_out=${geoFix}\n\n${providers}\n`);
   shot('23-driver-online');
 
   // The request the customer placed a minute ago in this same run: accept it and
