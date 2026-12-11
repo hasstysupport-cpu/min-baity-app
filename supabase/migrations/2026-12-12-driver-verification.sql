@@ -55,6 +55,34 @@ create policy driver_documents_own_update on public.driver_documents
     and provider_id in (select id from public.providers where owner_id = auth.uid())
   );
 
+-- 'rejected' is a state a driver account can be in: one picture came back and
+-- the account is out of the queue until he replaces it. The original constraint
+-- only knew about pending, approved and suspended.
+alter table public.providers drop constraint if exists providers_status_check;
+alter table public.providers add constraint providers_status_check
+  check (status in ('pending', 'approved', 'suspended', 'rejected'));
+
+-- The panel writes with the service role, which has no signed-in user of its
+-- own. The old guard only asked is_admin(), so it refused the panel's own
+-- approval and no provider could be approved from the panel at all. Anonymous
+-- callers stay refused: their role is 'anon', not 'service_role'.
+create or replace function public.guard_provider_status()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if new.status is distinct from old.status
+     and new.status = 'approved'
+     and not (public.is_admin() or coalesce(auth.role(), '') = 'service_role') then
+    raise exception 'provider status can only be approved by an admin'
+      using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+
 -- The account's own state is the admin's to change. Without this a driver could
 -- write status = 'approved' on his own row, because the update policy only
 -- checks that the row is his.
@@ -65,7 +93,10 @@ security definer
 set search_path = public
 as $$
 begin
-  if public.is_admin() then
+  -- An admin in the panel, or the panel's own service-role client (which has no
+  -- auth.uid at all), may set the review fields. Everyone else, the driver
+  -- included, gets them pinned to what they were.
+  if public.is_admin() or coalesce(auth.role(), '') = 'service_role' then
     return new;
   end if;
   new.status := old.status;
