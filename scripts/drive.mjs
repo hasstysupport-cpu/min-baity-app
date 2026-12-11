@@ -39,8 +39,21 @@ function adb(args, { allowFail = false } = {}) {
 const sleep = (ms) => execFileSync('sleep', [String(ms / 1000)]);
 
 function uiNodes() {
-  adb(['shell', 'uiautomator', 'dump', '/sdcard/ui.xml'], { allowFail: true });
-  const xml = adb(['shell', 'cat', '/sdcard/ui.xml'], { allowFail: true });
+  // uiautomator refuses to dump while the window is animating, and that silent
+  // empty dump is what made the driver pass type into nothing. Retry it.
+  let xml = '';
+  let nodes = [];
+  for (let attempt = 1; attempt <= 4; attempt += 1) {
+    adb(['shell', 'uiautomator', 'dump', '/sdcard/ui.xml'], { allowFail: true });
+    xml = adb(['shell', 'cat', '/sdcard/ui.xml'], { allowFail: true });
+    nodes = parseNodes(xml);
+    if (nodes.length > 0) return nodes;
+    sleep(900);
+  }
+  return nodes;
+}
+
+function parseNodes(xml) {
   const nodes = [];
   for (const match of xml.matchAll(/<node\b([^>]*?)\/?>/g)) {
     const attrs = match[1];
@@ -169,6 +182,27 @@ function hideKeyboard() {
   sleep(700);
 }
 
+// Poll until the screen shows what the next step needs, instead of trusting a
+// fixed sleep. Returns false if it never showed up.
+function waitForText(substring, timeoutMs = 15000) {
+  const until = Date.now() + timeoutMs;
+  while (Date.now() < until) {
+    if (target(substring)) return true;
+    sleep(1000);
+  }
+  return false;
+}
+
+function waitForFields(count, timeoutMs = 15000) {
+  const until = Date.now() + timeoutMs;
+  while (Date.now() < until) {
+    const fields = uiNodes().filter((node) => node.cls.includes('EditText'));
+    if (fields.length >= count) return fields;
+    sleep(1000);
+  }
+  return [];
+}
+
 function typeInto(index, value) {
   const fields = uiNodes().filter((node) => node.cls.includes('EditText'));
   const field = fields[index];
@@ -217,14 +251,19 @@ function driverFlow() {
   sleep(2500);
   shot('20-account');
   tapText('تسجيل خروج', { label: 'sign-out', optional: true });
-  sleep(4500);
+  sleep(2000);
+  note(waitForText('دخول', 20000) ? 'login screen is up' : 'login screen never appeared');
+  sleep(1500);
   shot('21-login-driver');
 
   tapText('سواق', { label: 'role-driver', optional: true });
   sleep(1200);
+  const fields = waitForFields(2, 15000);
+  if (fields.length < 2) note(`driver login fields missing (found ${fields.length})`);
   typeInto(0, DRIVER_PHONE);
   typeInto(1, DRIVER_PASSWORD);
   tapText('دخول', { label: 'driver-sign-in' });
+  note(waitForText('الاستقبال', 20000) || waitForText('قافل دلوقتي', 5000) ? 'driver home is up' : 'driver home never appeared');
   sleep(9000);
   shot('22-driver-home');
   note(alive() ? 'driver signed in' : 'app DIED signing in as the driver');
@@ -237,14 +276,22 @@ function driverFlow() {
   if (toggle) {
     adb(['shell', 'input', 'tap', String(toggle.x), String(toggle.y)]);
     note('tapped the online switch');
+  } else if (tapText('قافل دلوقتي', { label: 'online-card', optional: true })) {
+    note('switch node missing, tapped its card instead');
   } else {
     note('online switch not found on the screen');
   }
-  sleep(7000);
+  sleep(4000);
+  const wentOnline = Boolean(target('شغال، جاهز للمشاوير'));
+  note(wentOnline ? 'driver is online' : 'driver did NOT go online');
   shot('23-driver-online');
 
   // The request the customer placed a minute ago in this same run: accept it and
   // walk the trip states, which is the whole loop in one pass.
+  if (!target('استلم المشوار')) {
+    note('waiting up to 20s for a live request to reach the driver');
+    waitForText('استلم المشوار', 20000);
+  }
   if (tapText('استلم المشوار', { label: 'accept-ride', optional: true })) {
     sleep(5000);
     shot('24-driver-trip');
