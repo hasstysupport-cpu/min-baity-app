@@ -370,7 +370,7 @@ export default function DriverHome() {
             <Txt variant="micro" color={COLORS.muted}>
               مشاوير خلصتها النهاردة
             </Txt>
-            <Txt variant="price" style={{ marginTop: SPACE.xs }}>
+            <Txt variant="title" style={{ marginTop: SPACE.xs }}>
               {today.count}
             </Txt>
           </View>
