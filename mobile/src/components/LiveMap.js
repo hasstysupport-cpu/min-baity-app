@@ -30,7 +30,7 @@ const LEAFLET_CSS = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
 const LEAFLET_JS = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
 
 const PIN_CSS = [
-  '.pin{width:15px;height:15px;border-radius:8px;background:#FDBD03;border:2.5px solid #fff;box-shadow:0 1px 5px rgba(10,10,11,.4)}',
+  '.pin{position:relative;width:15px;height:15px;border-radius:8px;background:#FDBD03;border:2.5px solid #fff;box-shadow:0 1px 5px rgba(10,10,11,.4)}',
   '.pin .hd{position:absolute;inset:0;display:flex;align-items:flex-start;justify-content:center;transition:transform .4s linear}',
   '.pin .hd i{width:0;height:0;border-left:3px solid transparent;border-right:3px solid transparent;border-bottom:5px solid #fff;margin-top:-4px}',
   '.pickup{width:15px;height:15px;border-radius:8px;background:#fff;border:3.5px solid #16161A;box-shadow:0 1px 5px rgba(10,10,11,.35)}',
@@ -93,7 +93,9 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
     '    dragRotate: false, pitchWithRotate: false,',
     '    dragPan: ' + flags.drag + ', scrollZoom: false, doubleClickZoom: ' + flags.dbl + ', touchZoomRotate: ' + flags.touch + ',',
     '  });',
-    '  map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: "OpenFreeMap © OpenMapTiles" }), "bottom-right");',
+    // No customAttribution here: the style already carries its own, and adding
+    // ours on top printed the same line twice at the bottom of the map.
+    '  map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");',
     '  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-left");',
     '  var zoomCtl = document.querySelector(".maplibregl-ctrl-zoom-in");',
     '  if (zoomCtl && ' + flags.zoomCtl + ' === false) { var zc = document.querySelector(".maplibregl-ctrl-bottom-left"); if (zc) zc.style.display = "none"; }',
