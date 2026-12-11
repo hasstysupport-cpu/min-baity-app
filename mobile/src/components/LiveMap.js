@@ -273,7 +273,10 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
     '            canvas: [cv ? cv.width : -1, cv ? cv.height : -1],',
     '            cssBox: [cv ? cv.clientWidth : -1, cv ? cv.clientHeight : -1],',
     '            lost: gl && gl.isContextLost ? gl.isContextLost() : "nogl",',
-    '            frames: frames, rendered: rendered});',
+    '            frames: frames, rendered: rendered,',
+    '            cvOpacity: cv ? getComputedStyle(cv).opacity : "na",',
+    '            cvVis: cv ? getComputedStyle(cv).visibility : "na",',
+    '            topAt: (function(){ var e = document.elementFromPoint(Math.round(cv.clientWidth/2), Math.round(cv.clientHeight/2)); return e ? (e.className || e.tagName) : "none"; })()});',
     // A canvas that has a size but never drew can usually be kicked by asking
     // for a frame again; it costs nothing when the map is already painting.
     '          if (cv && cv.width > 0) { map.triggerRepaint(); setTimeout(function(){ map.triggerRepaint(); }, 400); }',
