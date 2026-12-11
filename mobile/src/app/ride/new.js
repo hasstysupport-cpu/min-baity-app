@@ -356,7 +356,7 @@ export default function NewRideScreen() {
             style={[styles.serviceRow, row.selected && styles.serviceRowActive]}
           >
             <View style={[styles.radio, row.selected && styles.radioActive]}>
-              {row.selected ? <Icon name="checkmark" size={13} color="#FFFFFF" /> : null}
+              {row.selected ? <Icon name="checkmark" size={13} color={COLORS.onPrimary} /> : null}
             </View>
 
             <View style={styles.serviceIcon}>
