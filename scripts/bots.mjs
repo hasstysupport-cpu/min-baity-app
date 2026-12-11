@@ -159,7 +159,9 @@ async function findNewRides() {
   }
 
   for (const ride of data || []) {
-    if (botCustomerIds && !botCustomerIds.has(ride.customer_id)) continue;
+    // Every request gets answers, including the ones a real person sends from
+    // his own phone: the price is a conversation between the rider and the
+    // drivers, so a demo ride with no offers would be a dead screen.
     if (!offerQueue.has(ride.id) && !handledRides.has(ride.id)) {
       const delay = OFFER_DELAY_MIN_MS + Math.random() * (OFFER_DELAY_MAX_MS - OFFER_DELAY_MIN_MS);
       offerQueue.set(ride.id, now() + delay);
