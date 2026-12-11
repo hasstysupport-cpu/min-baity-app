@@ -120,6 +120,22 @@ export default function AccountScreen() {
           />
         </View>
 
+        <View style={[styles.card, { paddingVertical: SPACE.xs, marginTop: SPACE.md }]}>
+          <LinkRow
+            icon="trash-outline"
+            label="حذف بياناتي"
+            hint="بيمسح بياناتك وسجلك، وحسابك بيفضل شغال"
+            onPress={() => router.push('/account/delete?mode=data')}
+          />
+          <View style={styles.divider} />
+          <LinkRow
+            icon="person-remove-outline"
+            label="حذف حسابي"
+            hint="بيمسح كل حاجة، الحساب نفسه كمان"
+            onPress={() => router.push('/account/delete?mode=account')}
+          />
+        </View>
+
         <Pressable
           onPress={async () => {
             await signOut();

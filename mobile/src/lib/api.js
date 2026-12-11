@@ -538,6 +538,18 @@ export function acceptRideAsDriver(rideId, providerId, price) {
   );
 }
 
+// --- deleting what we hold -------------------------------------------------
+// Both run on the database, in one call, so a half deleted account cannot be
+// left behind by a dropped connection.
+
+export function deleteMyData() {
+  return run(supabase.rpc('delete_my_data'));
+}
+
+export function deleteMyAccount() {
+  return run(supabase.rpc('delete_my_account'));
+}
+
 export function setRideStatus(rideId, status) {
   return run(supabase.from('rides').update({ status }).eq('id', rideId).select().maybeSingle());
 }

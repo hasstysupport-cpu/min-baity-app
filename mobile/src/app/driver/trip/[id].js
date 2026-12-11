@@ -211,6 +211,10 @@ export default function DriverTrip() {
             routeEnds={false}
             fit={markers}
             interactive={false}
+            // A raster map on this screen on purpose: the phone this demo runs
+            // on would not show the vector map's canvas here, and the driver
+            // needs the route and the two points whether or not it does.
+            raster
             center={{ lat: ride.pickup_lat, lng: ride.pickup_lng }}
             zoom={15}
             // Same as the customer's ride screen: the map is full bleed here, so

@@ -509,6 +509,20 @@ function main() {
   tapText('حسابي', { label: 'account-tab', optional: true });
   sleep(3000);
   shot('19-account');
+  // The two deletion routes live here. Open the data one and photograph it
+  // without confirming, because the demo accounts have to survive the run.
+  if (tapText('حذف بياناتي', { label: 'open-delete-data', optional: true })) {
+    sleep(1800);
+    shot('20-delete-data');
+    if (tapText('متأكد إنك عايز تكمل', { label: 'delete-confirm-step', optional: true })) {
+      sleep(1200);
+      shot('20b-delete-confirm');
+    }
+    back();
+    sleep(1200);
+  } else {
+    note('no delete entry on the account screen');
+  }
 
   const full = adb(['shell', 'logcat', '-d', '-v', 'time'], { allowFail: true });
   writeFileSync(`${OUT}/logcat-full.txt`, full || '(empty)');

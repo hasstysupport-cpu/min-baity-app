@@ -327,8 +327,10 @@ function buildLeafletHtml({ lat, lng, zoom, interactive }) {
     '  dragging: ' + (interactive ? 'true' : 'false') + ', scrollWheelZoom: false,',
     '  doubleClickZoom: ' + (interactive ? 'true' : 'false') + ', touchZoom: ' + (interactive ? 'true' : 'false') + '})',
     '  .setView([' + lat + ',' + lng + '], ' + zoom + ');',
-    'L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom: 18,',
-    '  attribution: \'&copy; OpenStreetMap\'}).addTo(map);',
+    // A light grey raster basemap, so the raster map reads like the vector one
+    // instead of the brown default OpenStreetMap tiles.
+    'L.tileLayer("https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {maxZoom: 18, subdomains: "abcd",',
+    '  attribution: \'&copy; OpenStreetMap &copy; CARTO\'}).addTo(map);',
     'var pins = {}; var routeCase = null, routeLine = null;',
     'function pinIcon(type, heading){',
     '  if (type === "drop") return L.divIcon({className:"", iconSize:[28,28], iconAnchor:[14,14],',
@@ -401,11 +403,14 @@ export default function LiveMap({
   onMarkerTap,
   height = 240,
   interactive = true,
+  // Some screens only need a map they can rely on: a raster map is plain images,
+  // so it draws on a phone whose WebView will not show a WebGL canvas.
+  raster = false,
   style,
 }) {
   const webRef = useRef(null);
   const [ready, setReady] = useState(false);
-  const [engine, setEngine] = useState('maplibre');
+  const [engine, setEngine] = useState(raster ? 'leaflet' : 'maplibre');
   // A WebView occasionally comes up without a working WebGL context, which
   // leaves a map that never paints a tile. One fresh mount fixes it, and a map
   // that never loads should not leave the person on a spinner forever.
