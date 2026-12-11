@@ -7,7 +7,7 @@
 
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Linking, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { BackHandler, Linking, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { getMyDriverProvider } from '../lib/api';
@@ -40,6 +40,19 @@ export default function AppDrawer({ open, onClose, items: givenItems }) {
       alive = false;
     };
   }, [open, user?.id]);
+
+  // The back key has to close the drawer and stop there. Without this the
+  // navigator underneath also handled it, so closing the drawer with back moved
+  // the app to whichever tab it had been on before — which is exactly what the
+  // device walk caught.
+  useEffect(() => {
+    if (!open) return undefined;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      onClose();
+      return true;
+    });
+    return () => subscription.remove();
+  }, [open, onClose]);
 
   const go = useCallback(
     (path) => {
