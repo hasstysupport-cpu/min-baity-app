@@ -82,11 +82,16 @@ export default function ConsentScreen({ onAccept }) {
         </View>
 
         <View style={[styles.card, styles.docCard]}>
-          <Txt size={12} color={COLORS.muted} align="right" style={{ flex: 1 }}>
+          <Txt size={12} color={COLORS.muted}>
             باستخدامك التطبيق إنت موافق على:
           </Txt>
-          <DocLink label="سياسة الخصوصية" url={LEGAL_URLS.privacy} />
-          <DocLink label="شروط الاستخدام" url={LEGAL_URLS.terms} />
+          <View style={styles.docRow}>
+            <DocLink label="سياسة الخصوصية" url={LEGAL_URLS.privacy} />
+            <Txt size={11} color={COLORS.faint}>
+              ·
+            </Txt>
+            <DocLink label="شروط الاستخدام" url={LEGAL_URLS.terms} />
+          </View>
         </View>
       </ScrollView>
 
@@ -133,6 +138,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  docCard: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, flexWrap: 'wrap' },
+  docCard: { paddingVertical: SPACE.md },
+  docRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: SPACE.sm, marginTop: SPACE.sm },
   docLink: { flexDirection: 'row', alignItems: 'center', gap: 4 },
 });
