@@ -52,10 +52,14 @@ function RootNavigator({ rtlNeedsRestart }) {
       return;
     }
 
-    // A driver account lives on the driver screen, a customer on the tabs.
+    // A driver account lives on the driver screen, a customer on the tabs. The
+    // sign-up and the account screen are the exception: a customer has to be
+    // able to apply, and to read the answer, without being a driver yet.
+    const driverArea = segments[1];
+    const driverOnly = inDriver && (driverArea === undefined || driverArea === 'trip');
     if (session && profile && !inAuthGroup) {
       if (profile.role === 'driver' && !inDriver) router.replace('/driver');
-      if (profile.role !== 'driver' && inDriver) router.replace('/');
+      if (profile.role !== 'driver' && driverOnly) router.replace('/');
     }
   }, [session, profile, loading, consented, segments, router]);
 
