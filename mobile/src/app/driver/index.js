@@ -166,8 +166,12 @@ export default function DriverHome() {
     }
     if (!position) {
       try {
+        // High accuracy is what actually asks Android for a GPS fix. The
+        // balanced request goes to the fused provider, which on a device with
+        // no network location returns nothing at all, so the switch sat there
+        // until it timed out.
         position = await Promise.race([
-          Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
+          Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
           new Promise((_, reject) => setTimeout(() => reject(new Error('location timeout')), 15000)),
         ]);
       } catch {

@@ -100,7 +100,7 @@ export default function NewRideScreen() {
         return;
       }
 
-      const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
       setPickup({
         id: 'me',
         name: 'موقعي الحالي',
