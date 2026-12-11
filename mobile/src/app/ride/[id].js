@@ -196,6 +196,7 @@ export default function RideScreen() {
         <View style={styles.grabber} />
 
         <ScrollView
+          style={{ flex: 1 }}
           contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingBottom: SPACE.md }}
           showsVerticalScrollIndicator={false}
         >
@@ -344,7 +345,8 @@ const styles = StyleSheet.create({
   },
   routePill: {
     position: 'absolute',
-    bottom: SPACE.xl,
+    // clear of the sheet, which overlaps the bottom of the map by 16
+    bottom: 40,
     alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',
