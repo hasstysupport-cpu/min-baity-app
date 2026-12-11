@@ -308,14 +308,11 @@ function driverFlow() {
   // getCurrentPositionAsync never resolves and the switch does nothing.
   adb(['shell', 'cmd', 'location', 'set-location-enabled', 'true'], { allowFail: true });
   adb(['shell', 'settings', 'put', 'secure', 'location_mode', '3'], { allowFail: true });
-  // geo fix alone lands nowhere on this image: the GPS provider is stopped and
-  // its last location stays null. A test provider holds a real fix the app can
-  // read, which is what a phone with GPS on would give it.
-  adb(['shell', 'cmd', 'location', 'providers', 'add-test-provider', 'gps',
-       '--testProviderEnabled', 'true'], { allowFail: true });
-  adb(['shell', 'cmd', 'location', 'providers', 'set-test-provider-location', 'gps',
-       '--location', '31.2049,30.5488', '--accuracy', '5'], { allowFail: true });
+  // The GPS provider only starts when an app asks for a fix, and an injected
+  // fix that arrives before that is thrown away. So inject repeatedly while the
+  // app is waiting instead of once beforehand.
   adb(['emu', 'geo', 'fix', '30.5488', '31.2049'], { allowFail: true });
+  const injectFix = () => adb(['emu', 'geo', 'fix', '30.5488', '31.2049'], { allowFail: true });
   sleep(2000);
 
   const toggle = uiNodes().find((node) => node.cls.includes('Switch') || node.cls.includes('ToggleButton'));
@@ -327,18 +324,23 @@ function driverFlow() {
   } else {
     note('online switch not found on the screen');
   }
-  sleep(2500);
-  if (!target('شغال، جاهز للمشاوير') && dismissSystemDialog()) {
-    note('retrying the switch after the dialog');
-    if (toggle) adb(['shell', 'input', 'tap', String(toggle.x), String(toggle.y)]);
-    sleep(4000);
-  }
-  let wentOnline = Boolean(target('شغال، جاهز للمشاوير'));
-  if (!wentOnline) {
-    note('driver still offline, tapping the card itself');
-    tapText('قافل دلوقتي', { label: 'online-card-retry', optional: true });
-    sleep(4000);
-    wentOnline = Boolean(target('شغال، جاهز للمشاوير'));
+  // Keep feeding the fix while the app waits for one, and retry the switch a
+  // couple of times: the first attempt is what starts the GPS provider.
+  let wentOnline = false;
+  for (let attempt = 1; attempt <= 3 && !wentOnline; attempt += 1) {
+    for (let i = 0; i < 6 && !wentOnline; i += 1) {
+      injectFix();
+      sleep(1500);
+      wentOnline = Boolean(target('شغال، جاهز للمشاوير'));
+    }
+    if (!wentOnline) {
+      dismissSystemDialog();
+      note(`online attempt ${attempt} did not take, retrying`);
+      if (target('جرّب تاني')) tapText('جرّب تاني', { label: 'online-retry', optional: true });
+      else if (toggle) adb(['shell', 'input', 'tap', String(toggle.x), String(toggle.y)]);
+      else tapText('قافل دلوقتي', { label: 'online-card-retry', optional: true });
+      sleep(1500);
+    }
   }
   note(wentOnline ? 'driver is online' : 'driver did NOT go online');
   // When the switch refuses, the reason lives in the device's location state,
