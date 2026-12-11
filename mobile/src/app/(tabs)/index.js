@@ -84,7 +84,7 @@ export default function HomeScreen() {
               أهلاً {name}
             </Txt>
             <Txt size={17} weight="bold" style={{ marginTop: 1 }}>
-              رايح فين النهاردة؟
+              من فوه لكل حتة
             </Txt>
           </View>
           <View style={styles.townPill}>
@@ -93,6 +93,38 @@ export default function HomeScreen() {
               فوه
             </Txt>
           </View>
+        </View>
+
+        {/* The one thing this screen is for, in the same shape as a search bar:
+            one tap and the ride screen is open. */}
+        <Pressable
+          onPress={() => router.push('/ride/new?vehicle=tuktuk')}
+          style={({ pressed }) => [styles.searchBar, pressed && { opacity: 0.9 }]}
+          accessibilityLabel="اطلب مشوار"
+        >
+          <View style={styles.searchIcon}>
+            <Icon name="flash" size={17} color="#FFFFFF" />
+          </View>
+          <Txt size={14} color={COLORS.muted} style={{ flex: 1 }} align="right">
+            رايح فين النهاردة؟
+          </Txt>
+          <Icon name="search" size={18} color={COLORS.faint} />
+        </Pressable>
+
+        {/* The two vehicles the app actually has, as chips. */}
+        <View style={styles.chips}>
+          {VEHICLES.map((vehicle) => (
+            <Pressable
+              key={vehicle.id}
+              onPress={() => router.push(`/ride/new?vehicle=${vehicle.id}`)}
+              style={({ pressed }) => [styles.chip, pressed && { opacity: 0.85 }]}
+            >
+              <Icon name={vehicle.id === 'tuktuk' ? 'car-sport' : 'car'} size={15} color={COLORS.orange} />
+              <Txt size={12} weight="semi" color={COLORS.ink}>
+                {vehicle.label}
+              </Txt>
+            </Pressable>
+          ))}
         </View>
 
         {/* map hero */}
@@ -219,6 +251,44 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.bg },
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.sm,
+    marginHorizontal: SPACE.lg,
+    marginTop: SPACE.md,
+    height: 52,
+    paddingHorizontal: SPACE.md,
+    borderRadius: RADIUS.lg,
+    backgroundColor: COLORS.card,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+  },
+  searchIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: COLORS.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  chips: {
+    flexDirection: 'row',
+    gap: SPACE.sm,
+    paddingHorizontal: SPACE.lg,
+    marginTop: SPACE.sm,
+  },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: SPACE.md,
+    height: 36,
+    borderRadius: RADIUS.pill || 18,
+    backgroundColor: COLORS.raised,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
