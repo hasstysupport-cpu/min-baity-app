@@ -163,7 +163,7 @@ export default function HomeScreen() {
                 {tappedDriver?.label
                   ? tappedDriver.label
                   : nearestMetres
-                    ? `أقرب سواق على ${nearestMetres} متر`
+                    ? `أقرب سواق · ${nearestMetres} م`
                     : 'مفيش سواق متاح دلوقتي'}
               </Txt>
             </View>
@@ -230,6 +230,15 @@ export default function HomeScreen() {
           </View>
         )}
       </ScrollView>
+
+      {/* The page scrolls under the status bar, so the top is faded to the page
+          colour instead of letting map pills collide with the clock. Bands, not
+          a gradient, so no new dependency. */}
+      <View pointerEvents="none" style={[styles.scrim, { height: insets.top }]}>
+        {[1, 0.78, 0.52, 0.28, 0.1].map((opacity, index) => (
+          <View key={opacity} style={{ flex: 1, backgroundColor: COLORS.bg, opacity }} />
+        ))}
+      </View>
     </View>
   );
 }
@@ -309,8 +318,17 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.line,
     borderRadius: RADIUS.md,
-    padding: SPACE.sm,
+    // Cairo sits taller than its nominal size, so the price and its ج.م need
+    // more room than the button's height gives them.
+    paddingVertical: SPACE.md,
+    paddingHorizontal: SPACE.sm,
     gap: SPACE.sm,
+  },
+  scrim: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
   },
   fareIcon: {
     width: 40,
