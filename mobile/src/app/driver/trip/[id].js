@@ -7,7 +7,7 @@
 import * as Location from 'expo-location';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Dimensions, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Icon from '../../../components/Icon';
@@ -24,6 +24,8 @@ import {
 import { useAuth } from '../../../lib/auth';
 import { COLORS, FUWWAH, RADIUS, SPACE } from '../../../lib/constants';
 import { fetchRoute, formatDistance, formatDuration } from '../../../lib/route';
+
+const { height: windowHeight } = Dimensions.get('window');
 
 const NEXT = {
   accepted: { label: 'وصلت للعميل', to: 'arriving', hint: 'اضغط لما تكون عند العميل' },
@@ -170,6 +172,10 @@ export default function DriverTrip() {
     );
   }
 
+  // Same card height rule as the customer's ride screen, so both screens open
+  // on the same size map instead of two different ones.
+  const mapHeight = Math.max(300, Math.round(windowHeight * 0.44));
+
   const markers = [
     { id: 'pickup', lat: ride.pickup_lat, lng: ride.pickup_lng, type: 'pickup', label: ride.pickup_text || 'الاستلام' },
     { id: 'drop', lat: ride.drop_lat, lng: ride.drop_lng, type: 'drop', label: ride.drop_text || 'الوصول' },
@@ -187,15 +193,17 @@ export default function DriverTrip() {
     <View style={styles.root}>
       {/* The map runs under the status bar, so the bar sits on its own black
           strip the way it does on the customer's ride screen. */}
-      <View style={{ height: 320 + insets.top, backgroundColor: COLORS.bg }}>
+      <View style={{ height: mapHeight + insets.top, backgroundColor: COLORS.bg }}>
         <View style={{ marginTop: insets.top, flex: 1 }}>
           <LiveMap
-            height={320}
+            height={mapHeight}
             markers={markers}
             route={routeInfo.points}
             routeEnds={false}
             fit={markers}
             interactive={false}
+            center={{ lat: ride.pickup_lat, lng: ride.pickup_lng }}
+            zoom={15}
             // Same as the customer's ride screen: the map is full bleed here, so
             // it drops the rounded, bordered card. On Android a WebView clipped
             // by a rounded, overflowing parent can come up without ever

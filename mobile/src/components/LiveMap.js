@@ -94,6 +94,9 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
     '    zoom: ' + zoom + ',',
     '    minZoom: 11, maxZoom: 18,',
     '    attributionControl: false,',
+    // Tiles that fade in can stall at a near zero opacity on an Android
+    // WebView, which leaves a map that is drawn but looks blank.
+    '    fadeDuration: 0,',
     '    dragRotate: false, pitchWithRotate: false,',
     '    dragPan: ' + flags.drag + ', scrollZoom: false, doubleClickZoom: ' + flags.dbl + ', touchZoomRotate: ' + flags.touch + ',',
     '  });',
