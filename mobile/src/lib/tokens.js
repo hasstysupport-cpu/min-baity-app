@@ -25,6 +25,13 @@ export const COLORS = {
   "danger": "#FF6B6B",
   "dangerSoft": "#33161A",
   "overlay": "rgba(0,0,0,0.62)",
+  "overlaySoft": "rgba(0,0,0,0.42)",
+  "scrim": "rgba(22,22,26,0.94)",
+  "scrimStrong": "rgba(22,22,26,0.98)",
+  "mapCanvas": "#F6F6F4",
+  "successBorder": "rgba(61,214,140,0.45)",
+  "warningBorder": "rgba(253,189,3,0.45)",
+  "dangerBorder": "rgba(255,107,107,0.45)",
   "glow": "rgba(176,19,26,0.28)"
 };
 
@@ -47,6 +54,8 @@ export const TYPE = {
   caption: { fontFamily: FONTS["regular"], fontSize: 11, lineHeight: 18, letterSpacing: 0 },
   button: { fontFamily: FONTS["bold"], fontSize: 15, lineHeight: 22, letterSpacing: 0 },
   tab: { fontFamily: FONTS["medium"], fontSize: 10, lineHeight: 14, letterSpacing: 0 },
+  micro: { fontFamily: FONTS["medium"], fontSize: 11, lineHeight: 16, letterSpacing: 0 },
+  price: { fontFamily: FONTS["bold"], fontSize: 20, lineHeight: 30, letterSpacing: 0 },
 };
 
 export const SPACE = {

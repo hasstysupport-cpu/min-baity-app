@@ -1,5 +1,10 @@
-// The trip screen for the driver: the road route, the customer, and the three
-// buttons that move the ride from accepted to arriving to started to completed.
+// The trip screen for the driver: what he is doing now, the road route, the
+// customer, and the one button that moves the ride to its next state.
+//
+// The order of the screen is the order of the driver's job: the step he is on
+// and the button that finishes it, then the route, then who he is picking up.
+// The button used to sit at the bottom of a scroll, under four cards, which is
+// the one place a driver on a scooter cannot reach it.
 //
 // The statuses are the ones the rides table already allows, and the driver may
 // only touch a ride assigned to his own provider row, which the database checks.
@@ -7,7 +12,14 @@
 import * as Location from 'expo-location';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Dimensions, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Icon from '../../../components/Icon';
@@ -24,8 +36,6 @@ import {
 import { useAuth } from '../../../lib/auth';
 import { COLORS, FUWWAH, RADIUS, SPACE } from '../../../lib/constants';
 import { fetchRoute, formatDistance, formatDuration } from '../../../lib/route';
-
-const { height: windowHeight } = Dimensions.get('window');
 
 const NEXT = {
   accepted: { label: 'وصلت للعميل', to: 'arriving', hint: 'اضغط لما تكون عند العميل' },
@@ -44,6 +54,7 @@ export default function DriverTrip() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
   const { user } = useAuth();
 
   const [ride, setRide] = useState(null);
@@ -172,7 +183,7 @@ export default function DriverTrip() {
   if (!ride) {
     return (
       <View style={[styles.root, styles.center]}>
-        <Txt size={14} color={COLORS.muted}>
+        <Txt variant="body" color={COLORS.muted}>
           المشوار مش موجود
         </Txt>
       </View>
@@ -181,7 +192,7 @@ export default function DriverTrip() {
 
   // Same card height rule as the customer's ride screen, so both screens open
   // on the same size map instead of two different ones.
-  const mapHeight = Math.max(300, Math.round(windowHeight * 0.44));
+  const mapHeight = Math.max(190, Math.min(240, Math.round(windowHeight * 0.26)));
 
   const markers = [
     { id: 'pickup', lat: ride.pickup_lat, lng: ride.pickup_lng, type: 'pickup', label: ride.pickup_text || 'الاستلام' },
@@ -195,15 +206,32 @@ export default function DriverTrip() {
     ride.customer_pinged_at && Date.now() - new Date(ride.customer_pinged_at).getTime() < 3 * 60 * 1000;
   const step = NEXT[ride.status];
   const stepIndex = STEPS.findIndex((item) => item.key === ride.status);
+  const currentLabel = STEPS[Math.max(0, stepIndex)]?.label || 'المشوار';
 
   return (
     <View style={styles.root}>
-      {/* The map runs under the status bar, so the bar sits on its own black
-          strip the way it does on the customer's ride screen. */}
-      <View style={{ height: mapHeight + insets.top, backgroundColor: COLORS.bg }}>
-        <View style={{ marginTop: insets.top, flex: 1 }}>
-          {!mapMounted ? <View style={{ flex: 1, backgroundColor: '#F6F6F4' }} /> : null}
-          {mapMounted ? (
+      <View style={[styles.header, { paddingTop: insets.top + SPACE.sm }]}>
+        <Pressable
+          onPress={() => router.replace('/driver')}
+          style={styles.back}
+          accessibilityRole="button"
+          accessibilityLabel="رجوع"
+        >
+          <Icon name="chevron-forward" size={20} color={COLORS.ink} />
+        </Pressable>
+        <View style={{ flex: 1, alignItems: 'flex-end' }}>
+          <Txt variant="title" numberOfLines={1}>
+            {currentLabel}
+          </Txt>
+          <Txt variant="meta" color={COLORS.muted} style={{ marginTop: 2 }} numberOfLines={1}>
+            {step ? step.hint : 'المشوار خلص'}
+          </Txt>
+        </View>
+      </View>
+
+      <View style={[styles.mapCard, { height: mapHeight }]}>
+        {!mapMounted ? <View style={{ flex: 1, backgroundColor: COLORS.mapCanvas }} /> : null}
+        {mapMounted ? (
           <LiveMap
             height={mapHeight}
             markers={markers}
@@ -217,22 +245,12 @@ export default function DriverTrip() {
             raster
             center={{ lat: ride.pickup_lat, lng: ride.pickup_lng }}
             zoom={15}
-            // Same as the customer's ride screen: the map is full bleed here, so
-            // it drops the rounded, bordered card. On Android a WebView clipped
-            // by a rounded, overflowing parent can come up without ever
-            // compositing, which is why this map painted nothing while the ride
-            // screen's map was fine.
             style={styles.map}
           />
-          ) : null}
-        </View>
-        <Pressable onPress={() => router.replace('/driver')} style={[styles.back, { top: insets.top + SPACE.sm }]}>
-          <Icon name="chevron-forward" size={20} color={COLORS.ink} />
-        </Pressable>
-
+        ) : null}
         {routeInfo.points.length > 1 ? (
           <View style={styles.routePill}>
-            <Txt size={11} weight="semi" color={COLORS.ink}>
+            <Txt variant="micro" color={COLORS.ink}>
               {[formatDistance(routeInfo.distanceM), formatDuration(routeInfo.durationS)]
                 .filter(Boolean)
                 .join(' · ')}
@@ -241,15 +259,30 @@ export default function DriverTrip() {
         ) : null}
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: SPACE.lg, paddingBottom: SPACE.xxl }}>
-        {/* steps */}
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ padding: SPACE.lg, paddingBottom: SPACE.md }}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* steps: the rail connects the dots, and the step he is on is the only
+            one in the amber */}
         <View style={styles.steps}>
           {STEPS.map((item, index) => {
-            const done = index <= stepIndex;
+            const done = index < stepIndex;
+            const current = index === stepIndex;
             return (
               <View key={item.key} style={styles.step}>
-                <View style={[styles.stepDot, done && styles.stepDotOn]} />
-                <Txt size={10} color={done ? COLORS.ink : COLORS.faint} style={{ marginTop: 5 }}>
+                {index > 0 ? (
+                  <View style={[styles.stepRail, (done || current) && styles.stepRailOn]} />
+                ) : null}
+                <View style={[styles.stepDot, done && styles.stepDotDone, current && styles.stepDotCurrent]} />
+                <Txt
+                  variant="caption"
+                  align="center"
+                  numberOfLines={1}
+                  color={current ? COLORS.orange : done ? COLORS.ink : COLORS.faint}
+                  style={{ marginTop: 5 }}
+                >
                   {item.label}
                 </Txt>
               </View>
@@ -258,36 +291,39 @@ export default function DriverTrip() {
         </View>
 
         <View style={styles.card}>
-          <Txt size={12} color={COLORS.muted}>
+          <Txt variant="caption" color={COLORS.muted}>
             من
           </Txt>
-          <Txt size={15} weight="semi" style={{ marginTop: 2 }}>
+          <Txt variant="bodyStrong" style={{ marginTop: 2 }}>
             {ride.pickup_text || 'الاستلام'}
           </Txt>
           <View style={styles.divider} />
-          <Txt size={12} color={COLORS.muted}>
+          <Txt variant="caption" color={COLORS.muted}>
             إلى
           </Txt>
-          <Txt size={15} weight="semi" style={{ marginTop: 2 }}>
+          <Txt variant="bodyStrong" style={{ marginTop: 2 }}>
             {ride.drop_text || 'الوصول'}
           </Txt>
         </View>
 
         <View style={[styles.card, styles.rowCard]}>
           <View style={styles.avatar}>
-            <Txt size={18} weight="bold" color={COLORS.orange}>
+            <Txt variant="heading" color={COLORS.orange}>
               {(customer?.full_name || 'ع').slice(0, 1)}
             </Txt>
           </View>
           <View style={{ flex: 1, alignItems: 'flex-end' }}>
-            <Txt size={14} weight="semi">
-              {customer?.full_name || 'العميل'}
-            </Txt>
-            <Txt size={11} color={COLORS.muted} style={{ marginTop: 2 }}>
+            <Txt variant="bodyStrong">{customer?.full_name || 'العميل'}</Txt>
+            <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 2 }}>
               رقمه مش ظاهر لحسابك
             </Txt>
           </View>
-          <Pressable onPress={pingCustomer} style={styles.callBtn}>
+          <Pressable
+            onPress={pingCustomer}
+            style={styles.callBtn}
+            accessibilityRole="button"
+            accessibilityLabel="نبّه العميل"
+          >
             <Icon name="notifications-outline" size={17} color={COLORS.ink} />
           </Pressable>
         </View>
@@ -295,7 +331,7 @@ export default function DriverTrip() {
         {pingedByCustomer ? (
           <View style={[styles.card, styles.pingCard]}>
             <Icon name="megaphone" size={15} color={COLORS.orange} />
-            <Txt size={12} weight="semi" color={COLORS.ink} style={{ flex: 1, marginRight: 6 }}>
+            <Txt variant="caption" color={COLORS.ink} style={{ flex: 1, marginRight: 6 }}>
               العميل بيستناك
             </Txt>
           </View>
@@ -303,46 +339,50 @@ export default function DriverTrip() {
 
         <View style={[styles.card, styles.rowCard]}>
           <View style={{ flex: 1, alignItems: 'flex-end' }}>
-            <Txt size={12} color={COLORS.muted}>
+            <Txt variant="caption" color={COLORS.muted}>
               المشوار
             </Txt>
-            <Txt size={13} weight="semi" style={{ marginTop: 2 }}>
+            <Txt variant="bodyStrong" style={{ marginTop: 2 }}>
               {ride.final_price} ج.م
             </Txt>
           </View>
           <View style={{ alignItems: 'flex-end' }}>
-            <Txt size={12} color={COLORS.muted}>
+            <Txt variant="caption" color={COLORS.muted}>
               الحالة
             </Txt>
-            <Txt size={13} weight="semi" color={COLORS.ok} style={{ marginTop: 2 }}>
-              {STEPS[Math.max(0, stepIndex)].label}
+            <Txt variant="bodyStrong" color={COLORS.ok} style={{ marginTop: 2 }}>
+              {currentLabel}
             </Txt>
           </View>
         </View>
 
         <ErrorNote message={error} />
-
-        {step ? (
-          <>
-            <Pressable
-              onPress={advance}
-              disabled={busy}
-              style={({ pressed }) => [styles.primaryBtn, pressed && { opacity: 0.9 }]}
-            >
-              {busy ? (
-                <ActivityIndicator color="#FFFFFF" />
-              ) : (
-                <Txt size={16} weight="bold" color="#FFFFFF">
-                  {step.label}
-                </Txt>
-              )}
-            </Pressable>
-            <Txt size={11} color={COLORS.faint} align="center" style={{ marginTop: SPACE.sm }}>
-              {step.hint}
-            </Txt>
-          </>
-        ) : null}
       </ScrollView>
+
+      {/* The next step of the trip, in a bar that stays on the screen. This is
+          the button the whole screen exists for. */}
+      {step ? (
+        <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, SPACE.md) }]}>
+          <Pressable
+            onPress={advance}
+            disabled={busy}
+            accessibilityRole="button"
+            accessibilityLabel={step.label}
+            style={({ pressed }) => [styles.primaryBtn, (busy || pressed) && { opacity: 0.85 }]}
+          >
+            {busy ? (
+              <ActivityIndicator color={COLORS.onPrimary} />
+            ) : (
+              <Txt variant="button" color={COLORS.onPrimary}>
+                {step.label}
+              </Txt>
+            )}
+          </Pressable>
+          <Txt variant="caption" color={COLORS.faint} align="center" style={{ marginTop: SPACE.xs }}>
+            {step.hint}
+          </Txt>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -351,33 +391,61 @@ const styles = StyleSheet.create({
   map: { borderRadius: 0, borderWidth: 0 },
   root: { flex: 1, backgroundColor: COLORS.bg },
   center: { alignItems: 'center', justifyContent: 'center' },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.md,
+    paddingHorizontal: SPACE.lg,
+    paddingBottom: SPACE.sm,
+  },
   back: {
-    position: 'absolute',
-    right: SPACE.md,
     width: 38,
     height: 38,
-    borderRadius: 19,
-    backgroundColor: 'rgba(22,22,26,0.92)',
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.card,
     borderWidth: 1,
     borderColor: COLORS.line,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  mapCard: {
+    marginHorizontal: SPACE.lg,
+    borderRadius: RADIUS.lg,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    backgroundColor: COLORS.card,
+  },
   routePill: {
     position: 'absolute',
-    bottom: SPACE.md,
+    bottom: SPACE.sm,
     alignSelf: 'center',
-    backgroundColor: 'rgba(22,22,26,0.94)',
+    backgroundColor: COLORS.scrim,
     borderWidth: 1,
     borderColor: COLORS.line,
     paddingHorizontal: SPACE.md,
     paddingVertical: 7,
     borderRadius: RADIUS.pill,
   },
-  steps: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: SPACE.lg },
-  step: { alignItems: 'center', flex: 1 },
-  stepDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: COLORS.line },
-  stepDotOn: { backgroundColor: COLORS.orange },
+  steps: { flexDirection: 'row', marginBottom: SPACE.lg },
+  step: { alignItems: 'center', flex: 1, justifyContent: 'flex-start' },
+  stepRail: {
+    position: 'absolute',
+    top: 4,
+    right: '50%',
+    width: '100%',
+    height: 2,
+    backgroundColor: COLORS.line,
+  },
+  stepRailOn: { backgroundColor: COLORS.orange },
+  stepDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: COLORS.line,
+  },
+  stepDotDone: { backgroundColor: COLORS.ink },
+  stepDotCurrent: { backgroundColor: COLORS.orange, width: 14, height: 14, borderRadius: 7, marginTop: -2 },
   card: {
     backgroundColor: COLORS.card,
     borderWidth: 1,
@@ -391,24 +459,30 @@ const styles = StyleSheet.create({
   avatar: {
     width: 40,
     height: 40,
-    borderRadius: 20,
+    borderRadius: RADIUS.pill,
     backgroundColor: COLORS.orangeSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pingCard: { flexDirection: 'row', alignItems: 'center', borderColor: 'rgba(253,189,3,0.45)' },
+  pingCard: { flexDirection: 'row', alignItems: 'center', borderColor: COLORS.warnBorder },
   callBtn: {
     width: 40,
     height: 40,
-    borderRadius: 20,
+    borderRadius: RADIUS.pill,
     borderWidth: 1,
     borderColor: COLORS.line,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  footer: {
+    paddingHorizontal: SPACE.lg,
+    paddingTop: SPACE.md,
+    borderTopWidth: 1,
+    borderColor: COLORS.line,
+    backgroundColor: COLORS.card,
+  },
   primaryBtn: {
-    marginTop: SPACE.md,
-    height: 54,
+    minHeight: 54,
     borderRadius: RADIUS.md,
     backgroundColor: COLORS.accent,
     alignItems: 'center',

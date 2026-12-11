@@ -8,7 +8,7 @@ export default function Steps({ status }) {
   if (status === 'cancelled') {
     return (
       <View style={styles.cancelled}>
-        <Txt size={13} color={COLORS.danger} weight="semi">
+        <Txt variant="meta" color={COLORS.danger} weight="semi">
           الطلب اتلغى
         </Txt>
       </View>
@@ -22,13 +22,21 @@ export default function Steps({ status }) {
 
   return (
     <View>
+      {/* The rail is drawn by the segment that follows each dot, so the line
+          always meets the circle it belongs to. The step the order is on is the
+          only one in the amber; the ones already done stay solid. */}
       <View style={styles.rail}>
         {ORDER_STEPS.map((step, index) => {
-          const done = index <= activeIndex;
+          const done = index < activeIndex;
+          const current = index === activeIndex;
           return (
             <View key={step.status} style={styles.segment}>
-              <View style={[styles.dot, done && styles.dotDone]}>
-                <Txt size={11} color={done ? COLORS.onPrimary : COLORS.faint} weight="semi">
+              <View style={[styles.dot, done && styles.dotDone, current && styles.dotCurrent]}>
+                <Txt
+                  variant="caption"
+                  color={current ? COLORS.onAccent : done ? COLORS.onPrimary : COLORS.faint}
+                  weight="semi"
+                >
                   {index + 1}
                 </Txt>
               </View>
@@ -43,9 +51,10 @@ export default function Steps({ status }) {
         {ORDER_STEPS.map((step, index) => (
           <Txt
             key={step.status}
-            size={11}
+            variant="caption"
             align="center"
-            color={index <= activeIndex ? COLORS.ink : COLORS.faint}
+            numberOfLines={1}
+            color={index === activeIndex ? COLORS.orange : index < activeIndex ? COLORS.ink : COLORS.faint}
             weight={index === activeIndex ? 'semi' : 'regular'}
             style={{ flex: 1 }}
           >
@@ -71,6 +80,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   dotDone: { backgroundColor: COLORS.accent, borderColor: COLORS.accent },
+  dotCurrent: { backgroundColor: COLORS.orange, borderColor: COLORS.orange, width: 26, height: 26, borderRadius: 13 },
   line: { flex: 1, height: 2, backgroundColor: COLORS.line, marginHorizontal: 4 },
   lineDone: { backgroundColor: COLORS.accent },
   labels: { flexDirection: 'row', marginTop: SPACE.sm },

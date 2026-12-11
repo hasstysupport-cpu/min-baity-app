@@ -33,18 +33,16 @@ import LiveMap from '../../components/LiveMap';
 import { ErrorNote, Txt } from '../../components/ui';
 import { createRide, getAreas } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { COLORS, FONTS, FUWWAH, RADIUS, SPACE, VEHICLES } from '../../lib/constants';
+import { COLORS, ELEVATION, FUWWAH, RADIUS, SPACE, VEHICLES } from '../../lib/constants';
 import { money } from '../../lib/format';
 import { fetchRoute, formatDistance, formatDuration } from '../../lib/route';
 import { useNearbyDrivers } from '../../lib/useNearbyDrivers';
 
-const ELEV = {
-  elevation: 8,
-  shadowColor: '#1F2328',
-  shadowOpacity: 0.12,
-  shadowRadius: 18,
-  shadowOffset: { width: 0, height: 8 },
-};
+// The floating cards over the map take the design system's second elevation,
+// the same one the home screen's map card uses. A hand-written shadow here had
+// a blue-grey colour that does not exist in the palette and did nothing on the
+// black page.
+const ELEV = ELEVATION.e2;
 
 // Flat distance between two points, in metres. Good enough to say how far the
 // nearest captain is without another network call.
@@ -156,6 +154,19 @@ export default function NewRideScreen() {
   }, [driverMarkers, pickup]);
 
   const activeVehicle = VEHICLES.find((item) => item.id === vehicle) || VEHICLES[0];
+
+  // The line under the two places: how far, how long, and where the nearest
+  // captain is. It is the same line the home screen opens with, because it is
+  // the same question ("when") and it belongs next to the two places, not at
+  // the bottom of the sheet.
+  const tripLine = useMemo(() => {
+    const parts = [];
+    if (routeInfo.points.length > 1) {
+      parts.push(formatDistance(routeInfo.distanceM), formatDuration(routeInfo.durationS));
+    }
+    if (nearest) parts.push(`أقرب سواق على ${Math.round(nearest.metres)} م`);
+    return parts.filter(Boolean).join(' · ');
+  }, [routeInfo.points.length, routeInfo.distanceM, routeInfo.durationS, nearest]);
 
   const submit = async () => {
     setError('');
@@ -282,6 +293,13 @@ export default function NewRideScreen() {
               </Pressable>
             )}
           />
+
+          <View style={styles.tripSummary}>
+            <Icon name="clock" size={12} color={COLORS.muted} />
+            <Txt variant="caption" color={COLORS.muted} style={{ flex: 1 }} numberOfLines={1}>
+              {tripLine || 'اختار مكان الوصول ونقولك المسافة والوقت'}
+            </Txt>
+          </View>
         </View>
 
         {/* nearest real captain */}
@@ -312,33 +330,24 @@ export default function NewRideScreen() {
           contentContainerStyle={{ paddingBottom: SPACE.sm }}
         >
           <View style={styles.sheetHead}>
-          <Txt size={16} weight="bold">
-            اختار الخدمة اللي تناسبك
-          </Txt>
+            <Txt variant="subheading">اختار الخدمة اللي تناسبك</Txt>
 
-          <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
-            <Pressable onPress={useMyLocation} style={styles.distanceChip}>
+            <Pressable
+              onPress={useMyLocation}
+              style={styles.distanceChip}
+              accessibilityRole="button"
+              accessibilityLabel="استخدم موقعي الحالي"
+            >
               {locating ? (
                 <ActivityIndicator size="small" color={COLORS.accent} />
               ) : (
                 <Icon name="navigate" size={12} color={COLORS.accent} />
               )}
-              <Txt size={11} weight="semi" color={COLORS.accent}>
+              <Txt variant="micro" color={COLORS.accent}>
                 موقعي
               </Txt>
             </Pressable>
-
-            <View style={styles.distanceChip}>
-              <Txt size={11} weight="semi" color={COLORS.accent}>
-                {routeInfo.points.length > 1
-                  ? [formatDistance(routeInfo.distanceM), formatDuration(routeInfo.durationS)]
-                      .filter(Boolean)
-                      .join(' · ')
-                  : 'اختار الوصول'}
-              </Txt>
-            </View>
           </View>
-        </View>
 
         {serviceRows.map((row) => (
           <Pressable
@@ -350,7 +359,7 @@ export default function NewRideScreen() {
               {row.selected ? <Icon name="checkmark" size={13} color="#FFFFFF" /> : null}
             </View>
 
-            <View style={[styles.serviceIcon, { backgroundColor: COLORS.orangeSoft }]}>
+            <View style={styles.serviceIcon}>
               <Icon name={row.icon} size={20} color={COLORS.orangeDeep} />
             </View>
 
@@ -387,15 +396,15 @@ export default function NewRideScreen() {
         </ScrollView>
 
         <View style={styles.actions}>
-          <Pressable onPress={shareTrip} style={styles.action}>
-            <Icon name="share-social-outline" size={17} color={COLORS.accent} />
-            <Txt size={11} weight="semi" color={COLORS.ink}>
+          <Pressable onPress={shareTrip} style={styles.action} accessibilityRole="button">
+            <Icon name="share-social-outline" size={17} color={COLORS.muted} />
+            <Txt variant="micro" color={COLORS.ink}>
               شارك المشوار
             </Txt>
           </Pressable>
-          <Pressable onPress={callEmergency} style={styles.action}>
-            <Icon name="shield-checkmark-outline" size={17} color={COLORS.accent} />
-            <Txt size={11} weight="semi" color={COLORS.ink}>
+          <Pressable onPress={callEmergency} style={styles.action} accessibilityRole="button">
+            <Icon name="shield-checkmark-outline" size={17} color={COLORS.muted} />
+            <Txt variant="micro" color={COLORS.ink}>
               زر الطوارئ
             </Txt>
           </Pressable>
@@ -410,14 +419,16 @@ export default function NewRideScreen() {
         <Pressable
           onPress={submit}
           disabled={busy}
-          style={[styles.orderBtn, busy && { opacity: 0.7 }]}
+          accessibilityRole="button"
+          accessibilityLabel={`اطلب ${activeVehicle.label}`}
+          style={({ pressed }) => [styles.orderBtn, (busy || pressed) && { opacity: 0.85 }]}
         >
           {busy ? (
-            <ActivityIndicator color="#FFFFFF" />
+            <ActivityIndicator color={COLORS.onPrimary} />
           ) : (
             <>
-              <Icon name="car-sport" size={19} color="#FFFFFF" />
-              <Txt size={15} weight="bold" color="#FFFFFF">
+              <Icon name="car-sport" size={19} color={COLORS.onPrimary} />
+              <Txt variant="button" color={COLORS.onPrimary}>
                 اطلب {activeVehicle.label}
                 {Number(suggested) > 0 ? ` · ${money(Number(suggested))}` : ''}
               </Txt>
@@ -458,6 +469,16 @@ const styles = StyleSheet.create({
   dotPickup: { width: 11, height: 11, borderRadius: 6, backgroundColor: COLORS.accent },
   dotDrop: { width: 11, height: 11, borderRadius: 3, backgroundColor: COLORS.orange },
   tripDivider: { height: 1, backgroundColor: COLORS.line, marginStart: 22 },
+  tripSummary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingTop: SPACE.xs,
+    paddingBottom: SPACE.xs,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.line,
+    marginTop: SPACE.xs,
+  },
 
   driverCard: {
     position: 'absolute',
@@ -542,7 +563,8 @@ const styles = StyleSheet.create({
   serviceIcon: {
     width: 38,
     height: 38,
-    borderRadius: 12,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.orangeSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -584,16 +606,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     height: 44,
-    borderRadius: 14,
+    borderRadius: RADIUS.sm,
     borderWidth: 1,
     borderColor: COLORS.line,
-    backgroundColor: COLORS.card,
+    backgroundColor: 'transparent',
   },
 
   orderBtn: {
     height: 54,
-    borderRadius: 16,
-    backgroundColor: COLORS.orange,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.accent,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

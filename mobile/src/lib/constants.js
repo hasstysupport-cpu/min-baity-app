@@ -48,6 +48,13 @@ export const COLORS = {
   glow: TOKENS.glow,
   onAccent: TOKENS.onAccent,
   onPrimary: TOKENS.onPrimary,
+  scrim: TOKENS.scrim,
+  scrimStrong: TOKENS.scrimStrong,
+  overlaySoft: TOKENS.overlaySoft,
+  mapCanvas: TOKENS.mapCanvas,
+  okBorder: TOKENS.successBorder,
+  warnBorder: TOKENS.warningBorder,
+  dangerBorder: TOKENS.dangerBorder,
 };
 
 // Rubik, five real weight files. One face for Arabic and Latin, so numbers and

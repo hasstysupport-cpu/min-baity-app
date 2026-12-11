@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { COLORS, FONTS, RADIUS, SPACE } from '../lib/constants';
 import { matchesArabic } from '../lib/format';
+import Icon from './Icon';
 import { Txt } from './ui';
 
 // Picker for the seeded Fuwwah areas. Filters with Arabic normalisation so
@@ -30,7 +31,7 @@ export default function AreaPicker({
   return (
     <View style={renderTrigger ? null : { marginBottom: SPACE.md }}>
       {label && !renderTrigger ? (
-        <Txt size={13} weight="semi" color={COLORS.muted} style={{ marginBottom: 6 }}>
+        <Txt variant="meta" weight="semi" color={COLORS.muted} style={{ marginBottom: 6 }}>
           {label}
         </Txt>
       ) : null}
@@ -38,13 +39,16 @@ export default function AreaPicker({
       {renderTrigger ? (
         renderTrigger({ open: () => setOpen(true), value, placeholder })
       ) : (
-        <Pressable onPress={() => setOpen(true)} style={styles.trigger}>
-          <Txt size={15} color={value ? COLORS.ink : COLORS.faint} numberOfLines={1} style={{ flex: 1 }}>
+        <Pressable
+          onPress={() => setOpen(true)}
+          style={styles.trigger}
+          accessibilityRole="button"
+          accessibilityLabel={label || placeholder}
+        >
+          <Txt variant="body" color={value ? COLORS.ink : COLORS.faint} numberOfLines={1} style={{ flex: 1 }}>
             {value?.name || placeholder}
           </Txt>
-          <Txt size={16} color={COLORS.faint}>
-            ▾
-          </Txt>
+          <Icon name="chevron-down" size={16} color={COLORS.faint} />
         </Pressable>
       )}
 
@@ -52,11 +56,9 @@ export default function AreaPicker({
         <View style={styles.backdrop}>
           <View style={[styles.sheet, { paddingBottom: insets.bottom + SPACE.lg }]}>
             <View style={styles.sheetHeader}>
-              <Txt size={17} weight="bold">
-                {label || 'اختار المنطقة'}
-              </Txt>
-              <Pressable onPress={() => setOpen(false)} hitSlop={12}>
-                <Txt size={15} color={COLORS.accent} weight="semi">
+              <Txt variant="heading">{label || 'اختار المنطقة'}</Txt>
+              <Pressable onPress={() => setOpen(false)} hitSlop={12} accessibilityRole="button">
+                <Txt variant="bodyStrong" color={COLORS.accent}>
                   قفل
                 </Txt>
               </Pressable>
@@ -77,7 +79,7 @@ export default function AreaPicker({
               style={{ maxHeight: 380 }}
               ListEmptyComponent={
                 <View style={{ padding: SPACE.lg }}>
-                  <Txt size={13} color={COLORS.muted} align="center">
+                  <Txt variant="meta" color={COLORS.muted} align="center">
                     مفيش منطقة بالاسم ده
                   </Txt>
                 </View>
@@ -93,10 +95,13 @@ export default function AreaPicker({
                     }}
                     style={[styles.row, selected && { backgroundColor: COLORS.accentSoft }]}
                   >
-                    <Txt size={15} weight={selected ? 'semi' : 'regular'} style={{ flex: 1 }}>
+                    {/* The chosen area keeps a tick, not only a tinted row:
+                        a tint is easy to miss on a phone held in the sun. */}
+                    {selected ? <Icon name="checkmark" size={16} color={COLORS.accent} /> : null}
+                    <Txt variant="body" color={COLORS.ink} style={{ flex: 1 }} numberOfLines={1}>
                       {item.name}
                     </Txt>
-                    <Txt size={12} color={COLORS.muted}>
+                    <Txt variant="caption" color={COLORS.muted}>
                       منطقة {item.zone}
                     </Txt>
                   </Pressable>
@@ -122,7 +127,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: SPACE.sm,
   },
-  backdrop: { flex: 1, backgroundColor: 'rgba(20,20,20,0.35)', justifyContent: 'flex-end' },
+  backdrop: { flex: 1, backgroundColor: COLORS.overlaySoft, justifyContent: 'flex-end' },
   sheet: {
     backgroundColor: COLORS.card,
     borderTopLeftRadius: RADIUS.lg,
@@ -147,7 +152,9 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: SPACE.md,
+    gap: SPACE.sm,
+    minHeight: 48,
+    paddingVertical: SPACE.sm,
     paddingHorizontal: SPACE.sm,
     borderRadius: RADIUS.sm,
   },

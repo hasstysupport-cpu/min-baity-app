@@ -1,9 +1,12 @@
 // The home screen of the rides app, on the Flash palette.
 //
-// Shape: the mark and the greeting, then the map as the hero with the real road
-// route from the nearest captain, the fare card sitting on it, then the last few
-// trips. Nothing on this screen is invented: the captain count and distance come
-// from driver_locations, the route from OSRM, the fare from the vehicle table.
+// Shape: the mark and the greeting, the one row that starts a ride, the map as
+// the hero with the real road route from the nearest captain, the car card
+// sitting on it, then the last few trips.
+//
+// Nothing on this screen is invented: the captain count and distance come from
+// driver_locations, the route from OSRM, and the fare is what the rider and the
+// driver agree between them.
 
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -13,14 +16,39 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDrawer } from '../../components/DrawerProvider';
 import Icon from '../../components/Icon';
 import LiveMap from '../../components/LiveMap';
-import { Empty, Txt } from '../../components/ui';
+import { Empty, SectionHead, StatusPill, Txt } from '../../components/ui';
 import { getMyRides } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { COLORS, FUWWAH, RADIUS, RIDE_STATUS_LABEL, SPACE, VEHICLES } from '../../lib/constants';
+import { COLORS, ELEVATION, FUWWAH, RADIUS, RIDE_STATUS_LABEL, SPACE } from '../../lib/constants';
 import { formatTime, haversineKm, money } from '../../lib/format';
 import { useNearbyDrivers } from '../../lib/useNearbyDrivers';
 
 const LOGO = require('../../../assets/images/logo.png');
+
+// One colour per ride state, the same map the trips screen uses, so a ride that
+// is running is green on both screens instead of green here and amber there.
+const TONE = {
+  requested: COLORS.warn,
+  accepted: COLORS.orange,
+  arriving: COLORS.orange,
+  started: COLORS.ok,
+  completed: COLORS.ok,
+  cancelled: COLORS.danger,
+};
+
+// A tuk-tuk in town covers about 300 m a minute between turnings, and the
+// captain needs a minute to get moving. This is the answer to "when", never a
+// number the app prices a ride with.
+function arrivalMinutes(metres) {
+  return Math.max(1, Math.round(metres / 300) + 1);
+}
+
+function minutesWord(count) {
+  if (count === 1) return 'دقيقة';
+  if (count === 2) return 'دقيقتين';
+  if (count <= 10) return `${count} دقايق`;
+  return `${count} دقيقة`;
+}
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -54,15 +82,13 @@ export default function HomeScreen() {
     return Math.round(Math.min(...markers.map((marker) => haversineKm(FUWWAH, marker) * 1000)));
   }, [markers]);
 
-  const nearestDriver = useMemo(() => {
-    if (!markers.length) return null;
-    let best = null;
-    for (const marker of markers) {
-      const km = haversineKm(FUWWAH, marker);
-      if (!best || km < best.km) best = { marker, km };
-    }
-    return best ? best.marker : null;
-  }, [markers]);
+  // The one line under the search row: is there a car, how far, and when would
+  // it be here. It replaces a pill on the map and a caption on the card that
+  // both said half of this.
+  const availabilityLine = useMemo(() => {
+    if (!nearestMetres) return 'بندور على عربيات قريبة منك';
+    return `أقرب سواق على ${nearestMetres} م · يوصل في حوالي ${minutesWord(arrivalMinutes(nearestMetres))}`;
+  }, [nearestMetres]);
 
   return (
     <View style={styles.root}>
@@ -73,17 +99,11 @@ export default function HomeScreen() {
         <View style={[styles.header, { paddingTop: insets.top + SPACE.sm }]}>
           <Image source={LOGO} style={styles.logo} resizeMode="contain" />
           <View style={{ flex: 1, alignItems: 'flex-end' }}>
-            <Txt size={12} color={COLORS.muted}>
+            <Txt variant="meta" color={COLORS.muted}>
               أهلاً {name}
             </Txt>
-            <Txt size={17} weight="bold" style={{ marginTop: 1 }}>
+            <Txt variant="subheading" style={{ marginTop: 1 }}>
               من فوه لكل حتة
-            </Txt>
-          </View>
-          <View style={styles.townPill}>
-            <Icon name="location-sharp" size={12} color={COLORS.orange} />
-            <Txt size={11} weight="semi" color={COLORS.ink}>
-              فوه
             </Txt>
           </View>
           {/* The drawer, the same trigger as the orders app: the account's own
@@ -91,51 +111,47 @@ export default function HomeScreen() {
           <Pressable
             onPress={openDrawer}
             style={styles.avatar}
+            accessibilityRole="button"
             accessibilityLabel="القائمة"
             testID="open-drawer"
           >
-            <Txt size={13} weight="bold" color={COLORS.onAccent}>
+            <Txt variant="bodyStrong" color={COLORS.onAccent}>
               {(profile?.full_name || 'ف').slice(0, 1)}
             </Txt>
           </Pressable>
         </View>
 
-        {/* The one thing this screen is for, in the same shape as a search bar:
-            one tap and the ride screen is open. */}
+        {/* The one thing this screen is for: one tap and the ride screen is
+            open. It reads as a search field because that is the job it does. */}
         <Pressable
           onPress={() => router.push('/ride/new?vehicle=tuktuk')}
           style={({ pressed }) => [styles.searchBar, pressed && { opacity: 0.9 }]}
+          accessibilityRole="button"
           accessibilityLabel="اطلب مشوار"
         >
           <View style={styles.searchIcon}>
             <Icon name="flash" size={17} color={COLORS.onPrimary} />
           </View>
-          <Txt size={14} color={COLORS.muted} style={{ flex: 1 }} align="right">
+          <Txt variant="bodyStrong" color={COLORS.ink} style={{ flex: 1 }}>
             رايح فين النهاردة؟
           </Txt>
           <Icon name="search" size={18} color={COLORS.faint} />
         </Pressable>
 
-        {/* The two vehicles the app actually has, as chips. */}
-        <View style={styles.chips}>
-          {VEHICLES.map((vehicle) => (
-            <Pressable
-              key={vehicle.id}
-              onPress={() => router.push(`/ride/new?vehicle=${vehicle.id}`)}
-              style={({ pressed }) => [styles.chip, pressed && { opacity: 0.85 }]}
-            >
-              <Icon name={vehicle.id === 'tuktuk' ? 'car-sport' : 'car'} size={15} color={COLORS.orange} />
-              <Txt size={12} weight="semi" color={COLORS.ink}>
-                {vehicle.label}
-              </Txt>
-            </Pressable>
-          ))}
+        <View style={styles.availability}>
+          <View style={[styles.liveDot, !markers.length && { backgroundColor: COLORS.faint }]} />
+          <Txt variant="micro" color={COLORS.muted} style={{ flex: 1 }}>
+            {availabilityLine}
+          </Txt>
+          <Txt variant="micro" color={COLORS.orange}>
+            فوه
+          </Txt>
         </View>
 
         {/* map hero */}
         <View style={styles.mapCard}>
           <LiveMap
-            height={392}
+            height={300}
             markers={markers}
             fit={markers}
             center={FUWWAH}
@@ -145,52 +161,25 @@ export default function HomeScreen() {
             onMarkerTap={(marker) => setTappedDriver(marker)}
           />
 
-          <View style={styles.livePill}>
-            <View style={styles.liveDot} />
-            <Txt size={12} weight="semi" color={COLORS.ink}>
-              {markers.length ? `${markers.length} عربية قريبة منك` : 'بندور على عربيات قريبة'}
-            </Txt>
-          </View>
-
-          <View style={styles.safePill}>
-            <Icon name="shield-checkmark" size={13} color={COLORS.ok} />
-            <Txt size={11} weight="semi" color={COLORS.ok}>
-              مشوار مضمون
-            </Txt>
-          </View>
-
           <View style={styles.fareCard}>
             <View style={styles.fareIcon}>
-              <Icon name="flash" size={22} color={COLORS.orange} />
+              <Icon name="flash" size={20} color={COLORS.orange} />
             </View>
 
             <View style={{ flex: 1, alignItems: 'flex-end' }}>
-              <Txt size={15} weight="bold">
-                توك توك
-              </Txt>
-              <Txt size={11} color={COLORS.muted} numberOfLines={1} style={{ marginTop: 2 }}>
-                {tappedDriver?.label
-                  ? tappedDriver.label
-                  : nearestMetres
-                    ? `أقرب سواق · ${nearestMetres} م`
-                    : 'مفيش سواق متاح دلوقتي'}
-              </Txt>
-            </View>
-
-            {/* No fare on the card: the price is what the driver and the rider
-                agree between them. */}
-            <View style={{ alignItems: 'center', marginHorizontal: SPACE.sm }}>
-              <Icon name="chatbubbles-outline" size={17} color={COLORS.muted} />
-              <Txt size={9} color={COLORS.muted} style={{ marginTop: 2 }}>
-                سعر بالاتفاق
+              <Txt variant="bodyStrong">توك توك</Txt>
+              <Txt variant="caption" color={COLORS.muted} numberOfLines={1} style={{ marginTop: 2 }}>
+                {tappedDriver?.label ? tappedDriver.label : 'سعر بالاتفاق · الدفع كاش'}
               </Txt>
             </View>
 
             <Pressable
               onPress={() => router.push('/ride/new?vehicle=tuktuk')}
               style={({ pressed }) => [styles.orderBtn, pressed && { opacity: 0.9 }]}
+              accessibilityRole="button"
+              accessibilityLabel="اطلب توك توك"
             >
-              <Txt size={14} weight="bold" color={COLORS.onPrimary}>
+              <Txt variant="button" color={COLORS.onPrimary}>
                 اطلب
               </Txt>
               <Icon name="arrow-back" size={15} color={COLORS.onPrimary} />
@@ -199,51 +188,55 @@ export default function HomeScreen() {
         </View>
 
         {/* last trips */}
-        <View style={styles.sectionHead}>
-          <Txt size={16} weight="bold">
-            مشاويرك
-          </Txt>
-          <Pressable onPress={() => router.push('/orders')}>
-            <Txt size={13} weight="semi" color={COLORS.orange}>
-              الكل
-            </Txt>
-          </Pressable>
-        </View>
+        <View style={styles.section}>
+          <SectionHead
+            title="مشاويرك"
+            action={rides.length ? 'الكل' : undefined}
+            onAction={rides.length ? () => router.push('/orders') : undefined}
+          />
 
-        {rides.length === 0 ? (
-          <Empty title="لسه مفيش مشاوير" hint="اطلب أول مشوار من الخريطة فوق" />
-        ) : (
-          <View style={{ gap: SPACE.sm }}>
-            {rides.map((ride) => (
-              <Pressable
-                key={ride.id}
-                onPress={() => router.push(`/ride/${ride.id}`)}
-                style={({ pressed }) => [styles.rideRow, pressed && { opacity: 0.85 }]}
-              >
-                <View style={styles.rideIcon}>
-                  <Icon name="car-sport" size={18} color={COLORS.orange} />
-                </View>
-                <View style={{ flex: 1, alignItems: 'flex-end' }}>
-                  <Txt size={13} weight="semi" numberOfLines={1}>
-                    {ride.pickup_text || 'الاستلام'} ← {ride.drop_text || 'الوصول'}
-                  </Txt>
-                  <Txt size={11} color={COLORS.muted} style={{ marginTop: 2 }}>
-                    {formatTime(ride.created_at)} · {(RIDE_STATUS_LABEL[ride.status] || RIDE_STATUS_LABEL.requested)}
-                  </Txt>
-                </View>
-                {ride.final_price ? (
-                  <Txt size={13} weight="bold" color={COLORS.ink}>
-                    {money(ride.final_price)}
-                  </Txt>
-                ) : null}
-              </Pressable>
-            ))}
-          </View>
-        )}
+          {rides.length === 0 ? (
+            <Empty title="لسه مفيش مشاوير" hint="اطلب أول مشوار من الخريطة فوق" />
+          ) : (
+            <View style={{ gap: SPACE.sm }}>
+              {rides.map((ride) => {
+                const tone = TONE[ride.status] || TONE.requested;
+                return (
+                  <Pressable
+                    key={ride.id}
+                    onPress={() => router.push(`/ride/${ride.id}`)}
+                    style={({ pressed }) => [styles.rideRow, pressed && { opacity: 0.85 }]}
+                  >
+                    <View style={styles.rideIcon}>
+                      <Icon name="car-sport" size={18} color={COLORS.orange} />
+                    </View>
+                    <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                      <Txt variant="bodyStrong" numberOfLines={1}>
+                        {ride.pickup_text || 'الاستلام'} ← {ride.drop_text || 'الوصول'}
+                      </Txt>
+                      <View style={styles.rideMeta}>
+                        <Txt variant="caption" color={COLORS.muted}>
+                          {formatTime(ride.created_at)}
+                        </Txt>
+                        <StatusPill
+                          label={RIDE_STATUS_LABEL[ride.status] || RIDE_STATUS_LABEL.requested}
+                          color={tone}
+                        />
+                      </View>
+                    </View>
+                    {ride.final_price ? (
+                      <Txt variant="bodyStrong">{money(ride.final_price)}</Txt>
+                    ) : null}
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
+        </View>
       </ScrollView>
 
       {/* The page scrolls under the status bar, so the top is faded to the page
-          colour instead of letting map pills collide with the clock. Bands, not
+          colour instead of letting the map collide with the clock. Bands, not
           a gradient, so no new dependency. */}
       <View pointerEvents="none" style={[styles.scrim, { height: insets.top }]}>
         {[1, 0.78, 0.52, 0.28, 0.1].map((opacity, index) => (
@@ -277,23 +270,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  chips: {
-    flexDirection: 'row',
-    gap: SPACE.sm,
-    paddingHorizontal: SPACE.lg,
-    marginTop: SPACE.sm,
-  },
-  chip: {
+  availability: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: SPACE.md,
-    height: 36,
-    borderRadius: RADIUS.pill || 18,
-    backgroundColor: COLORS.raised,
-    borderWidth: 1,
-    borderColor: COLORS.line,
+    paddingHorizontal: SPACE.lg,
+    marginTop: SPACE.sm,
+    marginBottom: SPACE.md,
   },
+  liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: COLORS.ok },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -305,21 +290,10 @@ const styles = StyleSheet.create({
   avatar: {
     width: 36,
     height: 36,
-    borderRadius: 999,
+    borderRadius: RADIUS.pill,
     backgroundColor: COLORS.orange,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  townPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: COLORS.raised,
-    borderWidth: 1,
-    borderColor: COLORS.line,
-    paddingHorizontal: SPACE.sm,
-    paddingVertical: 5,
-    borderRadius: RADIUS.pill,
   },
   mapCard: {
     marginHorizontal: SPACE.lg,
@@ -328,42 +302,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.line,
     backgroundColor: COLORS.card,
-    shadowColor: '#000000',
-    shadowOpacity: 0.5,
-    shadowRadius: 22,
-    shadowOffset: { width: 0, height: 12 },
-    elevation: 10,
+    ...ELEVATION.e3,
   },
   map: { borderRadius: 0, borderWidth: 0 },
-  livePill: {
-    position: 'absolute',
-    top: SPACE.md,
-    right: SPACE.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(22,22,26,0.92)',
-    borderWidth: 1,
-    borderColor: COLORS.line,
-    paddingHorizontal: SPACE.md,
-    paddingVertical: 7,
-    borderRadius: RADIUS.pill,
-  },
-  liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: COLORS.ok },
-  safePill: {
-    position: 'absolute',
-    top: SPACE.md,
-    left: SPACE.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(22,22,26,0.92)',
-    borderWidth: 1,
-    borderColor: COLORS.line,
-    paddingHorizontal: SPACE.sm,
-    paddingVertical: 6,
-    borderRadius: RADIUS.pill,
-  },
   fareCard: {
     position: 'absolute',
     left: SPACE.md,
@@ -371,13 +312,11 @@ const styles = StyleSheet.create({
     bottom: SPACE.md,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(22,22,26,0.96)',
+    backgroundColor: COLORS.scrimStrong,
     borderWidth: 1,
     borderColor: COLORS.line,
     borderRadius: RADIUS.md,
-    // Rubik sits taller than its nominal size, so the price and its ج need
-    // more room than the button's height gives them.
-    paddingVertical: SPACE.md,
+    paddingVertical: SPACE.sm,
     paddingHorizontal: SPACE.sm,
     gap: SPACE.sm,
   },
@@ -388,9 +327,9 @@ const styles = StyleSheet.create({
     right: 0,
   },
   fareIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+    width: 38,
+    height: 38,
+    borderRadius: RADIUS.sm,
     backgroundColor: COLORS.orangeSoft,
     alignItems: 'center',
     justifyContent: 'center',
@@ -403,35 +342,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACE.lg,
     height: 42,
     borderRadius: RADIUS.sm,
-    shadowColor: COLORS.accent,
-    shadowOpacity: 0.5,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 6,
   },
-  sectionHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: SPACE.lg,
-    marginTop: SPACE.xl,
-    marginBottom: SPACE.md,
-  },
+  section: { paddingHorizontal: SPACE.lg, marginTop: SPACE.xl },
   rideRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACE.md,
-    marginHorizontal: SPACE.lg,
     backgroundColor: COLORS.card,
     borderWidth: 1,
     borderColor: COLORS.line,
     borderRadius: RADIUS.md,
     padding: SPACE.md,
   },
+  rideMeta: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginTop: 4 },
   rideIcon: {
     width: 38,
     height: 38,
-    borderRadius: 12,
+    borderRadius: RADIUS.sm,
     backgroundColor: COLORS.orangeSoft,
     alignItems: 'center',
     justifyContent: 'center',

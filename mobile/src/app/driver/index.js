@@ -14,14 +14,14 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   TextInput,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import Button from '../../components/Button';
 import Icon from '../../components/Icon';
-import { ErrorNote, Txt } from '../../components/ui';
+import { ErrorNote, SectionHead, Txt } from '../../components/ui';
 import {
   acceptRideAsDriver,
   getMyOffers,
@@ -35,7 +35,7 @@ import {
 import { useAuth } from '../../lib/auth';
 import { COLORS, FUWWAH, RADIUS, SPACE } from '../../lib/constants';
 import { realtimeChannel, supabase } from '../../lib/supabase';
-import { haversineKm } from '../../lib/format';
+import { haversineKm, shortId } from '../../lib/format';
 
 const LOGO = require('../../../assets/images/logo.png');
 
@@ -323,27 +323,36 @@ export default function DriverHome() {
           </View>
         </View>
 
-        {/* online switch */}
+        {/* The one action on this screen, and the biggest thing on it. It used
+            to be a switch in the corner of a card, which is where a driver who
+            has just been approved never looks. */}
         <View style={[styles.card, styles.onlineCard, online && styles.onlineCardOn]}>
-          <View style={{ flex: 1, alignItems: 'flex-end' }}>
-            <Txt size={16} weight="bold" color={online ? COLORS.ink : COLORS.muted}>
-              {!approved ? 'حسابك مستني تفعيل' : online ? 'شغال، جاهز للمشاوير' : 'قافل دلوقتي'}
-            </Txt>
-            <Txt size={11} color={COLORS.muted} style={{ marginTop: 3 }}>
-              {online
-                ? myPoint
-                  ? `موقعك بيتبعت للسواقين والعملاء`
-                  : 'بنجهّز موقعك'
-                : 'افتح الاستقبال علشان توصلك الطلبات'}
+          <View style={styles.onlineHead}>
+            <View style={[styles.statusDot, { backgroundColor: online ? COLORS.ok : COLORS.faint }]} />
+            <Txt
+              variant="subheading"
+              color={online ? COLORS.ink : COLORS.muted}
+              style={{ flex: 1 }}
+            >
+              {!approved ? 'حسابك مستني تفعيل' : online ? 'شغال — بنستقبل طلباتك' : 'قافل دلوقتي'}
             </Txt>
           </View>
-          <View style={[styles.statusDot, { backgroundColor: online ? COLORS.ok : COLORS.faint }]} />
-          <Switch
+          <Txt variant="caption" color={COLORS.muted} style={{ marginTop: SPACE.xs }}>
+            {!approved
+              ? 'الإدارة بتفعّل حسابك، وبعدها تفتح الاستقبال من هنا'
+              : online
+                ? myPoint
+                  ? 'موقعك بيتبعت للعملاء وأقرب السواقين'
+                  : 'بنجهّز موقعك'
+                : 'افتح الاستقبال علشان توصلك الطلبات'}
+          </Txt>
+          <Button
+            label={online ? 'اقفل الاستقبال' : 'افتح الاستقبال'}
+            variant={online ? 'secondary' : 'primary'}
+            size="lg"
+            onPress={() => (online ? goOffline() : goOnline())}
             disabled={!approved}
-            value={online}
-            onValueChange={(next) => (next ? goOnline() : goOffline())}
-            trackColor={{ false: COLORS.raised, true: 'rgba(61,214,140,0.45)' }}
-            thumbColor={online ? COLORS.ok : '#8A8A93'}
+            style={{ marginTop: SPACE.md }}
           />
         </View>
 
@@ -353,25 +362,27 @@ export default function DriverHome() {
           </View>
         ) : null}
 
-        {/* today */}
+        {/* today. Two numbers, and each one says what it is: a count of trips,
+            and the money they made. The label used to leave it open whether the
+            number was a count or a fare. */}
         <View style={styles.earningsRow}>
           <View style={[styles.card, styles.earnCard]}>
-            <Txt size={11} color={COLORS.muted}>
-              مشاوير النهاردة
+            <Txt variant="micro" color={COLORS.muted}>
+              مشاوير خلصتها النهاردة
             </Txt>
-            <Txt size={24} weight="bold" style={{ marginTop: 4 }}>
+            <Txt variant="price" style={{ marginTop: SPACE.xs }}>
               {today.count}
             </Txt>
           </View>
           <View style={[styles.card, styles.earnCard]}>
-            <Txt size={11} color={COLORS.muted}>
-              دخل النهاردة
+            <Txt variant="micro" color={COLORS.muted}>
+              أرباحك النهاردة
             </Txt>
-            <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4, marginTop: 4 }}>
-              <Txt size={24} weight="bold" color={COLORS.orange}>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4, marginTop: SPACE.xs }}>
+              <Txt variant="price" color={COLORS.orange}>
                 {Math.round(today.total)}
               </Txt>
-              <Txt size={12} color={COLORS.muted} style={{ paddingBottom: 3 }}>
+              <Txt variant="caption" color={COLORS.muted} style={{ paddingBottom: 3 }}>
                 ج.م
               </Txt>
             </View>
@@ -386,37 +397,32 @@ export default function DriverHome() {
           >
             <View style={styles.activeHead}>
               <View style={styles.liveDot} />
-              <Txt size={12} weight="semi" color={COLORS.ok}>
+              <Txt variant="micro" color={COLORS.ok}>
                 {TRIP_LABEL[activeRide.status] || 'مشوار شغال'}
               </Txt>
               <View style={{ flex: 1 }} />
               <Icon name="arrow-back" size={16} color={COLORS.ink} />
             </View>
-            <Txt size={15} weight="bold" numberOfLines={1} style={{ marginTop: SPACE.sm }}>
+            <Txt variant="bodyStrong" numberOfLines={1} style={{ marginTop: SPACE.sm }}>
               {activeRide.pickup_text || 'الاستلام'} ← {activeRide.drop_text || 'الوصول'}
             </Txt>
-            <Txt size={12} color={COLORS.muted} style={{ marginTop: 3 }}>
+            <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 3 }}>
               {activeRide.final_price} ج.م
             </Txt>
           </Pressable>
         ) : null}
 
         {/* incoming */}
-        <View style={styles.sectionHead}>
-          <Txt size={16} weight="bold">
-            طلبات جديدة
-          </Txt>
-          <Txt size={12} color={COLORS.muted}>
-            {openRides.length ? `${openRides.length} طلب` : ''}
-          </Txt>
-        </View>
+        <SectionHead
+          title="طلبات جديدة"
+          action={openRides.length ? `${openRides.length} طلب` : undefined}
+          style={{ paddingHorizontal: SPACE.lg, marginTop: SPACE.xl }}
+        />
 
         {openRides.length === 0 ? (
           <View style={[styles.card, { marginHorizontal: SPACE.lg }]}>
-            <Txt size={14} weight="semi">
-              مفيش طلبات دلوقتي
-            </Txt>
-            <Txt size={12} color={COLORS.muted} style={{ marginTop: 4 }}>
+            <Txt variant="bodyStrong">مفيش طلبات دلوقتي</Txt>
+            <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 4 }}>
               {online ? 'سيب الشاشة مفتوحة، الطلبات بتيجي لوحدها' : 'افتح الاستقبال علشان توصلك الطلبات'}
             </Txt>
           </View>
@@ -430,18 +436,21 @@ export default function DriverHome() {
                 <View key={ride.id} style={styles.card}>
                   <View style={styles.requestTop}>
                     <View style={{ flex: 1, alignItems: 'flex-end' }}>
-                      <Txt size={14} weight="semi" numberOfLines={1}>
+                      <Txt variant="bodyStrong" numberOfLines={1}>
                         {ride.pickup_text || 'الاستلام'}
                       </Txt>
-                      <Txt size={12} color={COLORS.muted} numberOfLines={1} style={{ marginTop: 2 }}>
+                      <Txt variant="caption" color={COLORS.muted} numberOfLines={1} style={{ marginTop: 2 }}>
                         ← {ride.drop_text || 'الوصول'}
+                      </Txt>
+                      <Txt variant="caption" color={COLORS.faint} style={{ marginTop: 2, writingDirection: 'ltr' }}>
+                        #{shortId(ride.id)}
                       </Txt>
                     </View>
                   </View>
 
                   <View style={styles.requestMeta}>
                     <Icon name="navigate" size={12} color={COLORS.orange} />
-                    <Txt size={11} color={COLORS.muted}>
+                    <Txt variant="micro" color={COLORS.muted}>
                       {distanceText(metres)}
                     </Txt>
                   </View>
@@ -456,17 +465,17 @@ export default function DriverHome() {
                         style={[styles.acceptSmall, busyId === ride.id && { opacity: 0.6 }]}
                         accessibilityLabel="اقبل سعر الزبون"
                       >
-                        <Txt size={12} weight="bold" color="#FFFFFF">
+                        <Txt variant="micro" color={COLORS.onPrimary}>
                           اقبل سعره
                         </Txt>
                       </Pressable>
-                      <Txt size={12} color={COLORS.muted} style={{ flex: 1 }} align="right">
+                      <Txt variant="micro" color={COLORS.muted} style={{ flex: 1 }}>
                         الزبون عارض
                       </Txt>
-                      <Txt size={16} weight="bold" color={COLORS.ink}>
+                      <Txt variant="price" color={COLORS.ink}>
                         {suggested}
                       </Txt>
-                      <Txt size={10} color={COLORS.muted} style={{ marginRight: 3 }}>
+                      <Txt variant="caption" color={COLORS.muted} style={{ marginRight: 3 }}>
                         ج.م
                       </Txt>
                     </View>
@@ -476,13 +485,13 @@ export default function DriverHome() {
                     <Pressable
                       onPress={() => offer(ride)}
                       disabled={busyId === ride.id}
-                      style={[styles.acceptBtn, { flex: 0, paddingHorizontal: SPACE.lg }, busyId === ride.id && { opacity: 0.6 }]}
+                      style={[styles.acceptBtn, busyId === ride.id && { opacity: 0.6 }]}
                       accessibilityLabel="ابعت سعرك"
                     >
                       {busyId === ride.id ? (
-                        <ActivityIndicator color="#FFFFFF" />
+                        <ActivityIndicator color={COLORS.onPrimary} />
                       ) : (
-                        <Txt size={13} weight="bold" color="#FFFFFF">
+                        <Txt variant="micro" color={COLORS.onPrimary}>
                           {mine ? 'عدّل سعرك' : 'ابعت سعرك'}
                         </Txt>
                       )}
@@ -504,7 +513,7 @@ export default function DriverHome() {
                   </View>
 
                   {mine ? (
-                    <Txt size={11} color={COLORS.orange} style={{ marginTop: SPACE.xs }} align="right">
+                    <Txt variant="caption" color={COLORS.orange} style={{ marginTop: SPACE.xs }}>
                       عرضك الحالي {mine} ج.م — مستني رد الزبون
                     </Txt>
                   ) : null}
@@ -537,15 +546,13 @@ const styles = StyleSheet.create({
     padding: SPACE.md,
   },
   onlineCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACE.md,
     marginHorizontal: SPACE.lg,
   },
   onlineCardOn: {
-    borderColor: 'rgba(61,214,140,0.45)',
-    backgroundColor: '#12211A',
+    borderColor: COLORS.okBorder,
+    backgroundColor: COLORS.okSoft,
   },
+  onlineHead: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm },
   statusDot: { width: 8, height: 8, borderRadius: 4 },
   earningsRow: {
     flexDirection: 'row',
@@ -557,18 +564,10 @@ const styles = StyleSheet.create({
   activeCard: {
     marginHorizontal: SPACE.lg,
     marginTop: SPACE.md,
-    borderColor: 'rgba(61,214,140,0.4)',
+    borderColor: COLORS.okBorder,
   },
   activeHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: COLORS.ok },
-  sectionHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: SPACE.lg,
-    marginTop: SPACE.xl,
-    marginBottom: SPACE.md,
-  },
   requestTop: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md },
   farePill: {
     flexDirection: 'row',
@@ -605,6 +604,7 @@ const styles = StyleSheet.create({
   },
   offerInput: {
     flex: 1,
+    minWidth: 0,
     height: 40,
     borderRadius: RADIUS.sm,
     borderWidth: 1,
@@ -616,7 +616,8 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   acceptBtn: {
-    marginTop: SPACE.md,
+    flexShrink: 0,
+    paddingHorizontal: SPACE.lg,
     height: 44,
     borderRadius: RADIUS.sm,
     backgroundColor: COLORS.accent,

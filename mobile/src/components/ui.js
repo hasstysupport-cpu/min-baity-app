@@ -1,16 +1,31 @@
-import Icon from './Icon';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { COLORS, FONTS, RADIUS, SPACE } from '../lib/constants';
+import { COLORS, FONTS, RADIUS, SPACE, TYPE } from '../lib/constants';
+import Icon from './Icon';
 
-export function Txt({ children, size = 14, weight = 'regular', color = COLORS.ink, align = 'right', style, numberOfLines }) {
+// The one text component. `variant` names a step of the type scale
+// (design/tokens.json); `size` stays for the call sites that were written
+// against a raw number, so the scale can be adopted a screen at a time instead
+// of in one sweep that would move every screen at once.
+export function Txt({
+  children,
+  variant,
+  size = 14,
+  weight = 'regular',
+  color = COLORS.ink,
+  align = 'right',
+  style,
+  numberOfLines,
+}) {
+  const step = variant ? TYPE[variant] : null;
+  const face = step
+    ? { fontFamily: step.fontFamily, fontSize: step.fontSize, lineHeight: step.lineHeight }
+    : { fontFamily: FONTS[weight] || FONTS.regular, fontSize: size };
+
   return (
     <Text
       numberOfLines={numberOfLines}
-      style={[
-        { fontFamily: FONTS[weight] || FONTS.regular, fontSize: size, color, textAlign: align, writingDirection: 'rtl' },
-        style,
-      ]}
+      style={[{ ...face, color, textAlign: align, writingDirection: 'rtl' }, style]}
     >
       {children}
     </Text>
@@ -29,9 +44,47 @@ export function Divider({ style }) {
   return <View style={[styles.divider, style]} />;
 }
 
-export function Chip({ label, tone = 'neutral' }) {
+// A section title with an optional link at the end of the same line. One shape
+// for "مشاويرك · الكل" everywhere, so the eye finds the same thing in the same
+// place on every screen that has a list.
+export function SectionHead({ title, action, onAction, style }) {
+  return (
+    <View style={[styles.sectionHead, style]}>
+      <Txt variant="subheading">{title}</Txt>
+      {action ? (
+        onAction ? (
+          <Pressable onPress={onAction} hitSlop={10} accessibilityRole="button">
+            <Txt variant="micro" color={COLORS.orange}>
+              {action}
+            </Txt>
+          </Pressable>
+        ) : (
+          <Txt variant="micro" color={COLORS.muted}>
+            {action}
+          </Txt>
+        )
+      ) : null}
+    </View>
+  );
+}
+
+// One dot and one word for a state. The colour carries the state, the word
+// spells it out, and both come from the caller so the same state cannot be two
+// colours on two screens.
+export function StatusPill({ label, color = COLORS.muted }) {
+  return (
+    <View style={styles.statusPill}>
+      <View style={[styles.statusDot, { backgroundColor: color }]} />
+      <Txt variant="micro" color={color}>
+        {label}
+      </Txt>
+    </View>
+  );
+}
+
+export function Chip({ label, tone = 'neutral', icon }) {
   const tones = {
-    neutral: { bg: COLORS.bg, fg: COLORS.muted },
+    neutral: { bg: COLORS.raised, fg: COLORS.muted },
     accent: { bg: COLORS.accentSoft, fg: COLORS.accent },
     ok: { bg: COLORS.okSoft, fg: COLORS.ok },
     warn: { bg: COLORS.warnSoft, fg: COLORS.warn },
@@ -40,7 +93,8 @@ export function Chip({ label, tone = 'neutral' }) {
   const { bg, fg } = tones[tone] || tones.neutral;
   return (
     <View style={[styles.chip, { backgroundColor: bg }]}>
-      <Txt size={12} weight="semi" color={fg}>
+      {icon ? <Icon name={icon} size={12} color={fg} /> : null}
+      <Txt variant="micro" color={fg}>
         {label}
       </Txt>
     </View>
@@ -70,33 +124,33 @@ export function Stars({ value = 0, count, size = 13 }) {
 export function ErrorNote({ message, onRetry }) {
   if (!message) return null;
   return (
-    <Card style={{ backgroundColor: COLORS.dangerSoft, borderColor: COLORS.dangerSoft }}>
-      <Txt size={13} color={COLORS.danger}>
+    <View style={styles.errorNote}>
+      <Txt variant="meta" color={COLORS.danger} style={{ flex: 1 }}>
         {message}
       </Txt>
       {onRetry ? (
-        <Pressable onPress={onRetry} style={{ marginTop: SPACE.sm }}>
-          <Txt size={13} weight="semi" color={COLORS.danger}>
+        <Pressable onPress={onRetry} hitSlop={8}>
+          <Txt variant="meta" weight="semi" color={COLORS.danger}>
             جرّب تاني
           </Txt>
         </Pressable>
       ) : null}
-    </Card>
+    </View>
   );
 }
 
 export function Empty({ title, hint, action }) {
   return (
     <View style={styles.empty}>
-      <Txt size={15} weight="semi" align="center">
+      <Txt variant="subheading" align="center">
         {title}
       </Txt>
       {hint ? (
-        <Txt size={13} color={COLORS.muted} align="center" style={{ marginTop: 6 }}>
+        <Txt variant="meta" color={COLORS.muted} align="center" style={{ marginTop: SPACE.xs }}>
           {hint}
         </Txt>
       ) : null}
-      {action ? <View style={{ marginTop: SPACE.md }}>{action}</View> : null}
+      {action ? <View style={{ marginTop: SPACE.lg }}>{action}</View> : null}
     </View>
   );
 }
@@ -119,7 +173,7 @@ export function Loading({ label = 'بنجهّز...' }) {
   return (
     <View style={styles.loading}>
       <ActivityIndicator color={COLORS.accent} />
-      <Txt size={13} color={COLORS.muted} style={{ marginTop: SPACE.sm }}>
+      <Txt variant="meta" color={COLORS.muted} style={{ marginTop: SPACE.sm }}>
         {label}
       </Txt>
     </View>
@@ -135,7 +189,44 @@ const styles = StyleSheet.create({
     padding: SPACE.lg,
   },
   divider: { height: 1, backgroundColor: COLORS.line, marginVertical: SPACE.md },
-  chip: { paddingHorizontal: SPACE.md, paddingVertical: 4, borderRadius: RADIUS.pill, alignSelf: 'flex-start' },
+  sectionHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: SPACE.md,
+  },
+  statusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    alignSelf: 'flex-start',
+    paddingHorizontal: SPACE.sm,
+    paddingVertical: 4,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.raised,
+  },
+  statusDot: { width: 6, height: 6, borderRadius: 3 },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    minHeight: 28,
+    paddingHorizontal: SPACE.md,
+    borderRadius: RADIUS.pill,
+    alignSelf: 'flex-start',
+  },
+  errorNote: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.sm,
+    backgroundColor: COLORS.dangerSoft,
+    borderWidth: 1,
+    borderColor: COLORS.dangerBorder,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: SPACE.md,
+    paddingVertical: SPACE.sm,
+    marginBottom: SPACE.md,
+  },
   empty: { paddingVertical: SPACE.xxl, paddingHorizontal: SPACE.lg, alignItems: 'center' },
   skeleton: { backgroundColor: COLORS.raised, borderRadius: RADIUS.sm },
   loading: { paddingVertical: SPACE.xl, alignItems: 'center' },

@@ -70,7 +70,7 @@ export default function LoginScreen() {
         >
           <View style={styles.brand}>
             <Image source={LOGO} style={styles.logo} resizeMode="contain" />
-            <Txt size={14} align="center" color={COLORS.muted} style={{ marginTop: SPACE.sm }}>
+            <Txt variant="body" align="center" color={COLORS.muted} style={{ marginTop: SPACE.xs }}>
               {APP.tagline_ar}
             </Txt>
           </View>
@@ -82,9 +82,13 @@ export default function LoginScreen() {
               </View>
             ) : null}
 
-            <Txt size={12} color={COLORS.muted} style={{ marginBottom: SPACE.sm }}>
+            <Txt variant="meta" color={COLORS.muted} style={{ marginBottom: SPACE.sm }}>
               داخل كإيه؟
             </Txt>
+
+            {/* Two choices, one selected. The selected one is a lit surface, not
+                a filled red block: the red is spent on «دخول» alone, so the
+                screen has one obvious thing to press. */}
             <View style={styles.roles}>
               {ROLES.map((item) => {
                 const active = role === item.key;
@@ -92,12 +96,14 @@ export default function LoginScreen() {
                   <Pressable
                     key={item.key}
                     onPress={() => setRole(item.key)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: active }}
                     style={[styles.role, active && styles.roleActive]}
                   >
-                    <Txt size={14} weight="bold" color={active ? '#FFFFFF' : COLORS.muted}>
+                    <Txt variant="bodyStrong" color={active ? COLORS.ink : COLORS.muted}>
                       {item.label}
                     </Txt>
-                    <Txt size={10} color={active ? 'rgba(255,255,255,0.8)' : COLORS.faint}>
+                    <Txt variant="caption" color={active ? COLORS.orange : COLORS.faint}>
                       {item.hint}
                     </Txt>
                   </Pressable>
@@ -115,6 +121,15 @@ export default function LoginScreen() {
             />
             <Field
               label="الباسورد"
+              labelAction={
+                <Link href="/forgot" asChild>
+                  <Pressable hitSlop={10} accessibilityRole="link">
+                    <Txt variant="micro" color={COLORS.orange}>
+                      نسيت الباسورد؟
+                    </Txt>
+                  </Pressable>
+                </Link>
+              }
               value={password}
               onChangeText={setPassword}
               placeholder="••••••"
@@ -125,27 +140,24 @@ export default function LoginScreen() {
 
             <Button
               label="دخول"
+              size="lg"
               onPress={submit}
               loading={busy}
               disabled={!isConfigured}
-              style={{ marginTop: SPACE.sm }}
             />
 
-            <View style={{ marginTop: SPACE.lg, alignItems: 'center', gap: SPACE.md }}>
+            <View style={styles.secondary}>
               <Link href={`/register?role=${role}`} asChild>
-                <Txt size={14} weight="semi" color={COLORS.orange}>
-                  معندكش حساب؟ سجّل
-                </Txt>
-              </Link>
-              <Link href="/forgot" asChild>
-                <Txt size={13} color={COLORS.muted}>
-                  نسيت الباسورد؟
-                </Txt>
+                <Pressable hitSlop={8} accessibilityRole="link">
+                  <Txt variant="bodyStrong" color={COLORS.orange}>
+                    معندكش حساب؟ سجّل
+                  </Txt>
+                </Pressable>
               </Link>
             </View>
           </View>
 
-          <Txt size={11} color={COLORS.faint} align="center" style={{ marginTop: SPACE.xl }}>
+          <Txt variant="caption" color={COLORS.faint} align="center" style={{ marginTop: SPACE.xl }}>
             {APP.name_en} — نسخة تجريبية للمستثمرين
           </Txt>
         </ScrollView>
@@ -159,11 +171,11 @@ const styles = StyleSheet.create({
   scroll: {
     flexGrow: 1,
     justifyContent: 'center',
-    paddingTop: SPACE.xxl,
-    paddingBottom: SPACE.xxl,
+    paddingTop: SPACE.xl,
+    paddingBottom: SPACE.xl,
   },
   brand: { alignItems: 'center', paddingHorizontal: SPACE.xl },
-  logo: { width: 260, height: 150 },
+  logo: { width: 200, height: 112 },
   card: {
     backgroundColor: COLORS.card,
     borderRadius: RADIUS.lg,
@@ -171,7 +183,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.line,
     padding: SPACE.lg,
     marginHorizontal: SPACE.lg,
-    marginTop: SPACE.xl,
+    marginTop: SPACE.lg,
   },
   roles: { flexDirection: 'row', gap: SPACE.sm, marginBottom: SPACE.lg },
   role: {
@@ -185,12 +197,8 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   roleActive: {
-    backgroundColor: COLORS.accent,
-    borderColor: COLORS.accent,
-    shadowColor: COLORS.accent,
-    shadowOpacity: 0.45,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 6,
+    backgroundColor: COLORS.raised,
+    borderColor: COLORS.orange,
   },
+  secondary: { marginTop: SPACE.lg, alignItems: 'center' },
 });
