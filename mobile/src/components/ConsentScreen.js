@@ -40,12 +40,10 @@ function DocLink({ label, url }) {
       accessibilityRole="link"
       style={({ pressed }) => [styles.docLink, pressed && { opacity: 0.7 }]}
     >
-      <Txt size={13} weight="semi" color={COLORS.orange}>
+      <Txt variant="micro" color={COLORS.orange}>
         {label}
       </Txt>
-      <Txt size={13} color={COLORS.faint}>
-        ↗
-      </Txt>
+      <Icon name="chevron-back" size={13} color={COLORS.faint} />
     </Pressable>
   );
 }
@@ -61,10 +59,10 @@ export default function ConsentScreen({ onAccept }) {
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <Image source={LOGO} style={styles.logo} resizeMode="contain" />
 
-        <Txt size={22} weight="bold" align="center" style={{ marginTop: SPACE.lg }}>
+        <Txt variant="title" align="center" style={{ marginTop: SPACE.lg }}>
           قبل ما تبدأ
         </Txt>
-        <Txt size={13} color={COLORS.muted} align="center" style={{ marginTop: SPACE.xs }}>
+        <Txt variant="meta" color={COLORS.muted} align="center" style={{ marginTop: SPACE.xs }}>
           {APP.tagline_ar}
         </Txt>
 
@@ -75,10 +73,8 @@ export default function ConsentScreen({ onAccept }) {
                 <Icon name={point.icon} size={17} color={COLORS.orange} />
               </View>
               <View style={{ flex: 1, alignItems: 'flex-end' }}>
-                <Txt size={14} weight="semi">
-                  {point.title}
-                </Txt>
-                <Txt size={12} color={COLORS.muted} style={{ marginTop: 3, lineHeight: 20 }}>
+                <Txt variant="bodyStrong">{point.title}</Txt>
+                <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 3 }}>
                   {point.body}
                 </Txt>
               </View>
@@ -87,12 +83,12 @@ export default function ConsentScreen({ onAccept }) {
         </View>
 
         <View style={[styles.card, styles.docCard]}>
-          <Txt size={12} color={COLORS.muted}>
+          <Txt variant="caption" color={COLORS.muted}>
             باستخدامك التطبيق إنت موافق على:
           </Txt>
           <View style={styles.docRow}>
             <DocLink label="سياسة الخصوصية" url={LEGAL_URLS.privacy} />
-            <Txt size={11} color={COLORS.faint}>
+            <Txt variant="caption" color={COLORS.faint}>
               ·
             </Txt>
             <DocLink label="شروط الاستخدام" url={LEGAL_URLS.terms} />
@@ -100,9 +96,12 @@ export default function ConsentScreen({ onAccept }) {
         </View>
       </ScrollView>
 
-      <View style={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.md }}>
+      {/* The one action on the screen, under a hairline so it reads as the end
+          of the page rather than as one more card in the scroll. */}
+      <View style={styles.footer}>
         <Button
           label="أوافق وأكمل"
+          size="lg"
           loading={busy}
           onPress={async () => {
             setBusy(true);
@@ -113,7 +112,7 @@ export default function ConsentScreen({ onAccept }) {
             }
           }}
         />
-        <Txt size={11} color={COLORS.faint} align="center" style={{ marginTop: SPACE.sm }}>
+        <Txt variant="caption" color={COLORS.faint} align="center" style={{ marginTop: SPACE.sm }}>
           تقدر ترجع تقرا الصفحتين في أي وقت من حسابي
         </Txt>
       </View>
@@ -142,6 +141,12 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.orangeSoft,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  footer: {
+    paddingHorizontal: SPACE.lg,
+    paddingTop: SPACE.md,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.line,
   },
   docCard: { paddingVertical: SPACE.md },
   docRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: SPACE.sm, marginTop: SPACE.sm },

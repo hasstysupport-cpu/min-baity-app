@@ -9,6 +9,8 @@
 //
 // Icon sizes come from the tokens (ICON.xs 12, sm 16, md 20, lg 24, xl 32).
 
+import { COLORS, ICON } from '../lib/constants';
+
 import {
   ArrowLeft,
   Bell,
@@ -171,6 +173,8 @@ const MAP = {
   'phone-portrait-outline': Phone,
   'document-text-outline': FileText,
   'time-outline': Clock,
+  // The arrival estimate on a ride, and the time a request was made.
+  clock: Clock,
   'cube-outline': Package,
   'briefcase-outline': Briefcase,
   'business-outline': Building2,
@@ -229,7 +233,7 @@ function strokeFor(size) {
 // as a ring, not as the pickup point on a trip.
 const SOLID = new Set(['ellipse', 'star']);
 
-export default function Icon({ name, size = 18, color = '#A3A3AB', style, strokeWidth }) {
+export default function Icon({ name, size = ICON.md, color = COLORS.textMuted, style, strokeWidth }) {
   const Glyph = MAP[name] || Circle;
   return (
     <Glyph

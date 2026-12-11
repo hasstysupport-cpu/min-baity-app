@@ -89,25 +89,24 @@ export default function DeleteScreen() {
         <Pressable onPress={() => router.back()} style={styles.back} accessibilityLabel="رجوع">
           <Icon name="chevron-forward" size={20} color={COLORS.ink} />
         </Pressable>
-        <Txt size={19} weight="bold">
-          {copy.title}
-        </Txt>
+        <Txt variant="title">{copy.title}</Txt>
       </View>
 
-      <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + SPACE.xl }]}
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.card}>
-          <Txt size={13} color={COLORS.muted} align="right" style={{ lineHeight: 22 }}>
+          <Txt variant="body" color={COLORS.muted}>
             {copy.lead}
           </Txt>
         </View>
 
         <View style={styles.card}>
-          <Txt size={14} weight="semi" align="right">
-            اللي بيتحذف
-          </Txt>
+          <Txt variant="bodyStrong">اللي بيتحذف</Txt>
           {copy.goes.map((line) => (
             <View key={line} style={styles.row}>
-              <Txt size={12} color={COLORS.muted} style={{ flex: 1 }} align="right">
+              <Txt variant="caption" color={COLORS.muted} style={{ flex: 1 }}>
                 {line}
               </Txt>
               <Icon name="close-circle-outline" size={15} color={COLORS.danger} />
@@ -118,41 +117,52 @@ export default function DeleteScreen() {
         <View style={[styles.card, styles.staysCard]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Icon name="information-circle-outline" size={16} color={COLORS.warn} />
-            <Txt size={12} weight="semi" color={COLORS.warn}>
+            <Txt variant="caption" weight="semi" color={COLORS.warn}>
               اللي بيفضل
             </Txt>
           </View>
-          <Txt size={12} color={COLORS.muted} align="right" style={{ marginTop: SPACE.sm, lineHeight: 21 }}>
+          <Txt variant="caption" color={COLORS.muted} style={{ marginTop: SPACE.sm }}>
             {copy.stays}
           </Txt>
         </View>
 
         {error ? <ErrorNote message={error} /> : null}
 
+        {/* The first press only opens the confirm step, so it wears the neutral
+            outline. The red appears once, on the button that actually deletes. */}
         {step === 'read' ? (
-          <Pressable onPress={() => setStep('confirm')} style={styles.primary}>
-            <Txt size={15} weight="bold" color="#FFFFFF">
+          <Pressable
+            onPress={() => setStep('confirm')}
+            style={({ pressed }) => [styles.outline, pressed && { opacity: 0.85 }]}
+            accessibilityRole="button"
+          >
+            <Txt variant="button" color={COLORS.ink}>
               متأكد إنك عايز تكمل
             </Txt>
           </Pressable>
         ) : (
           <>
             <View style={[styles.card, styles.confirmCard]}>
-              <Txt size={13} weight="semi" color={COLORS.danger} align="right">
+              <Txt variant="meta" weight="semi" color={COLORS.danger}>
                 الخطوة دي مفيش رجوع فيها. اضغط الزرار الأحمر لو متأكد.
               </Txt>
             </View>
-            <Pressable onPress={run} disabled={busy} style={[styles.danger, busy && { opacity: 0.7 }]}>
+            <Pressable
+              onPress={run}
+              disabled={busy}
+              style={({ pressed }) => [styles.danger, (busy || pressed) && { opacity: 0.85 }]}
+              accessibilityRole="button"
+            >
               {busy ? (
-                <ActivityIndicator color="#FFFFFF" />
+                <ActivityIndicator color={COLORS.onPrimary} />
               ) : (
-                <Txt size={15} weight="bold" color="#FFFFFF">
+                <Txt variant="button" color={COLORS.onPrimary}>
                   {copy.confirm}
                 </Txt>
               )}
             </Pressable>
             <Pressable onPress={() => setStep('read')} disabled={busy} style={styles.ghost}>
-              <Txt size={13} weight="semi" color={COLORS.ink}>
+              <Txt variant="bodyStrong" color={COLORS.ink}>
                 لا، رجعني
               </Txt>
             </Pressable>
@@ -189,22 +199,23 @@ const styles = StyleSheet.create({
     padding: SPACE.md,
     gap: SPACE.sm,
   },
-  staysCard: { borderColor: '#3A2F12', backgroundColor: COLORS.warnSoft },
-  confirmCard: { borderColor: '#4A1A1E', backgroundColor: COLORS.dangerSoft },
+  staysCard: { borderColor: COLORS.warnBorder, backgroundColor: COLORS.warnSoft },
+  confirmCard: { borderColor: COLORS.dangerBorder, backgroundColor: COLORS.dangerSoft },
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm },
-  primary: {
-    height: 52,
+  outline: {
+    minHeight: 52,
     borderRadius: RADIUS.md,
-    backgroundColor: COLORS.accent,
+    borderWidth: 1,
+    borderColor: COLORS.line,
     alignItems: 'center',
     justifyContent: 'center',
   },
   danger: {
-    height: 52,
+    minHeight: 52,
     borderRadius: RADIUS.md,
     backgroundColor: COLORS.danger,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  ghost: { height: 44, alignItems: 'center', justifyContent: 'center' },
+  ghost: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
 });

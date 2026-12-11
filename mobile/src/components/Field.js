@@ -1,10 +1,16 @@
+import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
 import { COLORS, FONTS, RADIUS, SPACE } from '../lib/constants';
 import { Txt } from './ui';
 
+// One field, one shape. The label sits above the box in the muted ink so the
+// box itself is the only bright thing in a form, the border lights up while the
+// person is typing, and the hint or the error takes the line under the box,
+// never both, so a form never jumps by a row when a message appears.
 export default function Field({
   label,
+  labelAction,
   hint,
   error,
   value,
@@ -18,16 +24,25 @@ export default function Field({
   style,
   editable = true,
 }) {
+  const [focused, setFocused] = useState(false);
+
   return (
-    <View style={[{ marginBottom: SPACE.md }, style]}>
-      {label ? (
-        <Txt size={13} weight="semi" color={COLORS.muted} style={{ marginBottom: 6 }}>
-          {label}
-        </Txt>
+    <View style={[{ marginBottom: SPACE.lg }, style]}>
+      {label || labelAction ? (
+        <View style={styles.labelRow}>
+          {labelAction}
+          {label ? (
+            <Txt variant="meta" weight="semi" color={COLORS.muted}>
+              {label}
+            </Txt>
+          ) : null}
+        </View>
       ) : null}
       <TextInput
         value={value}
         onChangeText={onChangeText}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         placeholder={placeholder}
         placeholderTextColor={COLORS.faint}
         keyboardType={keyboardType}
@@ -39,16 +54,16 @@ export default function Field({
         style={[
           styles.input,
           multiline && styles.multiline,
-          error ? { borderColor: COLORS.danger } : null,
+          error ? { borderColor: COLORS.danger } : focused ? { borderColor: COLORS.orange } : null,
           !editable && { backgroundColor: COLORS.bg },
         ]}
       />
       {error ? (
-        <Txt size={12} color={COLORS.danger} style={{ marginTop: 4 }}>
+        <Txt variant="caption" color={COLORS.danger} style={{ marginTop: SPACE.xs }}>
           {error}
         </Txt>
       ) : hint ? (
-        <Txt size={12} color={COLORS.faint} style={{ marginTop: 4 }}>
+        <Txt variant="caption" color={COLORS.faint} style={{ marginTop: SPACE.xs }}>
           {hint}
         </Txt>
       ) : null}
@@ -57,6 +72,14 @@ export default function Field({
 }
 
 const styles = StyleSheet.create({
+  // The label and the one helper that belongs to this field sit on the same
+  // line: the label at the reading edge, the helper at the other one.
+  labelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: SPACE.xs,
+  },
   input: {
     minHeight: 52,
     borderWidth: 1,
@@ -71,5 +94,5 @@ const styles = StyleSheet.create({
     textAlign: 'right',
     writingDirection: 'rtl',
   },
-  multiline: { minHeight: 96, textAlignVertical: 'top' },
+  multiline: { minHeight: 140, textAlignVertical: 'top' },
 });

@@ -3,7 +3,7 @@ import { Stack, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Image, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import ConsentScreen from '../components/ConsentScreen';
@@ -14,6 +14,8 @@ import { COLORS, SPACE } from '../lib/constants';
 import { setupRtl } from '../lib/rtl';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+
+const LOGO = require('../../assets/images/logo.png');
 
 function RootNavigator({ rtlNeedsRestart }) {
   const insets = useSafeAreaInsets();
@@ -61,10 +63,14 @@ function RootNavigator({ rtlNeedsRestart }) {
     }
   }, [session, profile, loading, consented, segments, router]);
 
+  // The half second between the splash and the first screen shows the mark
+  // rather than the word "لحظة" alone: it is the first thing a new user sees,
+  // and the splash it replaces is the same logo on the same black.
   if (consented === null || loading) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.bg }}>
-        <Txt size={15} color={COLORS.muted}>
+        <Image source={LOGO} style={{ width: 160, height: 92 }} resizeMode="contain" />
+        <Txt variant="meta" color={COLORS.muted} style={{ marginTop: SPACE.lg }}>
           لحظة...
         </Txt>
       </View>
@@ -95,7 +101,7 @@ function RootNavigator({ rtlNeedsRestart }) {
             paddingBottom: SPACE.sm,
           }}
         >
-          <Txt size={12} color={COLORS.warn}>
+          <Txt variant="caption" color={COLORS.warn}>
             اقفل التطبيق وافتحه تاني علشان الاتجاه العربي يظبط خالص
           </Txt>
         </View>

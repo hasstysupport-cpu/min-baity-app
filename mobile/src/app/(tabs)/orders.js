@@ -1,16 +1,17 @@
 // المشاوير — the customer's ride history. Rides only: no food orders here.
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import Button from '../../components/Button';
 import { useDrawer } from '../../components/DrawerProvider';
 import Icon from '../../components/Icon';
-import { Empty, ErrorNote, Txt } from '../../components/ui';
+import { Empty, ErrorNote, StatusPill, Txt } from '../../components/ui';
 import { getMyRides } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { COLORS, RADIUS, RIDE_STATUS_LABEL, SPACE } from '../../lib/constants';
-import { formatDateTime, money } from '../../lib/format';
+import { formatDateTime, money, shortId } from '../../lib/format';
 
 // One colour per state, so a ride reads at a glance. The words come from the
 // shared labels, the same ones the home screen and the ride screen use.
@@ -23,6 +24,16 @@ const TONE = {
   cancelled: COLORS.danger,
 };
 
+// Three filters over the list that is already on the phone: a running ride, a
+// finished one, a cancelled one. With twenty trips the list is a scroll hunt
+// without them, and the running ride is what a person opens this screen for.
+const FILTERS = [
+  { key: 'all', label: 'الكل' },
+  { key: 'live', label: 'جارية', match: ['requested', 'accepted', 'arriving', 'started'] },
+  { key: 'done', label: 'خلصت', match: ['completed'] },
+  { key: 'cancelled', label: 'اتلغت', match: ['cancelled'] },
+];
+
 export default function MyRides() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -32,6 +43,7 @@ export default function MyRides() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
+  const [filter, setFilter] = useState('all');
 
   const load = useCallback(async () => {
     if (!profile?.id) return;
@@ -51,6 +63,12 @@ export default function MyRides() {
     load();
   }, [load]);
 
+  const shown = useMemo(() => {
+    const active = FILTERS.find((item) => item.key === filter);
+    if (!active?.match) return rides;
+    return rides.filter((ride) => active.match.includes(ride.status));
+  }, [rides, filter]);
+
   return (
     <View style={styles.root}>
       <View style={[styles.header, { paddingTop: insets.top + SPACE.sm }]}>
@@ -58,20 +76,47 @@ export default function MyRides() {
           onPress={openDrawer}
           hitSlop={10}
           style={styles.menu}
+          accessibilityRole="button"
           accessibilityLabel="القائمة"
           testID="open-drawer"
         >
           <Icon name="menu" size={20} color={COLORS.ink} />
         </Pressable>
         <View style={{ flex: 1, alignItems: 'flex-end' }}>
-          <Txt size={20} weight="bold">
-            مشاويري
-          </Txt>
-          <Txt size={12} color={COLORS.muted} style={{ marginTop: 2 }}>
-            كل مشوار طلبته وحالته
+          <Txt variant="title">مشاويري</Txt>
+          <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 2 }}>
+            {rides.length ? `${rides.length} مشوار` : 'كل مشوار طلبته وحالته'}
           </Txt>
         </View>
       </View>
+
+      {/* The filters sit above the list, never over it: they take a row of their
+          own so the first card is not pushed under them. */}
+      {!loading && rides.length > 0 ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filters}
+          style={styles.filterBar}
+        >
+          {FILTERS.map((item) => {
+            const active = item.key === filter;
+            return (
+              <Pressable
+                key={item.key}
+                onPress={() => setFilter(item.key)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                style={[styles.filter, active && styles.filterActive]}
+              >
+                <Txt variant="micro" color={active ? COLORS.ink : COLORS.muted}>
+                  {item.label}
+                </Txt>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      ) : null}
 
       <ScrollView
         contentContainerStyle={{ padding: SPACE.lg, paddingBottom: SPACE.xxl + insets.bottom }}
@@ -90,11 +135,23 @@ export default function MyRides() {
 
         {loading ? (
           <ActivityIndicator color={COLORS.orange} style={{ marginTop: SPACE.xl }} />
-        ) : rides.length === 0 ? (
-          <Empty title="لسه مفيش مشاوير" hint="أول مشوار هيظهر هنا" />
+        ) : shown.length === 0 ? (
+          <Empty
+            title={rides.length ? 'مفيش مشاوير في الفلتر ده' : 'لسه مفيش مشاوير'}
+            hint={rides.length ? 'غيّر الفلتر تشوف الباقي' : 'أول مشوار هيظهر هنا'}
+            action={
+              rides.length ? null : (
+                <Button
+                  label="اطلب مشوار"
+                  size="lg"
+                  onPress={() => router.push('/ride/new?vehicle=tuktuk')}
+                />
+              )
+            }
+          />
         ) : (
           <View style={{ gap: SPACE.sm }}>
-            {rides.map((ride) => {
+            {shown.map((ride) => {
               const tone = TONE[ride.status] || TONE.requested;
               const label = RIDE_STATUS_LABEL[ride.status] || RIDE_STATUS_LABEL.requested;
               return (
@@ -104,31 +161,34 @@ export default function MyRides() {
                   style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}
                 >
                   <View style={styles.top}>
-                    <View style={[styles.statusPill, { backgroundColor: COLORS.raised }]}>
-                      <View style={[styles.dot, { backgroundColor: tone }]} />
-                      <Txt size={11} weight="semi" color={tone}>
-                        {label}
+                    <StatusPill label={label} color={tone} />
+                    {/* The fare is the loudest number on the card, and the ride
+                        number under it is what a person quotes when they call
+                        about this trip. */}
+                    <View style={{ alignItems: 'flex-end' }}>
+                      <Txt variant="price">
+                        {ride.final_price ? money(ride.final_price) : 'بالاتفاق'}
+                      </Txt>
+                      <Txt variant="caption" color={COLORS.faint} style={{ writingDirection: 'ltr' }}>
+                        #{shortId(ride.id)}
                       </Txt>
                     </View>
-                    <Txt size={15} weight="bold" color={COLORS.ink}>
-                      {ride.final_price ? money(ride.final_price) : 'بالاتفاق'}
-                    </Txt>
                   </View>
 
                   <View style={styles.line}>
                     <Icon name="ellipse" size={9} color={COLORS.orange} />
-                    <Txt size={13} weight="semi" numberOfLines={1} style={{ flex: 1 }}>
+                    <Txt variant="bodyStrong" numberOfLines={1} style={{ flex: 1 }}>
                       {ride.pickup_text || 'الاستلام'}
                     </Txt>
                   </View>
                   <View style={styles.line}>
                     <Icon name="location" size={12} color={COLORS.accent} />
-                    <Txt size={13} numberOfLines={1} style={{ flex: 1 }} color={COLORS.muted}>
+                    <Txt variant="body" color={COLORS.muted} numberOfLines={1} style={{ flex: 1 }}>
                       {ride.drop_text || 'الوصول'}
                     </Txt>
                   </View>
 
-                  <Txt size={11} color={COLORS.faint} style={{ marginTop: SPACE.sm }}>
+                  <Txt variant="caption" color={COLORS.faint} style={{ marginTop: SPACE.sm }}>
                     {formatDateTime(ride.created_at)}
                   </Txt>
                 </Pressable>
@@ -153,13 +213,25 @@ const styles = StyleSheet.create({
   menu: {
     width: 38,
     height: 38,
-    borderRadius: 12,
+    borderRadius: RADIUS.sm,
     backgroundColor: COLORS.card,
     borderWidth: 1,
     borderColor: COLORS.line,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  filterBar: { flexGrow: 0 },
+  filters: { gap: SPACE.sm, paddingHorizontal: SPACE.lg, paddingVertical: SPACE.sm },
+  filter: {
+    minHeight: 34,
+    justifyContent: 'center',
+    paddingHorizontal: SPACE.md,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    backgroundColor: COLORS.card,
+  },
+  filterActive: { borderColor: COLORS.borderStrong, backgroundColor: COLORS.raised },
   card: {
     backgroundColor: COLORS.card,
     borderWidth: 1,
@@ -167,15 +239,6 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
     padding: SPACE.md,
   },
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  statusPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: SPACE.sm,
-    paddingVertical: 4,
-    borderRadius: RADIUS.pill,
-  },
-  dot: { width: 6, height: 6, borderRadius: 3 },
+  top: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
   line: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: SPACE.sm },
 });

@@ -56,7 +56,12 @@ export default function ProfileEditScreen() {
   };
 
   return (
-    <Screen title="بياناتي" back footer={<Button label="احفظ" onPress={save} loading={busy} />}>
+    <Screen
+      title="بياناتي"
+      subtitle="الاسم ده اللي السواق يشوفه"
+      back
+      footer={<Button label="احفظ" size="lg" onPress={save} loading={busy} />}
+    >
       <Card>
         <Field label="الاسم" value={fullName} onChangeText={setFullName} placeholder="اسمك" />
         <Field
@@ -66,7 +71,7 @@ export default function ProfileEditScreen() {
           keyboardType="phone-pad"
           maxLength={11}
         />
-        <Txt size={12} color={COLORS.faint}>
+        <Txt variant="caption" color={COLORS.faint}>
           رقم الدخول مش بيتغير من هنا. لو محتاج تغيّره كلّم الدعم.
         </Txt>
       </Card>
@@ -74,7 +79,7 @@ export default function ProfileEditScreen() {
       <ErrorNote message={error} />
 
       {note ? (
-        <Txt size={13} color={COLORS.ok} style={{ marginTop: SPACE.md }}>
+        <Txt variant="meta" color={COLORS.ok} style={{ marginTop: SPACE.md }}>
           {note}
         </Txt>
       ) : null}

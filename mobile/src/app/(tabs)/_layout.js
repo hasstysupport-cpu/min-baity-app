@@ -1,12 +1,12 @@
 import { Tabs } from 'expo-router';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import AppDrawer from '../../components/AppDrawer';
 import { DrawerProvider, useDrawer } from '../../components/DrawerProvider';
 import Icon from '../../components/Icon';
 import { Txt } from '../../components/ui';
-import { COLORS, SPACE } from '../../lib/constants';
+import { COLORS, ICON, RADIUS, SPACE } from '../../lib/constants';
 
 // Three tabs, rides only: the home map, the trips, and the account. Everything
 // that is not one of those three lives in the drawer, which is where the orders
@@ -25,9 +25,20 @@ export default function TabsLayout() {
 // (الرئيسية read as الرئيسي). No numberOfLines here either, for the same reason.
 function TabLabel({ title, color }) {
   return (
-    <Txt size={11} weight="semi" color={color} align="center" style={{ marginTop: 3 }}>
+    <Txt variant="micro" color={color} align="center" style={{ marginTop: 3 }}>
       {title}
     </Txt>
+  );
+}
+
+// The tab you are on gets a soft plate behind its icon. Colour alone was doing
+// that job, and on a black bar the difference between the amber of the active
+// tab and the grey of the others was easy to miss at a glance.
+function TabIcon({ name, color, focused }) {
+  return (
+    <View style={[styles.iconPlate, focused && styles.iconPlateActive]}>
+      <Icon name={name} size={ICON.lg} color={color} />
+    </View>
   );
 }
 
@@ -63,7 +74,7 @@ function CustomerTabs() {
             title: 'الرئيسية',
             tabBarLabel: ({ color }) => <TabLabel title="الرئيسية" color={color} />,
             tabBarIcon: ({ color, focused }) => (
-              <Icon name={focused ? 'home' : 'home-outline'} size={23} color={color} />
+              <TabIcon name={focused ? 'home' : 'home-outline'} color={color} focused={focused} />
             ),
           }}
         />
@@ -73,7 +84,7 @@ function CustomerTabs() {
             title: 'مشاويري',
             tabBarLabel: ({ color }) => <TabLabel title="مشاويري" color={color} />,
             tabBarIcon: ({ color, focused }) => (
-              <Icon name={focused ? 'car' : 'car-outline'} size={23} color={color} />
+              <TabIcon name={focused ? 'car' : 'car-outline'} color={color} focused={focused} />
             ),
           }}
         />
@@ -83,7 +94,7 @@ function CustomerTabs() {
             title: 'حسابي',
             tabBarLabel: ({ color }) => <TabLabel title="حسابي" color={color} />,
             tabBarIcon: ({ color, focused }) => (
-              <Icon name={focused ? 'person' : 'person-outline'} size={23} color={color} />
+              <TabIcon name={focused ? 'person' : 'person-outline'} color={color} focused={focused} />
             ),
           }}
         />
@@ -92,6 +103,18 @@ function CustomerTabs() {
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  iconPlate: {
+    width: 46,
+    height: 28,
+    borderRadius: RADIUS.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: SPACE.xs / 2,
+  },
+  iconPlateActive: { backgroundColor: COLORS.accentSoft },
+});
 
 // Keeps the spacing constant in one place if a tab is ever added.
 export const TAB_BAR_SPACE = SPACE.sm;

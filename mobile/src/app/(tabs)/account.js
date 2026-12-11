@@ -1,11 +1,11 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Image, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Image, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useDrawer } from '../../components/DrawerProvider';
 import Icon from '../../components/Icon';
-import { Txt } from '../../components/ui';
+import { SectionHead, Txt } from '../../components/ui';
 import { getMyDriverProvider } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { APP, COLORS, RADIUS, SPACE } from '../../lib/constants';
@@ -13,25 +13,33 @@ import { LEGAL_URLS } from '../../lib/legal';
 
 const LOGO = require('../../../assets/images/logo.png');
 
-function LinkRow({ icon, label, hint, onPress, tone }) {
+// One row shape for the whole screen: icon, label, the line under it that says
+// what it does, and the chevron. The icon is grey except on the one row that is
+// about work, which is the only row in the amber.
+function LinkRow({ icon, label, hint, onPress, tone = 'neutral', testID }) {
+  const color = tone === 'accent' ? COLORS.orange : tone === 'danger' ? COLORS.danger : COLORS.muted;
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}>
+    <Pressable
+      onPress={onPress}
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => [styles.row, pressed && { backgroundColor: COLORS.raised }]}
+    >
       <View style={[styles.rowIcon, tone === 'accent' && { backgroundColor: COLORS.accentSoft }]}>
-        <Icon name={icon} size={17} color={tone === 'accent' ? COLORS.accent : COLORS.orange} />
+        <Icon name={icon} size={17} color={color} />
       </View>
       <View style={{ flex: 1, alignItems: 'flex-end' }}>
-        <Txt size={14} weight="semi">
+        <Txt variant="bodyStrong" color={tone === 'danger' ? COLORS.danger : COLORS.ink}>
           {label}
         </Txt>
         {hint ? (
-          <Txt size={11} color={COLORS.muted} style={{ marginTop: 2 }}>
+          <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 2 }}>
             {hint}
           </Txt>
         ) : null}
       </View>
-      <Txt size={16} color={COLORS.faint}>
-        ‹
-      </Txt>
+      <Icon name="chevron-back" size={16} color={COLORS.faint} />
     </Pressable>
   );
 }
@@ -57,6 +65,16 @@ export default function AccountScreen() {
     loadDriver();
   }, [loadDriver]);
 
+  const confirmSignOut = () => {
+    Alert.alert('تسجيل خروج', 'هترجع لشاشة الدخول، وتقدر تدخل تاني بنفس الرقم.', [
+      { text: 'خلاص، خرجني', style: 'destructive', onPress: async () => {
+        await signOut();
+        router.replace('/login');
+      } },
+      { text: 'لا', style: 'cancel' },
+    ]);
+  };
+
   return (
     <View style={styles.root}>
       <View style={[styles.header, { paddingTop: insets.top + SPACE.sm }]}>
@@ -65,6 +83,7 @@ export default function AccountScreen() {
           onPress={openDrawer}
           hitSlop={10}
           style={styles.menu}
+          accessibilityRole="button"
           accessibilityLabel="القائمة"
           testID="open-drawer"
         >
@@ -72,30 +91,46 @@ export default function AccountScreen() {
         </Pressable>
       </View>
 
-      <View style={{ paddingHorizontal: SPACE.lg }}>
+      {/* The page scrolls: with the driver row, the two documents and the two
+          delete rows this list is taller than a small phone, and it used to be
+          a plain View with the last row cut off. */}
+      <ScrollView
+        contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingBottom: insets.bottom + SPACE.xl }}
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.card}>
           <View style={styles.avatar}>
-            <Txt size={22} weight="bold" color={COLORS.orange}>
+            <Txt variant="title" color={COLORS.orange}>
               {(profile?.full_name || '؟').slice(0, 1)}
             </Txt>
           </View>
           <View style={{ flex: 1, alignItems: 'flex-end' }}>
-            <Txt size={17} weight="bold">
-              {profile?.full_name || 'مستخدم'}
-            </Txt>
-            <Txt size={12} color={COLORS.muted} style={{ marginTop: 2 }}>
+            <Txt variant="heading">{profile?.full_name || 'مستخدم'}</Txt>
+            <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 2 }}>
               {profile?.phone || user?.email || ''}
             </Txt>
           </View>
         </View>
 
-        <View style={[styles.card, { paddingVertical: SPACE.xs, marginTop: SPACE.md }]}>
-          <LinkRow icon="person-outline" label="بياناتي" hint="الاسم ورقم الموبايل" onPress={() => router.push('/profile-edit')} />
+        <SectionHead title="حسابي" style={styles.sectionHead} />
+        <View style={[styles.card, styles.list]}>
+          <LinkRow
+            icon="person-outline"
+            label="بياناتي"
+            hint="الاسم ورقم الموبايل"
+            onPress={() => router.push('/profile-edit')}
+          />
           <View style={styles.divider} />
-          <LinkRow icon="car-outline" label="مشاويري" hint="كل مشوار وحالته" onPress={() => router.push('/orders')} />
+          <LinkRow
+            icon="car-outline"
+            label="مشاويري"
+            hint="كل مشوار وحالته"
+            onPress={() => router.push('/orders')}
+          />
         </View>
 
-        <View style={[styles.card, { paddingVertical: SPACE.xs, marginTop: SPACE.md }]}>
+        <SectionHead title="الشغل" style={styles.sectionHead} />
+        <View style={[styles.card, styles.list]}>
           {driver ? (
             <LinkRow
               icon="flash"
@@ -115,7 +150,8 @@ export default function AccountScreen() {
           )}
         </View>
 
-        <View style={[styles.card, { paddingVertical: SPACE.xs, marginTop: SPACE.md }]}>
+        <SectionHead title="الخصوصية والبيانات" style={styles.sectionHead} />
+        <View style={[styles.card, styles.list]}>
           <LinkRow
             icon="shield-checkmark-outline"
             label="سياسة الخصوصية"
@@ -129,9 +165,7 @@ export default function AccountScreen() {
             hint="إيه اللي متفق عليه بينا"
             onPress={() => Linking.openURL(LEGAL_URLS.terms).catch(() => {})}
           />
-        </View>
-
-        <View style={[styles.card, { paddingVertical: SPACE.xs, marginTop: SPACE.md }]}>
+          <View style={styles.divider} />
           <LinkRow
             icon="trash-outline"
             label="حذف بياناتي"
@@ -143,26 +177,22 @@ export default function AccountScreen() {
             icon="person-remove-outline"
             label="حذف حسابي"
             hint="بيمسح كل حاجة، الحساب نفسه كمان"
+            tone="danger"
             onPress={() => router.push('/account/delete?mode=account')}
           />
         </View>
 
-        <Pressable
-          onPress={async () => {
-            await signOut();
-            router.replace('/login');
-          }}
-          style={styles.signOut}
-        >
-          <Txt size={14} weight="semi" color={COLORS.danger}>
-            تسجيل خروج
-          </Txt>
-        </Pressable>
+        {/* Sign-out is its own row at the end of the list, in the same shape as
+            everything else. It was a bare line of red text under the cards,
+            which is where nobody looks for the way out. */}
+        <View style={[styles.card, styles.list, styles.signOutCard]}>
+          <LinkRow icon="log-out-outline" label="تسجيل خروج" tone="danger" onPress={confirmSignOut} />
+        </View>
 
-        <Txt size={11} color={COLORS.faint} align="center" style={{ marginTop: SPACE.xl }}>
+        <Txt variant="caption" color={COLORS.faint} align="center" style={{ marginTop: SPACE.xl }}>
           {APP.name_en} — نسخة تجريبية للمستثمرين
         </Txt>
-      </View>
+      </ScrollView>
     </View>
   );
 }
@@ -179,7 +209,7 @@ const styles = StyleSheet.create({
   menu: {
     width: 38,
     height: 38,
-    borderRadius: 12,
+    borderRadius: RADIUS.sm,
     backgroundColor: COLORS.card,
     borderWidth: 1,
     borderColor: COLORS.line,
@@ -187,6 +217,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   logo: { width: 64, height: 44 },
+  sectionHead: { marginTop: SPACE.xl, marginBottom: SPACE.sm },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -197,10 +228,12 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
     padding: SPACE.md,
   },
+  list: { flexDirection: 'column', alignItems: 'stretch', gap: 0, paddingVertical: SPACE.xs },
+  signOutCard: { marginTop: SPACE.xl },
   avatar: {
     width: 52,
     height: 52,
-    borderRadius: 26,
+    borderRadius: RADIUS.pill,
     backgroundColor: COLORS.orangeSoft,
     alignItems: 'center',
     justifyContent: 'center',
@@ -209,16 +242,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACE.md,
-    paddingVertical: SPACE.md,
+    minHeight: 56,
+    paddingVertical: SPACE.sm,
+    borderRadius: RADIUS.sm,
   },
   rowIcon: {
     width: 34,
     height: 34,
-    borderRadius: 11,
-    backgroundColor: COLORS.orangeSoft,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.raised,
     alignItems: 'center',
     justifyContent: 'center',
   },
   divider: { height: 1, backgroundColor: COLORS.line },
-  signOut: { marginTop: SPACE.xl, alignItems: 'center' },
 });
