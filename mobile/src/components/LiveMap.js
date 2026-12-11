@@ -30,11 +30,15 @@ const LEAFLET_CSS = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
 const LEAFLET_JS = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
 
 const PIN_CSS = [
-  '.pin{position:relative;width:15px;height:15px;border-radius:8px;background:#FDBD03;border:2.5px solid #fff;box-shadow:0 1px 5px rgba(10,10,11,.4)}',
+  // MapLibre positions a custom marker by its own translate, which only lands
+  // where it should when the element is taken out of the flow. A relative pin
+  // kept its flow spot and the cars ended up off the map entirely.
+  '.maplibregl-marker{position:absolute;top:0;left:0;will-change:transform}',
+  '.pin{position:absolute;top:0;left:0;width:15px;height:15px;border-radius:8px;background:#FDBD03;border:2.5px solid #fff;box-shadow:0 1px 5px rgba(10,10,11,.4)}',
   '.pin .hd{position:absolute;inset:0;display:flex;align-items:flex-start;justify-content:center;transition:transform .4s linear}',
   '.pin .hd i{width:0;height:0;border-left:3px solid transparent;border-right:3px solid transparent;border-bottom:5px solid #fff;margin-top:-4px}',
-  '.pickup{width:15px;height:15px;border-radius:8px;background:#fff;border:3.5px solid #16161A;box-shadow:0 1px 5px rgba(10,10,11,.35)}',
-  '.drop{position:relative;width:28px;height:28px}',
+  '.pickup{position:absolute;top:0;left:0;width:15px;height:15px;border-radius:8px;background:#fff;border:3.5px solid #16161A;box-shadow:0 1px 5px rgba(10,10,11,.35)}',
+  '.drop{position:absolute;top:0;left:0;width:28px;height:28px}',
   '.drop .head{position:absolute;left:1px;top:1px;width:26px;height:26px;border-radius:13px 13px 13px 4px;transform:rotate(45deg);background:#D92129;border:2px solid #fff;box-shadow:0 2px 7px rgba(10,10,11,.4)}',
   '.drop .dot{position:absolute;left:10px;top:10px;width:8px;height:8px;border-radius:4px;background:#fff}',
   // Attribution stays legal but becomes a whisper at the very bottom edge
