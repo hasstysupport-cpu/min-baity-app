@@ -508,6 +508,15 @@ function main() {
   shot('18-orders');
   tapText('حسابي', { label: 'account-tab', optional: true });
   sleep(3000);
+  // The account screen is the only one with the two deletion routes; wait for
+  // its own first row instead of photographing whatever screen we landed on.
+  if (!waitForText('بياناتي', 8000)) {
+    note('account screen did not open, retrying through the tab');
+    goHome();
+    sleep(1200);
+    tapText('حسابي', { label: 'account-tab-2', optional: true });
+    sleep(2500);
+  }
   shot('19-account');
   // The two deletion routes live here. Open the data one and photograph it
   // without confirming, because the demo accounts have to survive the run.

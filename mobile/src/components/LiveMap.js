@@ -327,10 +327,11 @@ function buildLeafletHtml({ lat, lng, zoom, interactive }) {
     '  dragging: ' + (interactive ? 'true' : 'false') + ', scrollWheelZoom: false,',
     '  doubleClickZoom: ' + (interactive ? 'true' : 'false') + ', touchZoom: ' + (interactive ? 'true' : 'false') + '})',
     '  .setView([' + lat + ',' + lng + '], ' + zoom + ');',
-    // A light grey raster basemap, so the raster map reads like the vector one
-    // instead of the brown default OpenStreetMap tiles.
-    'L.tileLayer("https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {maxZoom: 18, subdomains: "abcd",',
-    '  attribution: \'&copy; OpenStreetMap &copy; CARTO\'}).addTo(map);',
+    // A light grey raster basemap that needs no key and no account. CARTO's
+    // light tiles now come back stamped "API KEY REQUIRED" in a WebView, and
+    // plain OpenStreetMap tiles come back blank, so this is Esri's light grey.
+    'L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",',
+    '  {maxZoom: 16, attribution: \'&copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors\'}).addTo(map);',
     'var pins = {}; var routeCase = null, routeLine = null;',
     'function pinIcon(type, heading){',
     '  if (type === "drop") return L.divIcon({className:"", iconSize:[28,28], iconAnchor:[14,14],',
