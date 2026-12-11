@@ -125,6 +125,8 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
     '      .map(function(p){ return [p.lng, p.lat]; });',
     '    if (!routeReady) { pendingRoute = {points: points, ends: ends}; return; }',
     '    map.getSource("route").setData({type: "Feature", properties: {}, geometry: {type: "LineString", coordinates: coords.length > 1 ? coords : []}});',
+    '    lastRoute = coords.length > 1 ? coords : null;',
+    '    if (lastFit) applyFit();',
     '    if (ends && coords.length > 1) {',
     '      putPin("__start", "pickup", coords[0]);',
     '      putPin("__end", "drop", coords[coords.length - 1]);',
@@ -184,12 +186,17 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
     '      if (!seen[id] && id.indexOf("__") !== 0) removePin(id);',
     '    });',
     '  }',
-    '  var lastFit = null;',
+    '  var lastFit = null; var lastRoute = null;',
+    // The pins alone are not enough: a road route can swing far outside the box
+    // around its two ends, so the camera has to hold the whole line.
     '  function applyFit(){',
-    '    if (!lastFit || lastFit.length === 0) return;',
-    '    if (lastFit.length === 1) { map.jumpTo({center: [lastFit[0].lng, lastFit[0].lat], zoom: 15}); return; }',
+    '    if (!lastFit) return;',
+    '    var pts = lastFit.map(function(p){ return [p.lng, p.lat]; });',
+    '    if (lastRoute && lastRoute.length > 1) pts = pts.concat(lastRoute);',
+    '    if (pts.length === 0) return;',
+    '    if (pts.length === 1) { map.jumpTo({center: pts[0], zoom: 15}); return; }',
     '    var b = new maplibregl.LngLatBounds();',
-    '    lastFit.forEach(function(p){ b.extend([p.lng, p.lat]); });',
+    '    pts.forEach(function(c){ b.extend(c); });',
     '    map.fitBounds(b, {padding: {top: 48, bottom: 48, left: 34, right: 34}, maxZoom: 15.2, duration: 0, animate: false});',
     '  }',
     '  function fitTo(points){',
@@ -198,9 +205,6 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
     '    lastFit = list;',
     '    applyFit();',
     '  }',
-    // The WebView reports its size late, so the first fit can be computed for the
-    // wrong canvas and push the route off screen. Refit only when the canvas
-    // actually changed size, and never mid-animation.
     '  var lastW = 0; var lastH = 0; var refitting = false;',
     '  function keepFitted(){',
     '    if (refitting) return;',
