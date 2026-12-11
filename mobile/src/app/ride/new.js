@@ -191,7 +191,7 @@ export default function NewRideScreen() {
     const to = drop?.name || 'مكان الوصول';
     try {
       await Share.share({
-        message: `أنا في مشوار بـ من بيتي: من ${from} إلى ${to}.`,
+        message: `أنا في مشوار بـ فلاش: من ${from} إلى ${to}.`,
       });
     } catch (caught) {
       setError(caught.message || 'مش عارفين نشارك المشوار');

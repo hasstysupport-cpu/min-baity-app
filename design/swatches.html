@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<title>Flash design tokens</title>
+<style>
+@font-face{font-family:Rubik;font-weight:400;src:url("../mobile/assets/fonts/Rubik-Regular.ttf") format("truetype");}
+@font-face{font-family:Rubik;font-weight:500;src:url("../mobile/assets/fonts/Rubik-Medium.ttf") format("truetype");}
+@font-face{font-family:Rubik;font-weight:600;src:url("../mobile/assets/fonts/Rubik-SemiBold.ttf") format("truetype");}
+@font-face{font-family:Rubik;font-weight:700;src:url("../mobile/assets/fonts/Rubik-Bold.ttf") format("truetype");}
+@font-face{font-family:Rubik;font-weight:800;src:url("../mobile/assets/fonts/Rubik-ExtraBold.ttf") format("truetype");}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#000000;color:#F7F7F8;font-family:Rubik,system-ui,sans-serif;padding:40px;line-height:1.5}
+h1{font-size:28px;font-weight:700;margin-bottom:4px}
+h2{font-size:18px;font-weight:600;margin:36px 0 14px;color:#FDBD03}
+p.lead{color:#A3A3AB;font-size:14px;margin-bottom:8px}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.swatch{background:#101012;border:1px solid #26262C;border-radius:14px;overflow:hidden}
+.chip{height:56px;border-bottom:1px solid #26262C}
+.swatchText{display:flex;flex-direction:column;padding:8px 10px;gap:2px}
+.swatchName{font-size:12px;font-weight:600}
+.swatchHex{font-size:11px;color:#A3A3AB;font-family:ui-monospace,monospace}
+.typeRow{display:flex;flex-direction:column;gap:6px;background:#101012;border:1px solid #26262C;border-radius:14px;padding:14px 16px;margin-bottom:10px}
+.typeLabel{font-size:11px;color:#A3A3AB;font-family:ui-monospace,monospace;direction:ltr;text-align:left}
+.spaceRow{display:flex;align-items:center;gap:14px;margin-bottom:8px;font-size:12px;color:#A3A3AB}
+.spaceBar{height:12px;border-radius:4px;background:#FDBD03}
+.radiusRow,.elevRow,.btnRow,.iconRow{display:flex;gap:14px;flex-wrap:wrap}
+.radiusBox{width:120px;height:76px;background:#101012;border:1px solid #26262C;display:flex;align-items:center;justify-content:center;font-size:12px;color:#A3A3AB}
+.elevBox{width:120px;height:76px;background:#1A1A1E;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#A3A3AB}
+.btn{background:#B0131A;color:#FFFFFF;display:flex;align-items:center;font-size:15px;font-weight:700}
+.btn.accent{background:#FDBD03;color:#0A0A0B}
+.iconBox{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11px;color:#A3A3AB}
+.iconDot{background:#FDBD03;border-radius:4px}
+</style>
+</head>
+<body>
+  <h1>نظام تصميم فلاش</h1>
+  <p class="lead">مولَّد من design/tokens.json — الأحمر والبرتقالي مسحوبين من شعار فلاش (#B0131A و #FDBD03). الخط: Rubik.</p>
+
+  <h2>الألوان بأدوارها</h2>
+  <div class="grid">
+      <div class="swatch">
+        <div class="chip" style="background:#000000"></div>
+        <div class="swatchText">
+          <span class="swatchName">background</span>
+          <span class="swatchHex" dir="ltr">#000000</span>
+        </div>
+      </div>
+      <div class="swatch">
+        <div class="chip" style="background:#101012"></div>
+        <div class="swatchText">
+          <span class="swatchName">surface</span>
+          <span class="swatchHex" dir="ltr">#101012</span>
+        </div>
+      </div>
+      <div class="swatch">
+        <div class="chip" style="background:#1A1A1E"></div>
+        <div class="swatchText">
+          <span class="swatchName">surfaceRaised</span>
+          <span class="swatchHex" dir="ltr">#1A1A1E</span>
+        </div>
+      </div>
+      <div class="swatch">
+        <div class="chip" style="background:#08080A"></div>
+        <div class="swatchText">
+          <span class="swatchName">surfaceSunken</span>
+          <span class="swatchHex" dir="ltr">#08080A</span>
+        </div>
+      </div>
+      <div class="swatch">
+        <div class="chip" style="background:#26262C"></div>
+        <div class="swatchText">
+          <span class="swatchName">border</span>
+          <span class="swatchHex" dir="ltr">#26262C</span>
+        </div>
+      </div>
+      <div class="swatch">
+        <div class="chip" style="background:#3A3A44"></div>
+        <div class="swatchText">
+          <span class="swatchName">borderStrong</span>
+          <span class="swatchHex" dir="ltr">#3A3A44</span>
+        </div>
+      </div>
+      <div class="swatch">
+        <div class="chip" style="background:#F7F7F8"></div>
+        <div class="swatchText">
+          <span class="swatchName">text</span>
+          <span class="swatchHex" dir="ltr">#F7F7F8</span>
+        </div>
+      </div>
+      <div class="swatch">
+        <div class="chip" style="background:#A3A3AB"></div>
+        <div class="swatchText">
+          <span class="swatchName">textMuted</span>
+          <span class="swatchHex" dir="ltr">#A3A3AB</span>
+        </div>
+      </div>
+      <div class="swatch">
+        <div class="chip" style="background:#6E6E78"></div>
+        <div class="swatchText">
+          <span class="swatchName">textFaint</span>
+          <span class="swatchHex" dir="ltr">#6E6E78</span>
+        </div>
+      </div>
+      <div class="swatch">
+        <div class="chip" style="background:#B0131A"></div>
+        <div class="swatchText">
+          <span class="swatchName">primary</span>
+          <span class="swatchHex" dir="ltr">#B0131A</span>
+        </div>
+      </div>
+      <div class="swatch">
+        <div class="chip" style="background:#8E0F15"></div>
+        <div class="swatchText">
+          <span class="swatchName">primaryPressed</span>
+          <span class="swatchHex" dir="ltr">#8E0F15</span>
+        </div>
+      </div>
+      <div class="swatch">
+        <div class="chip" style="background:#2A1214"></div>
+        <div class="swatchText">
+          <span class="swatchName">primarySoft</span>
+          <span class="swatchHex" dir="ltr">#2A1214</span>
+        </div>
+      </div>
+      <div class="swatch">
+        <div class="chip" style="background:#FFFFFF"></div>
+        <div class="swatchText">
+          <span class="swatchName">onPrimary</span>
+          <span class="swatchHex" dir="ltr">#FFFFFF</span>
+        </div>
+      </div>
+      <div class="swatch">
+        <div class="chip" style="background:#FDBD03"></div>
+        <div class="swatchText">
+          <span class="swatchName">accent</span>
+          <span class="swatchHex" dir="ltr">#FDBD03</span>
+        </div>
+      </div>
+      <div class="swatch">
+        <div class="chip" style="background:#D9A003"></div>
+        <div class="swatchText">
+          <span class="swatchName">accentPressed</span>
+          <span class="swatchHex" dir="ltr">#D9A003</span>
+        </div>
+      </div>
+      <div class="swatch">
+        <div class="chip" style="background:#2C2410"></div>
+        <div class="swatchText">
+          <span class="swatchName">accentSoft</span>
+          <span class="swatchHex" dir="ltr">#2C2410</span>
+        </div>
+      </div>
+      <div class="swatch">
+        <div class="chip" style="background:#0A0A0B"></div>
+        <div class="swatchText">
+          <span class="swatchName">onAccent</span>
+          <span class="swatchHex" dir="ltr">#0A0A0B</span>
+        </div>
+      </div>
+      <div class="swatch">
+        <div class="chip" style="background:#3DD68C"></div>
+        <div class="swatchText">
+          <span class="swatchName">success</span>
+          <span class="swatchHex" dir="ltr">#3DD68C</span>
+        </div>
+      </div>
+      <div class="swatch">
+        <div class="chip" style="background:#12291E"></div>
+        <div class="swatchText">
+          <span class="swatchName">successSoft</span>
+          <span class="swatchHex" dir="ltr">#12291E</span>
+        </div>
+      </div>
+      <div class="swatch">
+        <div class="chip" style="background:#FDBD03"></div>
+        <div class="swatchText">
+          <span class="swatchName">warning</span>
+          <span class="swatchHex" dir="ltr">#FDBD03</span>
+        </div>
+      </div>
+      <div class="swatch">
+        <div class="chip" style="background:#2C2410"></div>
+        <div class="swatchText">
+          <span class="swatchName">warningSoft</span>
+          <span class="swatchHex" dir="ltr">#2C2410</span>
+        </div>
+      </div>
+      <div class="swatch">
+        <div class="chip" style="background:#FF6B6B"></div>
+        <div class="swatchText">
+          <span class="swatchName">danger</span>
+          <span class="swatchHex" dir="ltr">#FF6B6B</span>
+        </div>
+      </div>
+      <div class="swatch">
+        <div class="chip" style="background:#33161A"></div>
+        <div class="swatchText">
+          <span class="swatchName">dangerSoft</span>
+          <span class="swatchHex" dir="ltr">#33161A</span>
+        </div>
+      </div>
+      <div class="swatch">
+        <div class="chip" style="background:rgba(0,0,0,0.62)"></div>
+        <div class="swatchText">
+          <span class="swatchName">overlay</span>
+          <span class="swatchHex" dir="ltr">rgba(0,0,0,0.62)</span>
+        </div>
+      </div>
+      <div class="swatch">
+        <div class="chip" style="background:rgba(176,19,26,0.28)"></div>
+        <div class="swatchText">
+          <span class="swatchName">glow</span>
+          <span class="swatchHex" dir="ltr">rgba(176,19,26,0.28)</span>
+        </div>
+      </div></div>
+
+  <h2>الخط ومقاساته</h2>
+  
+      <div class="typeRow">
+        <span class="typeLabel">display · 28/40 · bold</span>
+        <span style="font-family:Rubik;font-weight:700;font-size:28px;line-height:40px">
+          فلاش — مشوار في فوه في لمح البصر · 1234
+        </span>
+      </div>
+      <div class="typeRow">
+        <span class="typeLabel">title · 22/32 · bold</span>
+        <span style="font-family:Rubik;font-weight:700;font-size:22px;line-height:32px">
+          فلاش — مشوار في فوه في لمح البصر · 1234
+        </span>
+      </div>
+      <div class="typeRow">
+        <span class="typeLabel">heading · 18/28 · semi</span>
+        <span style="font-family:Rubik;font-weight:600;font-size:18px;line-height:28px">
+          فلاش — مشوار في فوه في لمح البصر · 1234
+        </span>
+      </div>
+      <div class="typeRow">
+        <span class="typeLabel">subheading · 16/26 · semi</span>
+        <span style="font-family:Rubik;font-weight:600;font-size:16px;line-height:26px">
+          فلاش — مشوار في فوه في لمح البصر · 1234
+        </span>
+      </div>
+      <div class="typeRow">
+        <span class="typeLabel">body · 15/24 · regular</span>
+        <span style="font-family:Rubik;font-weight:400;font-size:15px;line-height:24px">
+          فلاش — مشوار في فوه في لمح البصر · 1234
+        </span>
+      </div>
+      <div class="typeRow">
+        <span class="typeLabel">bodyStrong · 15/24 · semi</span>
+        <span style="font-family:Rubik;font-weight:600;font-size:15px;line-height:24px">
+          فلاش — مشوار في فوه في لمح البصر · 1234
+        </span>
+      </div>
+      <div class="typeRow">
+        <span class="typeLabel">meta · 13/20 · regular</span>
+        <span style="font-family:Rubik;font-weight:400;font-size:13px;line-height:20px">
+          فلاش — مشوار في فوه في لمح البصر · 1234
+        </span>
+      </div>
+      <div class="typeRow">
+        <span class="typeLabel">caption · 11/18 · regular</span>
+        <span style="font-family:Rubik;font-weight:400;font-size:11px;line-height:18px">
+          فلاش — مشوار في فوه في لمح البصر · 1234
+        </span>
+      </div>
+      <div class="typeRow">
+        <span class="typeLabel">button · 15/22 · bold</span>
+        <span style="font-family:Rubik;font-weight:700;font-size:15px;line-height:22px">
+          فلاش — مشوار في فوه في لمح البصر · 1234
+        </span>
+      </div>
+      <div class="typeRow">
+        <span class="typeLabel">tab · 10/14 · medium</span>
+        <span style="font-family:Rubik;font-weight:500;font-size:10px;line-height:14px">
+          فلاش — مشوار في فوه في لمح البصر · 1234
+        </span>
+      </div>
+
+  <h2>المسافات</h2>
+  <div class="spaceRow"><span>xs · 4</span><div class="spaceBar" style="width:24px"></div></div><div class="spaceRow"><span>sm · 8</span><div class="spaceBar" style="width:48px"></div></div><div class="spaceRow"><span>md · 12</span><div class="spaceBar" style="width:72px"></div></div><div class="spaceRow"><span>lg · 16</span><div class="spaceBar" style="width:96px"></div></div><div class="spaceRow"><span>xl · 24</span><div class="spaceBar" style="width:144px"></div></div><div class="spaceRow"><span>xxl · 32</span><div class="spaceBar" style="width:192px"></div></div>
+
+  <h2>الاستدارة</h2>
+  <div class="radiusRow"><div class="radiusBox" style="border-radius:6px">xs · 6</div><div class="radiusBox" style="border-radius:10px">sm · 10</div><div class="radiusBox" style="border-radius:14px">md · 14</div><div class="radiusBox" style="border-radius:20px">lg · 20</div><div class="radiusBox" style="border-radius:28px">xl · 28</div></div>
+
+  <h2>الظل</h2>
+  <div class="elevRow"><div class="elevBox" style="box-shadow:0 0px 0px rgba(0,0,0,0)">e0</div><div class="elevBox" style="box-shadow:0 2px 8px rgba(0,0,0,0.35)">e1</div><div class="elevBox" style="box-shadow:0 6px 16px rgba(0,0,0,0.45)">e2</div><div class="elevBox" style="box-shadow:0 12px 28px rgba(0,0,0,0.55)">e3</div></div>
+
+  <h2>الأزرار</h2>
+  <div class="btnRow"><div class="btn" style="height:40px;border-radius:10px;padding:0 14px">
+        sm · 40px
+      </div><div class="btn" style="height:48px;border-radius:12px;padding:0 18px">
+        md · 48px
+      </div><div class="btn" style="height:52px;border-radius:12px;padding:0 20px">
+        lg · 52px
+      </div></div>
+
+  <h2>مقاسات الأيقونات</h2>
+  <div class="iconRow"><div class="iconBox"><div class="iconDot" style="width:12px;height:12px"></div><span>xs · 12</span></div><div class="iconBox"><div class="iconDot" style="width:16px;height:16px"></div><span>sm · 16</span></div><div class="iconBox"><div class="iconDot" style="width:20px;height:20px"></div><span>md · 20</span></div><div class="iconBox"><div class="iconDot" style="width:24px;height:24px"></div><span>lg · 24</span></div><div class="iconBox"><div class="iconDot" style="width:32px;height:32px"></div><span>xl · 32</span></div></div>
+</body>
+</html>

@@ -28,7 +28,7 @@ export default function Steps({ status }) {
           return (
             <View key={step.status} style={styles.segment}>
               <View style={[styles.dot, done && styles.dotDone]}>
-                <Txt size={11} color={done ? '#FFFFFF' : COLORS.faint} weight="semi">
+                <Txt size={11} color={done ? COLORS.onPrimary : COLORS.faint} weight="semi">
                   {index + 1}
                 </Txt>
               </View>

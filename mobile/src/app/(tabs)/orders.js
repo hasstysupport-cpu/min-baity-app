@@ -1,29 +1,36 @@
 // المشاوير — the customer's ride history. Rides only: no food orders here.
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useDrawer } from '../../components/DrawerProvider';
 import Icon from '../../components/Icon';
 import { Empty, ErrorNote, Txt } from '../../components/ui';
 import { getMyRides } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { COLORS, RADIUS, SPACE } from '../../lib/constants';
-import { formatDateTime } from '../../lib/format';
+import { COLORS, RADIUS, RIDE_STATUS_LABEL, SPACE } from '../../lib/constants';
+import { formatDateTime, money } from '../../lib/format';
 
-const STATUS = {
-  requested: { label: 'بندور على سواق', color: COLORS.warn },
-  accepted: { label: 'السواق جاي', color: COLORS.orange },
-  arriving: { label: 'السواق وصل', color: COLORS.orange },
-  started: { label: 'في المشوار', color: COLORS.ok },
-  completed: { label: 'خلص', color: COLORS.ok },
-  cancelled: { label: 'ملغي', color: COLORS.danger },
+// One colour per state, so a ride reads at a glance. The words come from the
+// shared labels, the same ones the home screen and the ride screen use.
+const TONE = {
+  requested: COLORS.warn,
+  accepted: COLORS.orange,
+  arriving: COLORS.orange,
+  started: COLORS.ok,
+  completed: COLORS.ok,
+  cancelled: COLORS.danger,
 };
 
 export default function MyRides() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { openDrawer } = useDrawer();
   const { profile } = useAuth();
   const [rides, setRides] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
@@ -36,6 +43,7 @@ export default function MyRides() {
       setError(caught.message);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, [profile?.id]);
 
@@ -45,16 +53,39 @@ export default function MyRides() {
 
   return (
     <View style={styles.root}>
-      <View style={styles.header}>
-        <Txt size={20} weight="bold">
-          مشاويري
-        </Txt>
-        <Txt size={12} color={COLORS.muted} style={{ marginTop: 2 }}>
-          كل مشوار طلبته وحالته
-        </Txt>
+      <View style={[styles.header, { paddingTop: insets.top + SPACE.sm }]}>
+        <Pressable
+          onPress={openDrawer}
+          hitSlop={10}
+          style={styles.menu}
+          accessibilityLabel="القائمة"
+          testID="open-drawer"
+        >
+          <Icon name="menu" size={20} color={COLORS.ink} />
+        </Pressable>
+        <View style={{ flex: 1, alignItems: 'flex-end' }}>
+          <Txt size={20} weight="bold">
+            مشاويري
+          </Txt>
+          <Txt size={12} color={COLORS.muted} style={{ marginTop: 2 }}>
+            كل مشوار طلبته وحالته
+          </Txt>
+        </View>
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: SPACE.lg, paddingBottom: SPACE.xxl }}>
+      <ScrollView
+        contentContainerStyle={{ padding: SPACE.lg, paddingBottom: SPACE.xxl + insets.bottom }}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              load();
+            }}
+            tintColor={COLORS.accent}
+          />
+        }
+      >
         {error ? <ErrorNote message={error} onRetry={load} /> : null}
 
         {loading ? (
@@ -64,7 +95,8 @@ export default function MyRides() {
         ) : (
           <View style={{ gap: SPACE.sm }}>
             {rides.map((ride) => {
-              const tone = STATUS[ride.status] || STATUS.requested;
+              const tone = TONE[ride.status] || TONE.requested;
+              const label = RIDE_STATUS_LABEL[ride.status] || RIDE_STATUS_LABEL.requested;
               return (
                 <Pressable
                   key={ride.id}
@@ -73,13 +105,13 @@ export default function MyRides() {
                 >
                   <View style={styles.top}>
                     <View style={[styles.statusPill, { backgroundColor: COLORS.raised }]}>
-                      <View style={[styles.dot, { backgroundColor: tone.color }]} />
-                      <Txt size={11} weight="semi" color={tone.color}>
-                        {tone.label}
+                      <View style={[styles.dot, { backgroundColor: tone }]} />
+                      <Txt size={11} weight="semi" color={tone}>
+                        {label}
                       </Txt>
                     </View>
                     <Txt size={15} weight="bold" color={COLORS.ink}>
-                      {ride.final_price ? `${ride.final_price} ج.م` : 'بالاتفاق'}
+                      {ride.final_price ? money(ride.final_price) : 'بالاتفاق'}
                     </Txt>
                   </View>
 
@@ -111,7 +143,23 @@ export default function MyRides() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.bg },
-  header: { paddingHorizontal: SPACE.lg, paddingTop: SPACE.xxl, paddingBottom: SPACE.sm },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.md,
+    paddingHorizontal: SPACE.lg,
+    paddingBottom: SPACE.sm,
+  },
+  menu: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: COLORS.card,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   card: {
     backgroundColor: COLORS.card,
     borderWidth: 1,

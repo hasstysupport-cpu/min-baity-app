@@ -10,30 +10,23 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useDrawer } from '../../components/DrawerProvider';
 import Icon from '../../components/Icon';
 import LiveMap from '../../components/LiveMap';
 import { Empty, Txt } from '../../components/ui';
 import { getMyRides } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { COLORS, FUWWAH, RADIUS, SPACE, VEHICLES } from '../../lib/constants';
-import { formatTime, haversineKm } from '../../lib/format';
+import { COLORS, FUWWAH, RADIUS, RIDE_STATUS_LABEL, SPACE, VEHICLES } from '../../lib/constants';
+import { formatTime, haversineKm, money } from '../../lib/format';
 import { useNearbyDrivers } from '../../lib/useNearbyDrivers';
 
 const LOGO = require('../../../assets/images/logo.png');
-
-const STATUS = {
-  requested: { label: 'بندور على سواق' },
-  accepted: { label: 'السواق جاي' },
-  arriving: { label: 'السواق وصل' },
-  started: { label: 'في المشوار' },
-  completed: { label: 'خلص' },
-  cancelled: { label: 'ملغي' },
-};
 
 export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { profile } = useAuth();
+  const { openDrawer } = useDrawer();
 
   const [rides, setRides] = useState([]);
   const [tappedDriver, setTappedDriver] = useState(null);
@@ -93,6 +86,18 @@ export default function HomeScreen() {
               فوه
             </Txt>
           </View>
+          {/* The drawer, the same trigger as the orders app: the account's own
+              initial, in the accent colour, at the end of the header. */}
+          <Pressable
+            onPress={openDrawer}
+            style={styles.avatar}
+            accessibilityLabel="القائمة"
+            testID="open-drawer"
+          >
+            <Txt size={13} weight="bold" color={COLORS.onAccent}>
+              {(profile?.full_name || 'ف').slice(0, 1)}
+            </Txt>
+          </Pressable>
         </View>
 
         {/* The one thing this screen is for, in the same shape as a search bar:
@@ -103,7 +108,7 @@ export default function HomeScreen() {
           accessibilityLabel="اطلب مشوار"
         >
           <View style={styles.searchIcon}>
-            <Icon name="flash" size={17} color="#FFFFFF" />
+            <Icon name="flash" size={17} color={COLORS.onPrimary} />
           </View>
           <Txt size={14} color={COLORS.muted} style={{ flex: 1 }} align="right">
             رايح فين النهاردة؟
@@ -185,10 +190,10 @@ export default function HomeScreen() {
               onPress={() => router.push('/ride/new?vehicle=tuktuk')}
               style={({ pressed }) => [styles.orderBtn, pressed && { opacity: 0.9 }]}
             >
-              <Txt size={14} weight="bold" color="#FFFFFF">
+              <Txt size={14} weight="bold" color={COLORS.onPrimary}>
                 اطلب
               </Txt>
-              <Icon name="arrow-back" size={15} color="#FFFFFF" />
+              <Icon name="arrow-back" size={15} color={COLORS.onPrimary} />
             </Pressable>
           </View>
         </View>
@@ -223,12 +228,12 @@ export default function HomeScreen() {
                     {ride.pickup_text || 'الاستلام'} ← {ride.drop_text || 'الوصول'}
                   </Txt>
                   <Txt size={11} color={COLORS.muted} style={{ marginTop: 2 }}>
-                    {formatTime(ride.created_at)} · {(STATUS[ride.status] || STATUS.requested).label}
+                    {formatTime(ride.created_at)} · {(RIDE_STATUS_LABEL[ride.status] || RIDE_STATUS_LABEL.requested)}
                   </Txt>
                 </View>
                 {ride.final_price ? (
                   <Txt size={13} weight="bold" color={COLORS.ink}>
-                    {ride.final_price}
+                    {money(ride.final_price)}
                   </Txt>
                 ) : null}
               </Pressable>
@@ -297,6 +302,14 @@ const styles = StyleSheet.create({
     paddingBottom: SPACE.md,
   },
   logo: { width: 64, height: 44 },
+  avatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 999,
+    backgroundColor: COLORS.orange,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   townPill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -362,7 +375,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.line,
     borderRadius: RADIUS.md,
-    // Cairo sits taller than its nominal size, so the price and its ج.م need
+    // Rubik sits taller than its nominal size, so the price and its ج need
     // more room than the button's height gives them.
     paddingVertical: SPACE.md,
     paddingHorizontal: SPACE.sm,

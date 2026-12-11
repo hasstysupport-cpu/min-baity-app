@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Image, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useDrawer } from '../../components/DrawerProvider';
 import Icon from '../../components/Icon';
 import { Txt } from '../../components/ui';
 import { getMyDriverProvider } from '../../lib/api';
@@ -39,6 +40,7 @@ export default function AccountScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user, profile, signOut } = useAuth();
+  const { openDrawer } = useDrawer();
   const [driver, setDriver] = useState(null);
 
   const loadDriver = useCallback(async () => {
@@ -59,6 +61,15 @@ export default function AccountScreen() {
     <View style={styles.root}>
       <View style={[styles.header, { paddingTop: insets.top + SPACE.sm }]}>
         <Image source={LOGO} style={styles.logo} resizeMode="contain" />
+        <Pressable
+          onPress={openDrawer}
+          hitSlop={10}
+          style={styles.menu}
+          accessibilityLabel="القائمة"
+          testID="open-drawer"
+        >
+          <Icon name="menu" size={20} color={COLORS.ink} />
+        </Pressable>
       </View>
 
       <View style={{ paddingHorizontal: SPACE.lg }}>
@@ -158,7 +169,23 @@ export default function AccountScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.bg },
-  header: { paddingHorizontal: SPACE.lg, paddingBottom: SPACE.md },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: SPACE.lg,
+    paddingBottom: SPACE.md,
+  },
+  menu: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: COLORS.card,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   logo: { width: 64, height: 44 },
   card: {
     flexDirection: 'row',

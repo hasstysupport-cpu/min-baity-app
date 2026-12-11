@@ -47,19 +47,22 @@ export function Chip({ label, tone = 'neutral' }) {
   );
 }
 
+// One filled star and the number, with the review count beside it. Five icons
+// drawn at this size could not say 4.9 honestly: they either rounded it to five
+// full stars or showed outlines that read as no rating at all.
 export function Stars({ value = 0, count, size = 13 }) {
-  const full = Math.round(Number(value) || 0);
+  const rating = Number(value || 0);
   return (
     <Row gap={4}>
-      <Row gap={1}>
-        {[1, 2, 3, 4, 5].map((n) => (
-          <Icon key={n} name={n <= full ? 'star' : 'star-outline'} size={size} color={COLORS.warn} />
-        ))}
-      </Row>
-      <Txt size={size} color={COLORS.muted}>
-        {Number(value || 0).toFixed(1)}
-        {typeof count === 'number' ? ` (${count})` : ''}
+      <Icon name="star" size={size} color={COLORS.warn} />
+      <Txt size={size} weight="semi" color={COLORS.ink}>
+        {rating.toFixed(1)}
       </Txt>
+      {typeof count === 'number' ? (
+        <Txt size={size} color={COLORS.muted}>
+          ({count} مراجعة)
+        </Txt>
+      ) : null}
     </Row>
   );
 }
@@ -134,6 +137,6 @@ const styles = StyleSheet.create({
   divider: { height: 1, backgroundColor: COLORS.line, marginVertical: SPACE.md },
   chip: { paddingHorizontal: SPACE.md, paddingVertical: 4, borderRadius: RADIUS.pill, alignSelf: 'flex-start' },
   empty: { paddingVertical: SPACE.xxl, paddingHorizontal: SPACE.lg, alignItems: 'center' },
-  skeleton: { backgroundColor: '#1E1E23', borderRadius: RADIUS.sm },
+  skeleton: { backgroundColor: COLORS.raised, borderRadius: RADIUS.sm },
   loading: { paddingVertical: SPACE.xl, alignItems: 'center' },
 });

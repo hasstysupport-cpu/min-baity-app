@@ -19,6 +19,20 @@ import { WebView } from 'react-native-webview';
 import { COLORS, DEFAULT_ZOOM, FUWWAH, RADIUS } from '../lib/constants';
 import { Txt } from './ui';
 
+// The destination pin, drawn as an SVG data URI. It used to be a styled div with
+// a rotated head, which on a real phone rendered as a solid black square with no
+// icon or colour when the style block had not applied yet.
+const DROP_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 30 30">' +
+  '<path d="M15 2c-5 0-9 3.9-9 8.7 0 6.5 9 17.3 9 17.3s9-10.8 9-17.3C24 5.9 20 2 15 2z" ' +
+  `fill="${COLORS.accent}" stroke="#ffffff" stroke-width="2"/>` +
+  '<circle cx="15" cy="10.6" r="3.4" fill="#ffffff"/></svg>';
+
+const DROP_HTML =
+  '<img alt="" src="data:image/svg+xml;charset=utf-8,' +
+  encodeURIComponent(DROP_SVG) +
+  '" style="width:30px;height:30px;display:block" />';
+
 const MAPLIBRE_CSS = 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css';
 const MAPLIBRE_JS = 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js';
 // Arabic has to be shaped, not just typed: without this plugin the labels come
@@ -37,10 +51,7 @@ const PIN_CSS = [
   '.pin{position:absolute;top:0;left:0;width:15px;height:15px;border-radius:8px;background:#FDBD03;border:2.5px solid #fff;box-shadow:0 1px 5px rgba(10,10,11,.4)}',
   '.pin .hd{position:absolute;inset:0;display:flex;align-items:flex-start;justify-content:center;transition:transform .4s linear}',
   '.pin .hd i{width:0;height:0;border-left:3px solid transparent;border-right:3px solid transparent;border-bottom:5px solid #fff;margin-top:-4px}',
-  '.pickup{position:absolute;top:0;left:0;width:15px;height:15px;border-radius:8px;background:#fff;border:3.5px solid #16161A;box-shadow:0 1px 5px rgba(10,10,11,.35)}',
-  '.drop{position:absolute;top:0;left:0;width:28px;height:28px}',
-  '.drop .head{position:absolute;left:1px;top:1px;width:26px;height:26px;border-radius:13px 13px 13px 4px;transform:rotate(45deg);background:#D92129;border:2px solid #fff;box-shadow:0 2px 7px rgba(10,10,11,.4)}',
-  '.drop .dot{position:absolute;left:10px;top:10px;width:8px;height:8px;border-radius:4px;background:#fff}',
+  '.pickup{position:absolute;top:0;left:0;width:15px;height:15px;border-radius:8px;background:#fff;border:3.5px solid #101012;box-shadow:0 1px 5px rgba(10,10,11,.35)}',
   // Attribution stays legal but becomes a whisper at the very bottom edge
   // instead of a grey bar across the map.
   '.maplibregl-ctrl-attrib{background:transparent!important;font-size:8px!important;color:rgba(20,20,24,.42)!important;',
@@ -113,6 +124,7 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
     '    highway_minor: "#DCDDE1", highway_motorway_inner: "#F2F3F6", highway_path: "#E6E6E9"',
     '  };',
     '  var pins = {};',
+    'var DROP_HTML = ' + JSON.stringify(DROP_HTML) + ';',
     '  var routeReady = false;',
     '  var pendingRoute = null;',
     '  function ensureRouteLayers(){',
@@ -120,10 +132,10 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
     '    map.addSource("route", {type: "geojson", data: {type: "Feature", properties: {}, geometry: {type: "LineString", coordinates: []}}});',
     '    map.addLayer({id: "route-case", type: "line", source: "route",',
     '      layout: {"line-cap": "round", "line-join": "round"},',
-    '      paint: {"line-color": "#7E1015", "line-width": 9, "line-opacity": 0.9}});',
+    '      paint: {"line-color": "#8E0F15", "line-width": 9, "line-opacity": 0.9}});',
     '    map.addLayer({id: "route-line", type: "line", source: "route",',
     '      layout: {"line-cap": "round", "line-join": "round"},',
-    '      paint: {"line-color": "#D92129", "line-width": 5}});',
+    '      paint: {"line-color": "#B0131A", "line-width": 5}});',
     '    routeReady = true;',
     '    if (pendingRoute) { var p = pendingRoute; pendingRoute = null; setRoute(p.points, p.ends); }',
     '  }',
@@ -143,7 +155,7 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
     '  }',
     '  function pinEl(type, heading){',
     '    var d = document.createElement("div");',
-    '    if (type === "drop") { d.className = "drop"; d.innerHTML = \'<div class="head"></div><div class="dot"></div>\'; return d; }',
+    '    if (type === "drop") { d.style.width = "30px"; d.style.height = "30px"; d.innerHTML = DROP_HTML; return d; }',
     '    if (type === "pickup") { d.className = "pickup"; return d; }',
     '    d.className = "pin";',
     '    if (type === "driver" && heading !== undefined && heading !== null) {',
@@ -333,9 +345,10 @@ function buildLeafletHtml({ lat, lng, zoom, interactive }) {
     'L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",',
     '  {maxZoom: 16, attribution: \'&copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors\'}).addTo(map);',
     'var pins = {}; var routeCase = null, routeLine = null;',
+    'var DROP_HTML = ' + JSON.stringify(DROP_HTML) + ';',
     'function pinIcon(type, heading){',
-    '  if (type === "drop") return L.divIcon({className:"", iconSize:[28,28], iconAnchor:[14,14],',
-    '    html:\'<div class="drop"><div class="head"></div><div class="dot"></div></div>\'});',
+    '  if (type === "drop") return L.divIcon({className:"", iconSize:[30,30], iconAnchor:[15,28],',
+    '    html: DROP_HTML});',
     '  if (type === "pickup") return L.divIcon({className:"", iconSize:[15,15], iconAnchor:[7.5,7.5], html:\'<div class="pickup"></div>\'});',
     '  var inner = (type === "driver" && heading !== undefined && heading !== null)',
     '    ? \'<div class="hd" style="transform:rotate(\' + (Number(heading) || 0) + \'deg)"><i></i></div>\' : "";',
@@ -362,9 +375,9 @@ function buildLeafletHtml({ lat, lng, zoom, interactive }) {
     '    if (routeLine) { map.removeLayer(routeLine); routeLine = null; }',
     '    return;',
     '  }',
-    '  if (!routeCase) routeCase = L.polyline(latlngs, {color:"#7E1015", weight:9, opacity:.9, lineCap:"round", lineJoin:"round", interactive:false}).addTo(map);',
+    '  if (!routeCase) routeCase = L.polyline(latlngs, {color:"#8E0F15", weight:9, opacity:.9, lineCap:"round", lineJoin:"round", interactive:false}).addTo(map);',
     '  else routeCase.setLatLngs(latlngs);',
-    '  if (!routeLine) routeLine = L.polyline(latlngs, {color:"#D92129", weight:5, lineCap:"round", lineJoin:"round", interactive:false}).addTo(map);',
+    '  if (!routeLine) routeLine = L.polyline(latlngs, {color:"#B0131A", weight:5, lineCap:"round", lineJoin:"round", interactive:false}).addTo(map);',
     '  else routeLine.setLatLngs(latlngs);',
     '  routeCase.bringToBack();',
     '}',
