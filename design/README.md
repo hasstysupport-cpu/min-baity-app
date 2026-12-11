@@ -54,6 +54,12 @@ clipping ascenders and descenders at our sizes.
 | caption | Regular | 11 / 18 |
 | button | Bold | 15 / 22 |
 | tab | Medium | 10 / 14 |
+| micro | Medium | 11 / 16 |
+| price | Bold | 20 / 30 |
+
+`micro` is the floor for anything in a pill or a badge: nothing in the app is
+drawn under 11px. `price` is the money step and nothing else — a fare, an
+earning, a total. If a screen wants a number that is not money, it uses `title`.
 
 ## Roles, not hex values
 
@@ -61,7 +67,15 @@ clipping ascenders and descenders at our sizes.
 `borderStrong`, `text`, `textMuted`, `textFaint`, `primary`, `primaryPressed`,
 `primarySoft`, `onPrimary`, `accent`, `accentPressed`, `accentSoft`, `onAccent`,
 `success`, `successSoft`, `warning`, `warningSoft`, `danger`, `dangerSoft`,
-`overlay`, `glow`.
+`overlay`, `overlaySoft`, `scrim`, `scrimStrong`, `mapCanvas`,
+`successBorder`, `warningBorder`, `dangerBorder`, `glow`.
+
+Three of those are not new colours but the same colour at a known transparency:
+`overlaySoft` and `scrim`/`scrimStrong` are the black-and-surface veils over a
+map or behind a sheet, and the three `*Border` roles are the status colours at
+45%, used on the outline of a card that is carrying that status. They exist so a
+screen never invents an rgba value of its own; `mapCanvas` is the light plate the
+map tiles sit on, which is the one light surface in a black app.
 
 A screen asks for a role through `mobile/src/lib/constants.js`, which keeps the
 short names the screens were written against (`bg`, `card`, `raised`, `ink`,
