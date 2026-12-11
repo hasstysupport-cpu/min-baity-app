@@ -11,4 +11,4 @@ export const LEGAL_URLS = {
 // Shown on the ride screen and at the top of the terms. Short on purpose: one
 // line the passenger can read without opening anything.
 export const DEMO_LINE =
-  'إحنا منصة وسيطة مش شركة نقل، ومش بنمسك فلوس. السعر بيتفق عليه الراكب والسواق، وبيتدفع كاش للسواق.';
+  'فلاش مؤسسة فردية منصة وسيطة بين الراكب والسواق: مش شركة نقل ومش بنمسك فلوس. السعر بيتفقوا عليه بينهم، وبيتدفع كاش.';
