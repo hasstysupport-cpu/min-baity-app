@@ -196,6 +196,12 @@ export default function DriverTrip() {
             routeEnds={false}
             fit={markers}
             interactive={false}
+            // Same as the customer's ride screen: the map is full bleed here, so
+            // it drops the rounded, bordered card. On Android a WebView clipped
+            // by a rounded, overflowing parent can come up without ever
+            // compositing, which is why this map painted nothing while the ride
+            // screen's map was fine.
+            style={styles.map}
           />
         </View>
         <Pressable onPress={() => router.replace('/driver')} style={[styles.back, { top: insets.top + SPACE.sm }]}>
@@ -320,6 +326,7 @@ export default function DriverTrip() {
 }
 
 const styles = StyleSheet.create({
+  map: { borderRadius: 0, borderWidth: 0 },
   root: { flex: 1, backgroundColor: COLORS.bg },
   center: { alignItems: 'center', justifyContent: 'center' },
   back: {
