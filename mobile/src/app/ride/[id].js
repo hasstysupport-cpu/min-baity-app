@@ -6,7 +6,7 @@
 
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Dimensions, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Icon from '../../components/Icon';
@@ -17,6 +17,8 @@ import { COLORS, FUWWAH, RADIUS, SPACE } from '../../lib/constants';
 import { DEMO_LINE } from '../../lib/legal';
 import { realtimeChannel, supabase } from '../../lib/supabase';
 import { fetchRoute, formatDistance, formatDuration } from '../../lib/route';
+
+const { height: windowHeight } = Dimensions.get('window');
 
 const STEPS = [
   { key: 'requested', label: 'بندور على سواق' },
@@ -147,11 +149,24 @@ export default function RideScreen() {
   const stepIndex = STEPS.findIndex((item) => item.key === ride.status);
   const active = ['requested', 'accepted', 'arriving', 'started'].includes(ride.status);
 
+  // The map is the top of the screen and the sheet owns everything below it, so
+  // the screen is full at every status instead of leaving black space.
+  const mapHeight = Math.max(300, Math.round(windowHeight * 0.44));
+  const statusLabel = STEPS[Math.max(0, stepIndex)]?.label || 'المشوار';
+  const statusLine = {
+    requested: 'بندور على أقرب سواق ليك',
+    accepted: 'السواق قبل المشوار وهو في السكة عليك',
+    arriving: 'السواق مستنيك في نقطة الاستلام',
+    started: 'إنت في المشوار دلوقتي',
+    completed: 'وصلت بالسلامة',
+    cancelled: 'المشوار اتلغى',
+  }[ride.status] || '';
+
   return (
     <View style={styles.root}>
-      <View style={{ height: 340 }}>
+      <View style={{ height: mapHeight }}>
         <LiveMap
-          height={340}
+          height={mapHeight}
           markers={markers}
           route={routeInfo.points}
           routeEnds={false}
@@ -159,6 +174,7 @@ export default function RideScreen() {
           center={captainPoint || { lat: ride.pickup_lat, lng: ride.pickup_lng }}
           zoom={15}
           interactive={false}
+          style={styles.map}
         />
         <Pressable onPress={() => router.replace('/')} style={[styles.back, { top: insets.top + SPACE.sm }]}>
           <Icon name="chevron-forward" size={20} color={COLORS.ink} />
@@ -166,7 +182,8 @@ export default function RideScreen() {
 
         {routeInfo.points.length > 1 ? (
           <View style={styles.routePill}>
-            <Txt size={11} weight="semi" color={COLORS.ink}>
+            <Icon name="navigate" size={12} color={COLORS.ink} />
+            <Txt size={12} weight="semi" color={COLORS.ink}>
               {[formatDistance(routeInfo.distanceM), formatDuration(routeInfo.durationS)]
                 .filter(Boolean)
                 .join(' · ')}
@@ -175,157 +192,191 @@ export default function RideScreen() {
         ) : null}
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: SPACE.lg, paddingBottom: SPACE.xxl }}>
-        <View style={styles.demoLine}>
-          <Icon name="information-circle-outline" size={13} color={COLORS.warn} />
-          <Txt size={11} color={COLORS.warn} style={{ flex: 1, marginRight: 6 }}>
-            {DEMO_LINE}
-          </Txt>
-        </View>
+      <View style={styles.sheet}>
+        <View style={styles.grabber} />
 
-        <View style={styles.steps}>
-          {STEPS.map((item, index) => (
-            <View key={item.key} style={styles.step}>
-              <View style={[styles.stepDot, index <= stepIndex && styles.stepDotOn]} />
-              <Txt size={9} color={index <= stepIndex ? COLORS.ink : COLORS.faint} align="center" style={{ marginTop: 5 }}>
-                {item.label}
+        <ScrollView
+          contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingBottom: SPACE.md }}
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.statusBlock}>
+            <Txt size={22} weight="bold">
+              {statusLabel}
+            </Txt>
+            <Txt size={12} color={COLORS.muted} style={{ marginTop: 3 }}>
+              {statusLine}
+            </Txt>
+          </View>
+
+          <View style={styles.progress}>
+            {STEPS.map((item, index) => (
+              <View
+                key={item.key}
+                style={[
+                  styles.segment,
+                  index < stepIndex && styles.segmentDone,
+                  index === stepIndex && styles.segmentActive,
+                ]}
+              />
+            ))}
+          </View>
+
+          {ride.status === 'requested' ? (
+            <View style={styles.card}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
+                <ActivityIndicator color={COLORS.accent} size="small" />
+                <Txt size={15} weight="semi">
+                  بنبعت طلبك للسواقين
+                </Txt>
+              </View>
+              <Txt size={12} color={COLORS.muted} style={{ marginTop: SPACE.sm }}>
+                أول سواق يقبل المشوار هيظهر هنا باسمه ونوع عربيته
               </Txt>
             </View>
-          ))}
-        </View>
+          ) : ride.driver_id ? (
+            <View style={[styles.card, styles.captainCard]}>
+              <View style={styles.avatar}>
+                <Icon name="car-sport" size={20} color={COLORS.accent} />
+              </View>
+              <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                <Txt size={15} weight="semi">
+                  {ride.providers?.name || 'السواق'}
+                </Txt>
+                <Txt size={11} color={COLORS.muted} style={{ marginTop: 2 }}>
+                  {ride.providers?.vehicle_type === 'car' ? 'عربية' : 'توك توك'} · رقمه مش ظاهر
+                </Txt>
+              </View>
+              <Pressable onPress={pingCaptain} style={styles.callBtn} accessibilityLabel="نبّه السواق">
+                <Icon name="notifications-outline" size={17} color={COLORS.ink} />
+              </Pressable>
+            </View>
+          ) : null}
 
-        {ride.status === 'requested' ? (
+          {pingedByDriver ? (
+            <View style={[styles.card, styles.pingCard]}>
+              <Icon name="megaphone" size={15} color={COLORS.warn} />
+              <Txt size={12} weight="semi" color={COLORS.ink} style={{ flex: 1, marginRight: 6 }}>
+                السواق وصل ومستنيك
+              </Txt>
+            </View>
+          ) : null}
+
           <View style={styles.card}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
-              <ActivityIndicator color={COLORS.orange} size="small" />
-              <Txt size={15} weight="semi">
-                بنبعت طلبك للسواقين
+            <View style={styles.line}>
+              <View style={styles.dotPickup} />
+              <Txt size={14} weight="semi" style={{ flex: 1 }} numberOfLines={1}>
+                {ride.pickup_text || 'الاستلام'}
               </Txt>
             </View>
-            <Txt size={12} color={COLORS.muted} style={{ marginTop: SPACE.sm }}>
-              أول سواق يقبل المشوار هيظهر هنا باسمه ونوع عربيته
+            <View style={styles.routeRail} />
+            <View style={styles.line}>
+              <View style={styles.dotDrop} />
+              <Txt size={14} weight="semi" style={{ flex: 1 }} numberOfLines={1}>
+                {ride.drop_text || 'الوصول'}
+              </Txt>
+            </View>
+            <View style={styles.divider} />
+            <View style={[styles.line, { justifyContent: 'space-between' }]}>
+              <Txt size={12} color={COLORS.muted}>
+                الأجرة
+              </Txt>
+              <Txt size={18} weight="bold" color={COLORS.ink}>
+                {ride.final_price || ride.offered_price} ج.م
+              </Txt>
+            </View>
+          </View>
+
+          <View style={styles.demoLine}>
+            <Icon name="information-circle-outline" size={13} color={COLORS.warn} />
+            <Txt size={11} color={COLORS.warn} style={{ flex: 1, marginRight: 6 }}>
+              {DEMO_LINE}
             </Txt>
           </View>
-        ) : ride.driver_id ? (
-          <View style={[styles.card, styles.captainCard]}>
-            <View style={styles.avatar}>
-              <Icon name="car-sport" size={20} color={COLORS.orange} />
-            </View>
-            <View style={{ flex: 1, alignItems: 'flex-end' }}>
-              <Txt size={15} weight="semi">
-                {ride.providers?.name || 'السواق'}
+
+          <ErrorNote message={error} />
+        </ScrollView>
+
+        <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, SPACE.md) }]}>
+          {active && ride.status === 'requested' ? (
+            <Pressable
+              onPress={cancel}
+              disabled={busy}
+              style={({ pressed }) => [styles.ghostBtn, pressed && { opacity: 0.85 }]}
+            >
+              <Txt size={14} weight="semi" color={COLORS.danger}>
+                إلغاء المشوار
               </Txt>
-              <Txt size={11} color={COLORS.muted} style={{ marginTop: 2 }}>
-                {ride.providers?.vehicle_type === 'car' ? 'عربية' : 'توك توك'} · رقمه مش ظاهر
-              </Txt>
-            </View>
-            <Pressable onPress={pingCaptain} style={styles.callBtn}>
-              <Icon name="notifications-outline" size={17} color={COLORS.ink} />
             </Pressable>
-          </View>
-        ) : null}
+          ) : null}
 
-        {pingedByDriver ? (
-          <View style={[styles.card, styles.pingCard]}>
-            <Icon name="megaphone" size={15} color={COLORS.orange} />
-            <Txt size={12} weight="semi" color={COLORS.ink} style={{ flex: 1, marginRight: 6 }}>
-              السواق وصل ومستنيك
-            </Txt>
-          </View>
-        ) : null}
-
-        <View style={styles.card}>
-          <View style={styles.line}>
-            <Icon name="ellipse" size={9} color={COLORS.orange} />
-            <Txt size={14} weight="semi" style={{ flex: 1 }}>
-              {ride.pickup_text || 'الاستلام'}
-            </Txt>
-          </View>
-          <View style={styles.divider} />
-          <View style={styles.line}>
-            <Icon name="location" size={13} color={COLORS.accent} />
-            <Txt size={14} weight="semi" style={{ flex: 1 }}>
-              {ride.drop_text || 'الوصول'}
-            </Txt>
-          </View>
-          <View style={styles.divider} />
-          <View style={[styles.line, { justifyContent: 'space-between' }]}>
-            <Txt size={12} color={COLORS.muted}>
-              الأجرة
-            </Txt>
-            <Txt size={16} weight="bold" color={COLORS.ink}>
-              {ride.final_price || ride.offered_price} ج.م
-            </Txt>
-          </View>
+          {!active ? (
+            <Pressable onPress={() => router.replace('/')} style={styles.primaryBtn}>
+              <Txt size={15} weight="bold" color="#FFFFFF">
+                مشوار جديد
+              </Txt>
+            </Pressable>
+          ) : null}
         </View>
-
-        <ErrorNote message={error} />
-
-        {active && ride.status === 'requested' ? (
-          <Pressable
-            onPress={cancel}
-            disabled={busy}
-            style={({ pressed }) => [styles.ghostBtn, pressed && { opacity: 0.85 }]}
-          >
-            <Txt size={14} weight="semi" color={COLORS.danger}>
-              إلغاء المشوار
-            </Txt>
-          </Pressable>
-        ) : null}
-
-        {!active ? (
-          <Pressable onPress={() => router.replace('/')} style={styles.primaryBtn}>
-            <Txt size={15} weight="bold" color="#FFFFFF">
-              مشوار جديد
-            </Txt>
-          </Pressable>
-        ) : null}
-      </ScrollView>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.bg },
-  demoLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: COLORS.warnSoft,
-    borderRadius: RADIUS.sm,
-    borderWidth: 1,
-    borderColor: 'rgba(253,189,3,0.25)',
-    paddingHorizontal: SPACE.sm,
-    paddingVertical: 6,
-    marginBottom: SPACE.md,
-  },
   center: { alignItems: 'center', justifyContent: 'center' },
+  map: { borderRadius: 0, borderWidth: 0 },
   back: {
     position: 'absolute',
     right: SPACE.md,
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: 'rgba(22,22,26,0.92)',
+    backgroundColor: 'rgba(255,255,255,0.94)',
     borderWidth: 1,
-    borderColor: COLORS.line,
+    borderColor: 'rgba(10,10,11,0.08)',
     alignItems: 'center',
     justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.14,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
   },
   routePill: {
     position: 'absolute',
-    bottom: SPACE.md,
+    bottom: SPACE.xl,
     alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     backgroundColor: 'rgba(22,22,26,0.94)',
-    borderWidth: 1,
-    borderColor: COLORS.line,
     paddingHorizontal: SPACE.md,
-    paddingVertical: 7,
+    paddingVertical: 8,
     borderRadius: RADIUS.pill,
   },
-  steps: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: SPACE.lg },
-  step: { alignItems: 'center', flex: 1 },
-  stepDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: COLORS.line },
-  stepDotOn: { backgroundColor: COLORS.orange },
+  sheet: {
+    flex: 1,
+    marginTop: -SPACE.lg,
+    backgroundColor: COLORS.bg,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderTopWidth: 1,
+    borderColor: COLORS.line,
+    paddingTop: SPACE.sm,
+  },
+  grabber: {
+    alignSelf: 'center',
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: COLORS.line,
+    marginBottom: SPACE.md,
+  },
+  statusBlock: { alignItems: 'flex-end' },
+  progress: { flexDirection: 'row', gap: 5, marginTop: SPACE.md, marginBottom: SPACE.lg },
+  segment: { flex: 1, height: 4, borderRadius: 2, backgroundColor: COLORS.line },
+  segmentDone: { backgroundColor: 'rgba(217,33,41,0.45)' },
+  segmentActive: { backgroundColor: COLORS.accent },
   card: {
     backgroundColor: COLORS.card,
     borderWidth: 1,
@@ -340,7 +391,7 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: COLORS.orangeSoft,
+    backgroundColor: COLORS.accentSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -350,13 +401,31 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     borderWidth: 1,
     borderColor: COLORS.line,
+    backgroundColor: COLORS.raised,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  line: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  divider: { height: 1, backgroundColor: COLORS.line, marginVertical: SPACE.sm },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  dotPickup: { width: 9, height: 9, borderRadius: 5, backgroundColor: COLORS.orange, marginHorizontal: 2 },
+  dotDrop: { width: 9, height: 9, borderRadius: 2, backgroundColor: COLORS.accent, marginHorizontal: 2 },
+  routeRail: { width: 1, height: 14, backgroundColor: COLORS.line, marginRight: 6, marginVertical: 2 },
+  divider: { height: 1, backgroundColor: COLORS.line, marginVertical: SPACE.md },
+  demoLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.warnSoft,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: SPACE.sm,
+    paddingVertical: 7,
+    marginTop: SPACE.xs,
+  },
+  footer: {
+    paddingHorizontal: SPACE.lg,
+    paddingTop: SPACE.sm,
+    borderTopWidth: 1,
+    borderColor: COLORS.line,
+  },
   ghostBtn: {
-    marginTop: SPACE.md,
     height: 50,
     borderRadius: RADIUS.md,
     borderWidth: 1,
@@ -365,7 +434,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   primaryBtn: {
-    marginTop: SPACE.md,
     height: 52,
     borderRadius: RADIUS.md,
     backgroundColor: COLORS.accent,
