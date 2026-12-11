@@ -54,6 +54,13 @@ export default function DriverTrip() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  // Mount the map once the screen has finished sliding in. A WebView created
+  // mid transition can end up with a drawing surface the phone never shows.
+  const [mapMounted, setMapMounted] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setMapMounted(true), 450);
+    return () => clearTimeout(timer);
+  }, []);
 
   const watchRef = useRef(null);
 
@@ -195,6 +202,8 @@ export default function DriverTrip() {
           strip the way it does on the customer's ride screen. */}
       <View style={{ height: mapHeight + insets.top, backgroundColor: COLORS.bg }}>
         <View style={{ marginTop: insets.top, flex: 1 }}>
+          {!mapMounted ? <View style={{ flex: 1, backgroundColor: '#F6F6F4' }} /> : null}
+          {mapMounted ? (
           <LiveMap
             height={mapHeight}
             markers={markers}
@@ -211,6 +220,7 @@ export default function DriverTrip() {
             // screen's map was fine.
             style={styles.map}
           />
+          ) : null}
         </View>
         <Pressable onPress={() => router.replace('/driver')} style={[styles.back, { top: insets.top + SPACE.sm }]}>
           <Icon name="chevron-forward" size={20} color={COLORS.ink} />
