@@ -308,6 +308,13 @@ function driverFlow() {
   // getCurrentPositionAsync never resolves and the switch does nothing.
   adb(['shell', 'cmd', 'location', 'set-location-enabled', 'true'], { allowFail: true });
   adb(['shell', 'settings', 'put', 'secure', 'location_mode', '3'], { allowFail: true });
+  // geo fix alone lands nowhere on this image: the GPS provider is stopped and
+  // its last location stays null. A test provider holds a real fix the app can
+  // read, which is what a phone with GPS on would give it.
+  adb(['shell', 'cmd', 'location', 'providers', 'add-test-provider', 'gps',
+       '--testProviderEnabled', 'true'], { allowFail: true });
+  adb(['shell', 'cmd', 'location', 'providers', 'set-test-provider-location', 'gps',
+       '--location', '31.2049,30.5488', '--accuracy', '5'], { allowFail: true });
   adb(['emu', 'geo', 'fix', '30.5488', '31.2049'], { allowFail: true });
   sleep(2000);
 
