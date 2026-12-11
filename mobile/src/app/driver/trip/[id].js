@@ -303,7 +303,7 @@ export default function DriverTrip() {
               المشوار
             </Txt>
             <Txt size={13} weight="semi" style={{ marginTop: 2 }}>
-              {ride.final_price || ride.offered_price} ج.م
+              {ride.final_price} ج.م
             </Txt>
           </View>
           <View style={{ alignItems: 'flex-end' }}>

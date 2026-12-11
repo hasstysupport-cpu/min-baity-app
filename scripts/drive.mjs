@@ -353,11 +353,31 @@ function driverFlow() {
 
   // The request the customer placed a minute ago in this same run: accept it and
   // walk the trip states, which is the whole loop in one pass.
-  if (!target('استلم المشوار')) {
+  // The price is agreed between the two people: the driver either takes the
+  // customer's own number or sends his.
+  if (!target('اقبل سعره') && !target('ابعت سعرك')) {
     note('waiting up to 20s for a live request to reach the driver');
-    waitForText('استلم المشوار', 20000);
+    waitForText('ابعت سعرك', 20000);
   }
-  if (tapText('استلم المشوار', { label: 'accept-ride', optional: true })) {
+  shot('23b-driver-request');
+  let took = false;
+  if (target('اقبل سعره')) {
+    took = tapText('اقبل سعره', { label: 'accept-suggested', optional: true });
+  }
+  if (!took) {
+    // No number from the customer: name my own, then take the ride.
+    const offerFields = uiNodes().filter((node) => node.cls.includes('EditText'));
+    if (offerFields.length) {
+      adb(['shell', 'input', 'tap', String(offerFields[0].x), String(offerFields[0].y)]);
+      sleep(600);
+      adb(['shell', 'input', 'text', '15']);
+      sleep(600);
+      hideKeyboard();
+      took = tapText('ابعت سعرك', { label: 'send-price', optional: true });
+      note(took ? 'sent my own price' : 'could not send a price');
+    }
+  }
+  if (took) {
     // The trip map loads its own tiles; give them time before the shot instead
     // of photographing a blank canvas.
     sleep(14000);
@@ -404,11 +424,30 @@ function rideFlow() {
     note('area شمشيرة not on the list');
   }
 
+  // The rider may name his own number before sending the request. Typing one is
+  // what lets the driver take it in one tap on the next pass.
+  const suggestField = uiNodes().filter((node) => node.cls.includes('EditText'));
+  if (suggestField.length) {
+    adb(['shell', 'input', 'tap', String(suggestField[0].x), String(suggestField[0].y)]);
+    sleep(600);
+    adb(['shell', 'input', 'text', '15']);
+    sleep(600);
+    hideKeyboard();
+    note('typed the rider suggestion');
+  } else {
+    note('no suggestion field on the ride screen');
+  }
+  shot('16c-ride-price');
+
   if (!tapText('اطلب توك توك', { label: 'request-ride', optional: true })) {
     note('request-ride button not found');
   }
-  const tracking = waitForText('بندور على سواق', 20000);
+  const tracking = waitForText('بندور على سواق', 20000) || waitForText('سعر تقترحه', 8000);
   note(tracking ? 'ride tracking screen is up' : 'ride tracking screen never appeared');
+  // The bot drivers answer with their own numbers within a few seconds; that
+  // list is the negotiation the customer sees.
+  if (waitForText('عروض السواقين', 20000)) note('driver offers are on the customer screen');
+  else note('no driver offers arrived on the customer screen');
   sleep(2500);
   shot('17-ride-tracking');
   try {

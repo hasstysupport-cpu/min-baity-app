@@ -1,18 +1,35 @@
 // The customer's live ride screen: the road route, the captain once he takes the
 // ride, and the status as it moves. Rides only, on the Flash palette.
 //
-// The customer no longer picks between offers: the first driver to accept gets
-// the ride, and this screen watches the row until the trip is done.
+// The price is agreed between the two people on the ride: the customer may
+// suggest his own number, drivers answer with theirs, and either side accepts.
+// The platform never puts a fare of its own on this screen.
 
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Dimensions, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Dimensions,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Icon from '../../components/Icon';
 import LiveMap from '../../components/LiveMap';
 import { ErrorNote, Txt } from '../../components/ui';
-import { cancelRide, getDriverLocation, getRide, pingRide } from '../../lib/api';
+import {
+  acceptRideOffer,
+  cancelRide,
+  getDriverLocation,
+  getRide,
+  getRideOffers,
+  pingRide,
+  suggestRidePrice,
+} from '../../lib/api';
 import { COLORS, FUWWAH, RADIUS, SPACE } from '../../lib/constants';
 import { DEMO_LINE } from '../../lib/legal';
 import { realtimeChannel, supabase } from '../../lib/supabase';
@@ -39,12 +56,15 @@ export default function RideScreen() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [offers, setOffers] = useState([]);
+  const [suggestDraft, setSuggestDraft] = useState('');
 
   const load = useCallback(async () => {
     if (!id) return;
     try {
       const row = await getRide(id);
       setRide(row || null);
+      if (row?.status === 'requested') setSuggestDraft(Number(row.offered_price) > 0 ? String(row.offered_price) : '');
       if (row?.driver_id) {
         const location = await getDriverLocation(row.driver_id).catch(() => null);
         setCaptainPoint(location ? { lat: location.lat, lng: location.lng } : null);
@@ -75,6 +95,53 @@ export default function RideScreen() {
       supabase.removeChannel(channel);
     };
   }, [load, id]);
+
+  // While the ride is open, the drivers' answers come in. Three seconds is
+  // enough for a demo and costs one small query.
+  useEffect(() => {
+    if (!id || ride?.status !== 'requested') {
+      setOffers([]);
+      return undefined;
+    }
+    let alive = true;
+    const tick = () => {
+      getRideOffers(id)
+        .then((rows) => {
+          if (alive) setOffers(rows || []);
+        })
+        .catch(() => {});
+    };
+    tick();
+    const timer = setInterval(tick, 3000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [id, ride?.status]);
+
+  const saveSuggestion = async () => {
+    setError('');
+    try {
+      await suggestRidePrice(id, Number(suggestDraft) || 0);
+      await load();
+    } catch (caught) {
+      setError(caught.message);
+    }
+  };
+
+  const takeOffer = async (offer) => {
+    setBusy(true);
+    setError('');
+    try {
+      const updated = await acceptRideOffer(id, offer);
+      if (!updated) setError('العرض ده مش متاح دلوقتي');
+      await load();
+    } catch (caught) {
+      setError(caught.message);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   // The trip's own road route: pickup to drop.
   useEffect(() => {
@@ -229,17 +296,82 @@ export default function RideScreen() {
           </View>
 
           {ride.status === 'requested' ? (
-            <View style={styles.card}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
-                <ActivityIndicator color={COLORS.accent} size="small" />
-                <Txt size={15} weight="semi">
-                  بنبعت طلبك للسواقين
+            <>
+              <View style={styles.card}>
+                <Txt size={14} weight="semi" align="right">
+                  سعر تقترحه
+                </Txt>
+                <View style={styles.suggestRow}>
+                  <Pressable onPress={saveSuggestion} style={styles.suggestBtn}>
+                    <Txt size={12} weight="bold" color="#FFFFFF">
+                      حدّث
+                    </Txt>
+                  </Pressable>
+                  <TextInput
+                    value={suggestDraft}
+                    onChangeText={(text) => setSuggestDraft(text.replace(/[^0-9]/g, '').slice(0, 4))}
+                    onSubmitEditing={saveSuggestion}
+                    keyboardType="number-pad"
+                    placeholder="من غير سعر"
+                    placeholderTextColor={COLORS.faint}
+                    style={styles.suggestInput}
+                    accessibilityLabel="سعر تقترحه"
+                  />
+                </View>
+                <Txt size={11} color={COLORS.muted} style={{ marginTop: SPACE.sm }} align="right">
+                  السواق بيرد بسعره، وانت تقبل اللي يعجبك. الدفع كاش بره التطبيق.
                 </Txt>
               </View>
-              <Txt size={12} color={COLORS.muted} style={{ marginTop: SPACE.sm }}>
-                أول سواق يقبل المشوار هيظهر هنا باسمه ونوع عربيته
-              </Txt>
-            </View>
+
+              {offers.length > 0 ? (
+                <View style={styles.card}>
+                  <Txt size={14} weight="semi" align="right">
+                    عروض السواقين
+                  </Txt>
+                  {offers.map((offer) => (
+                    <View key={offer.id} style={styles.offerRow}>
+                      <Pressable
+                        onPress={() => takeOffer(offer)}
+                        disabled={busy}
+                        style={[styles.offerBtn, busy && { opacity: 0.6 }]}
+                        accessibilityLabel={`اقبل عرض ${offer.providers?.name || ''}`}
+                      >
+                        <Txt size={12} weight="bold" color="#FFFFFF">
+                          قبول
+                        </Txt>
+                      </Pressable>
+                      <View style={{ flex: 1, alignItems: 'flex-end', marginRight: SPACE.sm }}>
+                        <Txt size={13} weight="semi" numberOfLines={1}>
+                          {offer.providers?.name || 'سواق'}
+                        </Txt>
+                        <Txt size={10} color={COLORS.muted}>
+                          {offer.providers?.vehicle_type === 'car' ? 'عربية' : 'توك توك'}
+                          {offer.eta_min ? ` · ${offer.eta_min} دقيقة` : ''}
+                        </Txt>
+                      </View>
+                      <Txt size={17} weight="bold" color={COLORS.ink}>
+                        {offer.price}
+                      </Txt>
+                      <Txt size={10} color={COLORS.muted} style={{ marginRight: 3 }}>
+                        ج.م
+                      </Txt>
+                    </View>
+                  ))}
+                </View>
+              ) : (
+                <View style={styles.card}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
+                    <ActivityIndicator color={COLORS.accent} size="small" />
+                    <Txt size={15} weight="semi">
+                      بنبعت طلبك للسواقين
+                    </Txt>
+                  </View>
+                  <Txt size={12} color={COLORS.muted} style={{ marginTop: SPACE.sm }} align="right">
+                    أول ما سواق يبعت سعره هتلاقيه هنا، تقبله أو تسيبه
+                  </Txt>
+                </View>
+              )}
+            </>
           ) : ride.driver_id ? (
             <View style={[styles.card, styles.captainCard]}>
               <View style={styles.avatar}>
@@ -285,10 +417,10 @@ export default function RideScreen() {
             <View style={styles.divider} />
             <View style={[styles.line, { justifyContent: 'space-between' }]}>
               <Txt size={12} color={COLORS.muted}>
-                الأجرة
+                {ride.final_price ? 'الأجرة المتفق عليها' : 'الأجرة'}
               </Txt>
               <Txt size={18} weight="bold" color={COLORS.ink}>
-                {ride.final_price || ride.offered_price} ج.م
+                {ride.final_price ? `${ride.final_price} ج.م` : 'لسه مش متفقين'}
               </Txt>
             </View>
           </View>
@@ -385,6 +517,43 @@ const styles = StyleSheet.create({
   segment: { flex: 1, height: 4, borderRadius: 2, backgroundColor: COLORS.line },
   segmentDone: { backgroundColor: 'rgba(217,33,41,0.45)' },
   segmentActive: { backgroundColor: COLORS.accent },
+  suggestRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginTop: SPACE.sm },
+  suggestInput: {
+    flex: 1,
+    height: 40,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    backgroundColor: COLORS.raised,
+    color: COLORS.ink,
+    textAlign: 'center',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  suggestBtn: {
+    paddingHorizontal: SPACE.md,
+    height: 40,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  offerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: SPACE.sm,
+    paddingTop: SPACE.sm,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.line,
+  },
+  offerBtn: {
+    paddingHorizontal: SPACE.md,
+    height: 34,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   card: {
     backgroundColor: COLORS.card,
     borderWidth: 1,

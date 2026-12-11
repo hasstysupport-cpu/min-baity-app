@@ -173,7 +173,7 @@ async function makeOffers(rideId) {
 
   const { data: ride, error: rideError } = await supabase
     .from('rides')
-    .select('id, customer_id, vehicle, pickup_lat, pickup_lng, offered_price, status')
+    .select('id, customer_id, vehicle, pickup_lat, pickup_lng, drop_lat, drop_lng, offered_price, status')
     .eq('id', rideId)
     .maybeSingle();
 
@@ -212,13 +212,20 @@ async function makeOffers(rideId) {
     return;
   }
 
+  // Each bot driver names his own number: his own opening rate for the vehicle
+  // plus what the pickup costs him to reach, with his own variation on top. The
+  // platform is not setting a fare here, it is standing in for the driver.
+  const tripMetres = haversineMeters(pickup, { lat: ride.drop_lat, lng: ride.drop_lng });
   const offers = candidates.map((candidate) => {
-    const swing = 0.8 + Math.random() * 0.4; // +/-20%
+    const ownRate = ride.vehicle === 'tuktuk' ? 8 : 12; // the driver's opening rate
+    const perKm = ride.vehicle === 'tuktuk' ? 3 : 5; // what he charges per km
+    const swing = 0.9 + Math.random() * 0.25; // his own mood, not a platform band
     const eta = Math.max(1, Math.round(candidate.distance / 250));
+    const price = Math.max(5, Math.round((ownRate + (tripMetres / 1000) * perKm) * swing));
     return {
       ride_id: rideId,
       driver_id: candidate.driverId,
-      price: Math.max(5, Math.round(ride.offered_price * swing)),
+      price,
       eta_min: eta,
     };
   });

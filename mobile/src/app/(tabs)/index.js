@@ -55,7 +55,6 @@ export default function HomeScreen() {
   }, [loadRides]);
 
   const name = profile?.full_name ? profile.full_name.split(' ')[0] : 'يا فندم';
-  const tuktukBase = (VEHICLES.find((item) => item.id === 'tuktuk') || VEHICLES[0]).base;
 
   const nearestMetres = useMemo(() => {
     if (!markers.length) return null;
@@ -141,12 +140,12 @@ export default function HomeScreen() {
               </Txt>
             </View>
 
+            {/* No fare on the card: the price is what the driver and the rider
+                agree between them. */}
             <View style={{ alignItems: 'center', marginHorizontal: SPACE.sm }}>
-              <Txt size={19} weight="bold" color={COLORS.ink}>
-                {tuktukBase}
-              </Txt>
-              <Txt size={10} color={COLORS.muted}>
-                ج.م
+              <Icon name="chatbubbles-outline" size={17} color={COLORS.muted} />
+              <Txt size={9} color={COLORS.muted} style={{ marginTop: 2 }}>
+                سعر بالاتفاق
               </Txt>
             </View>
 
@@ -195,9 +194,11 @@ export default function HomeScreen() {
                     {formatTime(ride.created_at)} · {(STATUS[ride.status] || STATUS.requested).label}
                   </Txt>
                 </View>
-                <Txt size={13} weight="bold" color={COLORS.ink}>
-                  {ride.final_price || ride.offered_price || 0}
-                </Txt>
+                {ride.final_price ? (
+                  <Txt size={13} weight="bold" color={COLORS.ink}>
+                    {ride.final_price}
+                  </Txt>
+                ) : null}
               </Pressable>
             ))}
           </View>

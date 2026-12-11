@@ -21,6 +21,7 @@ import {
   Share,
   ScrollView,
   StyleSheet,
+  TextInput,
   useWindowDimensions,
   View,
 } from 'react-native';
@@ -70,7 +71,9 @@ export default function NewRideScreen() {
   );
   const [pickup, setPickup] = useState(null);
   const [drop, setDrop] = useState(null);
-  const [price, setPrice] = useState(VEHICLES[0].base);
+  // The rider's own suggestion, if he wants to name one. Empty means he leaves
+  // it to the drivers to say their number first.
+  const [suggested, setSuggested] = useState('');
   const [error, setError] = useState('');
   const [locating, setLocating] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -84,11 +87,6 @@ export default function NewRideScreen() {
       })
       .catch((caught) => setError(caught.message));
   }, []);
-
-  useEffect(() => {
-    const chosen = VEHICLES.find((item) => item.id === vehicle);
-    setPrice(chosen ? chosen.base : VEHICLES[0].base);
-  }, [vehicle]);
 
   const useMyLocation = async () => {
     setError('');
@@ -178,7 +176,7 @@ export default function NewRideScreen() {
         vehicle,
         pickup: { lat: pickup.lat, lng: pickup.lng, text: pickup.name },
         drop: { lat: drop.lat, lng: drop.lng, text: drop.name },
-        offeredPrice: price,
+        suggestedPrice: Number(suggested) || 0,
       });
       router.replace(`/ride/${ride.id}`);
     } catch (caught) {
@@ -193,7 +191,7 @@ export default function NewRideScreen() {
     const to = drop?.name || 'مكان الوصول';
     try {
       await Share.share({
-        message: `أنا في مشوار بـ من بيتي: من ${from} إلى ${to}. السعر ${money(price)}.`,
+        message: `أنا في مشوار بـ من بيتي: من ${from} إلى ${to}.`,
       });
     } catch (caught) {
       setError(caught.message || 'مش عارفين نشارك المشوار');
@@ -211,7 +209,6 @@ export default function NewRideScreen() {
     key: item.id,
     label: item.id === 'tuktuk' ? 'توك توك عادي' : item.label,
     hint: item.hint,
-    price: item.base,
     icon: item.id === 'tuktuk' ? 'car-sport' : 'car',
     onPress: () => setVehicle(item.id),
     selected: vehicle === item.id,
@@ -366,30 +363,25 @@ export default function NewRideScreen() {
               </Txt>
             </View>
 
-            {row.price ? (
-              <View style={{ alignItems: 'center', minWidth: 44 }}>
-                <Txt size={16} weight="bold" color={COLORS.ink}>
-                  {row.price}
-                </Txt>
-                <Txt size={10} color={COLORS.muted}>
-                  ج.م
-                </Txt>
-              </View>
-            ) : null}
+
           </Pressable>
         ))}
 
+        {/* The platform sets no fare. The rider may name his own number here and
+            the driver answers it with his, which is what keeps this an
+            advertising platform and not a transport operator. */}
         <View style={styles.priceRow}>
-          <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
-            <Pressable onPress={() => setPrice((current) => Math.max(5, current - 5))} style={styles.step}>
-              <Icon name="remove" size={16} color={COLORS.ink} />
-            </Pressable>
-            <Pressable onPress={() => setPrice((current) => current + 5)} style={styles.step}>
-              <Icon name="add" size={16} color={COLORS.ink} />
-            </Pressable>
-          </View>
-          <Txt size={11} color={COLORS.muted} style={{ flex: 1 }} align="right" numberOfLines={2}>
-            السعر اللي انت عارضه — السواقين بيقبلوه أو يفاوضوك
+          <TextInput
+            value={suggested}
+            onChangeText={(text) => setSuggested(text.replace(/[^0-9]/g, '').slice(0, 4))}
+            keyboardType="number-pad"
+            placeholder="سعر تقترحه"
+            placeholderTextColor={COLORS.faint}
+            style={styles.priceInput}
+            accessibilityLabel="سعر تقترحه"
+          />
+          <Txt size={11} color={COLORS.muted} style={{ flex: 1 }} align="right" numberOfLines={3}>
+            لو حبيت اقترح سعر، والسواق يرد بسعره. مش لازم — تقدر تسيبها له. الدفع كاش بره التطبيق.
           </Txt>
         </View>
         </ScrollView>
@@ -426,7 +418,8 @@ export default function NewRideScreen() {
             <>
               <Icon name="car-sport" size={19} color="#FFFFFF" />
               <Txt size={15} weight="bold" color="#FFFFFF">
-                اطلب {activeVehicle.label} · {money(price)}
+                اطلب {activeVehicle.label}
+                {Number(suggested) > 0 ? ` · ${money(Number(suggested))}` : ''}
               </Txt>
             </>
           )}
@@ -554,6 +547,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
 
+  priceInput: {
+    width: 92,
+    height: 40,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    backgroundColor: COLORS.raised,
+    color: COLORS.ink,
+    textAlign: 'center',
+    fontSize: 15,
+    fontWeight: '700',
+  },
   priceRow: {
     flexDirection: 'row',
     alignItems: 'center',

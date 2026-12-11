@@ -8,13 +8,24 @@
 import * as Location from 'expo-location';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  TextInput,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Icon from '../../components/Icon';
 import { ErrorNote, Txt } from '../../components/ui';
 import {
   acceptRideAsDriver,
+  getMyOffers,
+  sendRideOffer,
   getDriverActiveRide,
   getDriverCompletedToday,
   getMyDriverProvider,
@@ -54,6 +65,10 @@ export default function DriverHome() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState(null);
+  // My own offers, keyed by ride: the driver names a price and waits for the
+  // customer's answer, and can raise or lower it until they agree.
+  const [myOffers, setMyOffers] = useState({});
+  const [drafts, setDrafts] = useState({});
 
   const approved = provider?.status === 'approved';
 
@@ -89,17 +104,21 @@ export default function DriverHome() {
   const load = useCallback(async () => {
     if (!provider?.id) return;
     try {
-      const [rides, active, done] = await Promise.all([
+      const [rides, active, done, mine] = await Promise.all([
         getOpenRides(),
         getDriverActiveRide(provider.id),
         getDriverCompletedToday(provider.id, startOfToday()),
+        getMyOffers(provider.id),
       ]);
+      setMyOffers(
+        Object.fromEntries((mine || []).map((row) => [row.ride_id, Number(row.price)])),
+      );
       setOpenRides((rides || []).filter((ride) => ride.customer_id !== user?.id));
       setActiveRide(active || null);
       setToday({
         count: (done || []).length,
         total: (done || []).reduce(
-          (sum, ride) => sum + Number(ride.final_price || ride.offered_price || 0),
+          (sum, ride) => sum + Number(ride.final_price || 0),
           0,
         ),
       });
@@ -215,6 +234,7 @@ export default function DriverHome() {
     [],
   );
 
+  // Taking the customer's own number. Nothing is added to it here.
   const accept = async (ride) => {
     if (!provider?.id) return;
     setBusyId(ride.id);
@@ -227,6 +247,27 @@ export default function DriverHome() {
         return;
       }
       router.push(`/driver/trip/${ride.id}`);
+    } catch (caught) {
+      setError(caught.message);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  // Naming my own price, or replacing the one I already sent. The customer
+  // accepts it or answers with a different number.
+  const offer = async (ride) => {
+    if (!provider?.id) return;
+    const value = Number(drafts[ride.id]);
+    if (!value || value <= 0) {
+      setError('اكتب السعر اللي عايزه الأول');
+      return;
+    }
+    setBusyId(ride.id);
+    setError('');
+    try {
+      await sendRideOffer(ride.id, provider.id, value);
+      await load();
     } catch (caught) {
       setError(caught.message);
     } finally {
@@ -355,7 +396,7 @@ export default function DriverHome() {
               {activeRide.pickup_text || 'الاستلام'} ← {activeRide.drop_text || 'الوصول'}
             </Txt>
             <Txt size={12} color={COLORS.muted} style={{ marginTop: 3 }}>
-              {activeRide.final_price || activeRide.offered_price} ج.م
+              {activeRide.final_price} ج.م
             </Txt>
           </Pressable>
         ) : null}
@@ -383,17 +424,11 @@ export default function DriverHome() {
           <View style={{ gap: SPACE.sm, paddingHorizontal: SPACE.lg }}>
             {openRides.map((ride) => {
               const metres = haversineKm(anchor, { lat: ride.pickup_lat, lng: ride.pickup_lng }) * 1000;
+              const suggested = Number(ride.offered_price) || 0;
+              const mine = myOffers[ride.id];
               return (
                 <View key={ride.id} style={styles.card}>
                   <View style={styles.requestTop}>
-                    <View style={styles.farePill}>
-                      <Txt size={15} weight="bold" color={COLORS.ink}>
-                        {ride.offered_price}
-                      </Txt>
-                      <Txt size={10} color={COLORS.muted}>
-                        ج.م
-                      </Txt>
-                    </View>
                     <View style={{ flex: 1, alignItems: 'flex-end' }}>
                       <Txt size={14} weight="semi" numberOfLines={1}>
                         {ride.pickup_text || 'الاستلام'}
@@ -411,19 +446,68 @@ export default function DriverHome() {
                     </Txt>
                   </View>
 
-                  <Pressable
-                    onPress={() => accept(ride)}
-                    disabled={busyId === ride.id}
-                    style={({ pressed }) => [styles.acceptBtn, pressed && { opacity: 0.9 }]}
-                  >
-                    {busyId === ride.id ? (
-                      <ActivityIndicator color="#FFFFFF" />
-                    ) : (
-                      <Txt size={14} weight="bold" color="#FFFFFF">
-                        استلم المشوار
+                  {/* The customer's own number, when he named one. It is his,
+                      not a fare the app worked out. */}
+                  {suggested > 0 ? (
+                    <View style={styles.suggestedRow}>
+                      <Pressable
+                        onPress={() => accept(ride)}
+                        disabled={busyId === ride.id}
+                        style={[styles.acceptSmall, busyId === ride.id && { opacity: 0.6 }]}
+                        accessibilityLabel="اقبل سعر الزبون"
+                      >
+                        <Txt size={12} weight="bold" color="#FFFFFF">
+                          اقبل سعره
+                        </Txt>
+                      </Pressable>
+                      <Txt size={12} color={COLORS.muted} style={{ flex: 1 }} align="right">
+                        الزبون عارض
                       </Txt>
-                    )}
-                  </Pressable>
+                      <Txt size={16} weight="bold" color={COLORS.ink}>
+                        {suggested}
+                      </Txt>
+                      <Txt size={10} color={COLORS.muted} style={{ marginRight: 3 }}>
+                        ج.م
+                      </Txt>
+                    </View>
+                  ) : null}
+
+                  <View style={styles.offerRow}>
+                    <Pressable
+                      onPress={() => offer(ride)}
+                      disabled={busyId === ride.id}
+                      style={[styles.acceptBtn, { flex: 0, paddingHorizontal: SPACE.lg }, busyId === ride.id && { opacity: 0.6 }]}
+                      accessibilityLabel="ابعت سعرك"
+                    >
+                      {busyId === ride.id ? (
+                        <ActivityIndicator color="#FFFFFF" />
+                      ) : (
+                        <Txt size={13} weight="bold" color="#FFFFFF">
+                          {mine ? 'عدّل سعرك' : 'ابعت سعرك'}
+                        </Txt>
+                      )}
+                    </Pressable>
+                    <TextInput
+                      value={drafts[ride.id] ?? (mine ? String(mine) : '')}
+                      onChangeText={(text) =>
+                        setDrafts((current) => ({
+                          ...current,
+                          [ride.id]: text.replace(/[^0-9]/g, '').slice(0, 4),
+                        }))
+                      }
+                      keyboardType="number-pad"
+                      placeholder="سعرك"
+                      placeholderTextColor={COLORS.faint}
+                      style={styles.offerInput}
+                      accessibilityLabel="سعرك"
+                    />
+                  </View>
+
+                  {mine ? (
+                    <Txt size={11} color={COLORS.orange} style={{ marginTop: SPACE.xs }} align="right">
+                      عرضك الحالي {mine} ج.م — مستني رد الزبون
+                    </Txt>
+                  ) : null}
                 </View>
               );
             })}
@@ -496,6 +580,41 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   requestMeta: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: SPACE.sm },
+  suggestedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: SPACE.sm,
+    paddingTop: SPACE.sm,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.line,
+    gap: 6,
+  },
+  acceptSmall: {
+    paddingHorizontal: SPACE.md,
+    height: 32,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  offerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.sm,
+    marginTop: SPACE.sm,
+  },
+  offerInput: {
+    flex: 1,
+    height: 40,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    backgroundColor: COLORS.raised,
+    color: COLORS.ink,
+    textAlign: 'center',
+    fontSize: 15,
+    fontWeight: '700',
+  },
   acceptBtn: {
     marginTop: SPACE.md,
     height: 44,

@@ -79,7 +79,7 @@ export default function MyRides() {
                       </Txt>
                     </View>
                     <Txt size={15} weight="bold" color={COLORS.ink}>
-                      {ride.final_price || ride.offered_price || 0} ج.م
+                      {ride.final_price ? `${ride.final_price} ج.م` : 'بالاتفاق'}
                     </Txt>
                   </View>
 

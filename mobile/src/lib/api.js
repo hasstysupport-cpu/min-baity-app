@@ -161,7 +161,9 @@ export function deliveryFeeForZone(zone) {
 
 // --- rides -----------------------------------------------------------------
 
-export async function createRide({ customerId, vehicle, pickup, drop, offeredPrice }) {
+// The rider may suggest a price of his own when he sends the request. It is his
+// number, not the platform's: nothing here computes or defaults a fare.
+export async function createRide({ customerId, vehicle, pickup, drop, suggestedPrice }) {
   return run(
     supabase
       .from('rides')
@@ -174,7 +176,7 @@ export async function createRide({ customerId, vehicle, pickup, drop, offeredPri
         drop_lat: drop.lat,
         drop_lng: drop.lng,
         drop_text: drop.text || null,
-        offered_price: offeredPrice,
+        offered_price: Number(suggestedPrice) > 0 ? Number(suggestedPrice) : 0,
         status: 'requested',
       })
       .select()
@@ -490,6 +492,40 @@ export function getDriverCompletedToday(providerId, sinceIso) {
   );
 }
 
+// The rider changes his own suggested price while the ride is still open, which
+// is one half of the negotiation.
+export function suggestRidePrice(rideId, price) {
+  return run(
+    supabase
+      .from('rides')
+      .update({ offered_price: Number(price) > 0 ? Number(price) : 0 })
+      .eq('id', rideId)
+      .eq('status', 'requested')
+      .select()
+      .maybeSingle(),
+  );
+}
+
+// The other half: a driver names his own number, or replaces an earlier one.
+export function sendRideOffer(rideId, driverId, price, etaMin = 5) {
+  return run(
+    supabase
+      .from('ride_offers')
+      .upsert(
+        { ride_id: rideId, driver_id: driverId, price: Number(price), eta_min: etaMin },
+        { onConflict: 'ride_id,driver_id' },
+      )
+      .select()
+      .maybeSingle(),
+  );
+}
+
+export function getMyOffers(driverId) {
+  return run(supabase.from('ride_offers').select('ride_id, price').eq('driver_id', driverId));
+}
+
+// A driver taking the rider's own suggested number. The platform adds nothing
+// to it and keeps none of it.
 export function acceptRideAsDriver(rideId, providerId, price) {
   return run(
     supabase
