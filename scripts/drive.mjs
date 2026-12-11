@@ -542,16 +542,29 @@ function prepareGallery() {
 // first tile is a coordinate. If the picker does not come back, the note says
 // so instead of the run pretending the picture was attached.
 function pickFirstPhoto() {
-  const size = adb(['shell', 'wm', 'size'], { allowFail: true }).match(/(\d+)x(\d+)/);
-  const width = size ? Number(size[1]) : 390;
-  const height = size ? Number(size[2]) : 844;
-  sleep(2500);
-  adb(['shell', 'input', 'tap', String(Math.round(width * 0.17)), String(Math.round(height * 0.3))]);
+  sleep(2800);
+  // The picker is a grid of image tiles with no labels to tap by text, so the
+  // tile is found by its class and tapped at its centre. A blind coordinate
+  // tap missed every time on the first pass.
+  const nodes = uiNodes();
+  const tiles = nodes
+    .filter((node) => /ImageView|ImageButton/.test(node.cls) && node.area > 4000 && node.y1 > 150)
+    .sort((a, b) => a.y1 - b.y1 || a.x1 - b.x1);
+  if (tiles.length) {
+    adb(['shell', 'input', 'tap', String(tiles[0].x), String(tiles[0].y)]);
+    note(`picked the first image tile at ${tiles[0].x},${tiles[0].y} of ${tiles.length}`);
+  } else {
+    const size = adb(['shell', 'wm', 'size'], { allowFail: true }).match(/(\d+)x(\d+)/);
+    const width = size ? Number(size[1]) : 390;
+    const height = size ? Number(size[2]) : 844;
+    adb(['shell', 'input', 'tap', String(Math.round(width * 0.17)), String(Math.round(height * 0.22))]);
+    note('no image tile found, tapped a coordinate instead');
+  }
   sleep(2500);
   // Some builds put a confirm button on the picker even in single select.
   tapText('Done', { optional: true });
   tapText('إضافة', { optional: true });
-  sleep(1200);
+  sleep(1500);
 }
 
 function driverSignupFlow() {
@@ -566,20 +579,20 @@ function driverSignupFlow() {
   }
   shot('26-driver-register');
 
-  // Name and phone come prefilled from the account; the plate is the one field
-  // the app has never seen.
-  const emptyField = uiNodes()
-    .filter((node) => node.cls.includes('EditText'))
-    .find((node) => !node.text || !node.text.trim());
-  if (emptyField) {
-    adb(['shell', 'input', 'tap', String(emptyField.x), String(emptyField.y)]);
+  // Name and phone come prefilled from the account; the plate is the third
+  // field and the only one the app has never seen. A placeholder counts as text
+  // to uiautomator, so the field is found by position, not by being empty.
+  const fields = uiNodes().filter((node) => node.cls.includes('EditText'));
+  const plateField = fields[2];
+  if (plateField) {
+    adb(['shell', 'input', 'tap', String(plateField.x), String(plateField.y)]);
     sleep(500);
     adb(['shell', 'input', 'text', '3245']);
     sleep(500);
     hideKeyboard();
-    note('typed the plate');
+    note(`typed the plate into field 2 of ${fields.length}`);
   } else {
-    note('no empty field for the plate');
+    note(`no plate field (found ${fields.length} fields)`);
   }
 
   for (const [label, shotName] of [
@@ -595,12 +608,25 @@ function driverSignupFlow() {
     }
   }
 
-  tapText('أوافق على شروط', { label: 'accept-terms', optional: true });
-  sleep(800);
+  // The checkbox draws an icon, not text, so a "did the screen change" check is
+  // blind to it: tap it directly and carry on.
+  const terms = target('أوافق على شروط');
+  if (terms) {
+    adb(['shell', 'input', 'tap', String(terms.x), String(terms.y)]);
+    note('tapped the terms row');
+    sleep(800);
+  } else {
+    note('terms row not found');
+  }
   shot('26e-register-filled');
 
+  if (!tapText('ابعت الطلب', { label: 'submit-driver', optional: true })) {
+    adb(['shell', 'input', 'swipe', '195', '700', '195', '250', '300']);
+    sleep(1200);
+  }
   if (!tapText('ابعت الطلب', { label: 'submit-driver' })) {
-    note('submit button not found');
+    note('submit button not found after scrolling');
+    shot('26f-submit-missing');
     return;
   }
   const pending = waitForText('تحت المراجعة', 25000);
