@@ -185,17 +185,21 @@ export default function DriverTrip() {
 
   return (
     <View style={styles.root}>
-      <View style={{ height: 320 }}>
-        <LiveMap
-          height={320}
-          markers={markers}
-          route={routeInfo.points}
-          routeEnds={false}
-          fit={markers}
-          center={myPoint || { lat: ride.pickup_lat, lng: ride.pickup_lng }}
-          zoom={15}
-          interactive={false}
-        />
+      {/* The map runs under the status bar, so the bar sits on its own black
+          strip the way it does on the customer's ride screen. */}
+      <View style={{ height: 320 + insets.top, backgroundColor: COLORS.bg }}>
+        <View style={{ marginTop: insets.top, flex: 1 }}>
+          <LiveMap
+            height={320}
+            markers={markers}
+            route={routeInfo.points}
+            routeEnds={false}
+            fit={markers}
+            center={myPoint || { lat: ride.pickup_lat, lng: ride.pickup_lng }}
+            zoom={15}
+            interactive={false}
+          />
+        </View>
         <Pressable onPress={() => router.replace('/driver')} style={[styles.back, { top: insets.top + SPACE.sm }]}>
           <Icon name="chevron-forward" size={20} color={COLORS.ink} />
         </Pressable>

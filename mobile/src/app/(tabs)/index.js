@@ -17,7 +17,6 @@ import { getMyRides } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { COLORS, FUWWAH, RADIUS, SPACE, VEHICLES } from '../../lib/constants';
 import { formatTime, haversineKm } from '../../lib/format';
-import { fetchRoute } from '../../lib/route';
 import { useNearbyDrivers } from '../../lib/useNearbyDrivers';
 
 const LOGO = require('../../../assets/images/logo.png');
@@ -37,7 +36,6 @@ export default function HomeScreen() {
   const { profile } = useAuth();
 
   const [rides, setRides] = useState([]);
-  const [homeRoute, setHomeRoute] = useState([]);
   const [tappedDriver, setTappedDriver] = useState(null);
 
   const { markers } = useNearbyDrivers();
@@ -74,30 +72,6 @@ export default function HomeScreen() {
     return best ? best.marker : null;
   }, [markers]);
 
-  // Real road route from that captain to the town centre, rounded to about a
-  // hundred metres so a moving captain does not hammer the routing server.
-  const routeFrom = useMemo(
-    () =>
-      nearestDriver && typeof nearestDriver.lat === 'number'
-        ? { lat: Number(nearestDriver.lat.toFixed(3)), lng: Number(nearestDriver.lng.toFixed(3)) }
-        : null,
-    [nearestDriver?.lat, nearestDriver?.lng],
-  );
-
-  useEffect(() => {
-    if (!routeFrom) {
-      setHomeRoute([]);
-      return undefined;
-    }
-    let cancelled = false;
-    fetchRoute(routeFrom, { lat: FUWWAH.lat, lng: FUWWAH.lng }).then((result) => {
-      if (!cancelled) setHomeRoute(result.points);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [routeFrom?.lat, routeFrom?.lng]);
-
   return (
     <View style={styles.root}>
       <ScrollView
@@ -127,7 +101,6 @@ export default function HomeScreen() {
           <LiveMap
             height={392}
             markers={markers}
-            route={homeRoute}
             fit={[]}
             center={FUWWAH}
             zoom={14.8}

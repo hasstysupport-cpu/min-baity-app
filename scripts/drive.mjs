@@ -343,10 +343,12 @@ function driverFlow() {
     waitForText('استلم المشوار', 20000);
   }
   if (tapText('استلم المشوار', { label: 'accept-ride', optional: true })) {
-    sleep(5000);
+    // The trip map loads its own tiles; give them time before the shot instead
+    // of photographing a blank canvas.
+    sleep(12000);
     shot('24-driver-trip');
     tapText('وصلت للعميل', { label: 'trip-arriving', optional: true });
-    sleep(4000);
+    sleep(8000);
     shot('25-driver-arrived');
   } else {
     note('no open request reached the driver screen');

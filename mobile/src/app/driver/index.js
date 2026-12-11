@@ -156,16 +156,24 @@ export default function DriverHome() {
       return;
     }
     // A fix that never lands used to leave the switch dead with no message at
-    // all, so give it a deadline and say something when it misses.
-    let position;
+    // all. Take the last known position when the device has one, and give the
+    // live fix a deadline so a dead GPS provider cannot hang the switch.
+    let position = null;
     try {
-      position = await Promise.race([
-        Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('location timeout')), 15000)),
-      ]);
+      position = await Location.getLastKnownPositionAsync();
     } catch {
-      setError('مش لاقي موقعك دلوقتي. اتأكد إن الموقع مفتوح في الموبايل وجرب تاني');
-      return;
+      position = null;
+    }
+    if (!position) {
+      try {
+        position = await Promise.race([
+          Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
+          new Promise((_, reject) => setTimeout(() => reject(new Error('location timeout')), 15000)),
+        ]);
+      } catch {
+        setError('مش لاقي موقعك دلوقتي. اتأكد إن الموقع مفتوح في الموبايل وجرب تاني');
+        return;
+      }
     }
     const point = { lat: position.coords.latitude, lng: position.coords.longitude };
     setMyPoint(point);
