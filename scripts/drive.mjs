@@ -303,7 +303,11 @@ function driverFlow() {
   shot('22-driver-home');
   note(alive() ? 'driver signed in' : 'app DIED signing in as the driver');
 
-  // A position inside Fuwwah, so going online publishes a real point.
+  // A position inside Fuwwah, so going online publishes a real point. Location
+  // services are off on a fresh emulator image, and with them off the app's
+  // getCurrentPositionAsync never resolves and the switch does nothing.
+  adb(['shell', 'cmd', 'location', 'set-location-enabled', 'true'], { allowFail: true });
+  adb(['shell', 'settings', 'put', 'secure', 'location_mode', '3'], { allowFail: true });
   adb(['emu', 'geo', 'fix', '30.5488', '31.2049'], { allowFail: true });
   sleep(2000);
 
