@@ -242,6 +242,8 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
     // If nothing at all has painted after 12s, the WebView is not going to show
     // this map; the raster fallback is better than a spinner over a blank card.
     '  var rendered = false;',
+    '  var frames = 0;',
+    '  (function tick(){ frames++; requestAnimationFrame(tick); })();',
     '  map.on("render", function(){ rendered = true; });',
     '  setTimeout(function(){ if (!rendered) fail("nothing rendered"); }, 12000);',
     // A map that paints its pins but never finishes loading the basemap is
@@ -253,12 +255,12 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
     // leaves MapLibre with a canvas that never draws a tile even though its
     // markers and controls are in the DOM. Nudge the size a few times early on
     // and report what the map actually has, so a blank card is diagnosable.
-    '  [600, 1600, 3200, 6000].forEach(function(ms){',
+    '  [600, 1600, 3200, 6000, 10000].forEach(function(ms){',
     '    setTimeout(function(){',
     '      try {',
     '        var el = document.getElementById("map");',
     '        map.resize();',
-    '        if (ms === 6000) {',
+    '        if (ms === 6000 || ms === 10000) {',
     '          var cv = map.getCanvas();',
     '          var gl = map.painter && map.painter.context ? map.painter.context.gl : null;',
     '          post({type: "diag", w: el ? el.clientWidth : -1, h: el ? el.clientHeight : -1,',
@@ -267,7 +269,8 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
     '            routePts: lastRoute ? lastRoute.length : -1, line: !!map.getLayer("route-line"),',
     '            canvas: [cv ? cv.width : -1, cv ? cv.height : -1],',
     '            cssBox: [cv ? cv.clientWidth : -1, cv ? cv.clientHeight : -1],',
-    '            lost: gl && gl.isContextLost ? gl.isContextLost() : "nogl"});',
+    '            lost: gl && gl.isContextLost ? gl.isContextLost() : "nogl",',
+    '            frames: frames, rendered: rendered});',
     // A canvas that has a size but never drew can usually be kicked by asking
     // for a frame again; it costs nothing when the map is already painting.
     '          if (cv && cv.width > 0) { map.triggerRepaint(); setTimeout(function(){ map.triggerRepaint(); }, 400); }',
