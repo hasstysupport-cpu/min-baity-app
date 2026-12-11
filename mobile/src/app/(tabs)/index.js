@@ -128,9 +128,9 @@ export default function HomeScreen() {
             height={392}
             markers={markers}
             route={homeRoute}
-            fit={[...markers, { id: 'home-origin', ...FUWWAH }]}
+            fit={[]}
             center={FUWWAH}
-            zoom={14}
+            zoom={14.8}
             interactive={false}
             style={styles.map}
             onMarkerTap={(marker) => setTappedDriver(marker)}

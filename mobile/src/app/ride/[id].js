@@ -152,7 +152,10 @@ export default function RideScreen() {
   // The map is the top of the screen and the sheet owns everything below it, so
   // the screen is full at every status instead of leaving black space.
   const mapHeight = Math.max(300, Math.round(windowHeight * 0.44));
-  const statusLabel = STEPS[Math.max(0, stepIndex)]?.label || 'المشوار';
+  const statusLabel =
+    ride.status === 'cancelled'
+      ? 'المشوار اتلغى'
+      : STEPS[Math.max(0, stepIndex)]?.label || 'المشوار';
   const statusLine = {
     requested: 'بندور على أقرب سواق ليك',
     accepted: 'السواق قبل المشوار وهو في السكة عليك',
@@ -164,7 +167,8 @@ export default function RideScreen() {
 
   return (
     <View style={styles.root}>
-      <View style={{ height: mapHeight }}>
+      <View style={{ height: mapHeight + insets.top, backgroundColor: COLORS.bg }}>
+        <View style={{ marginTop: insets.top, flex: 1 }}>
         <LiveMap
           height={mapHeight}
           markers={markers}
@@ -179,6 +183,8 @@ export default function RideScreen() {
         <Pressable onPress={() => router.replace('/')} style={[styles.back, { top: insets.top + SPACE.sm }]}>
           <Icon name="chevron-forward" size={20} color={COLORS.ink} />
         </Pressable>
+
+        </View>
 
         {routeInfo.points.length > 1 ? (
           <View style={styles.routePill}>
