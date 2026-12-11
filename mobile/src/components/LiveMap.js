@@ -249,7 +249,21 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
     // style has not gone idle with its tiles in 10s, hand over to the fallback.
     '  var idled = false;',
     '  map.on("idle", function(){ idled = true; });',
-    '  setTimeout(function(){ if (!idled) fail("basemap never loaded"); }, 10000);',
+    // A WebView can hand the page a zero height for its first layout pass, which
+    // leaves MapLibre with a canvas that never draws a tile even though its
+    // markers and controls are in the DOM. Nudge the size a few times early on
+    // and report what the map actually has, so a blank card is diagnosable.
+    '  [600, 1600, 3200, 6000].forEach(function(ms){',
+    '    setTimeout(function(){',
+    '      try {',
+    '        var el = document.getElementById("map");',
+    '        map.resize();',
+    '        if (ms === 6000) post({type: "diag", w: el ? el.clientWidth : -1, h: el ? el.clientHeight : -1,',
+    '          zoom: Math.round(map.getZoom() * 100) / 100, loaded: map.loaded(), idled: idled});',
+    '      } catch (e) {}',
+    '    }, ms);',
+    '  });',
+    '  setTimeout(function(){ if (!idled) fail("basemap never loaded"); }, 14000);',
     '  map.on("click", function(e){ post({type: "tap", lat: e.lngLat.lat, lng: e.lngLat.lng}); });',
     '} else if (!failed) { fail("maplibre missing"); }',
     'function onMessage(event){',
@@ -431,6 +445,8 @@ export default function LiveMap({
             setReady(false);
             setEngine('leaflet');
           }
+          if (payload.type === 'diag') console.log('[map diag]', JSON.stringify(payload));
+          if (payload.type === 'failed') console.log('[map failed]', payload.reason);
           if (payload.type === 'tap' && onTap) onTap({ lat: payload.lat, lng: payload.lng });
           if (payload.type === 'markerTap' && onMarkerTap) {
             onMarkerTap({ id: payload.id, label: payload.label, kind: payload.kind });

@@ -360,8 +360,14 @@ function driverFlow() {
   if (tapText('استلم المشوار', { label: 'accept-ride', optional: true })) {
     // The trip map loads its own tiles; give them time before the shot instead
     // of photographing a blank canvas.
-    sleep(12000);
+    sleep(14000);
     shot('24-driver-trip');
+    // The map posts its own size, zoom and load state; keep that where the
+    // screenshots live so a blank map can be explained rather than guessed at.
+    try {
+      const log = adb(['logcat', '-d', '-s', 'ReactNativeJS:V'], { allowFail: true });
+      writeFileSync(`${OUT}/map-log-trip.txt`, log);
+    } catch {}
     tapText('وصلت للعميل', { label: 'trip-arriving', optional: true });
     sleep(8000);
     shot('25-driver-arrived');
@@ -403,8 +409,12 @@ function rideFlow() {
   }
   const tracking = waitForText('بندور على سواق', 20000);
   note(tracking ? 'ride tracking screen is up' : 'ride tracking screen never appeared');
-  sleep(1500);
+  sleep(2500);
   shot('17-ride-tracking');
+  try {
+    const log = adb(['logcat', '-d', '-s', 'ReactNativeJS:V'], { allowFail: true });
+    writeFileSync(`${OUT}/map-log-ride.txt`, log);
+  } catch {}
   note(alive() ? 'app still running after requesting the ride' : 'app DIED requesting the ride');
 }
 
