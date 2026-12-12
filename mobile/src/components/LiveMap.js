@@ -209,7 +209,7 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
     '      .map(function(p){ return [p.lng, p.lat]; });',
     '    if (!routeReady) { pendingRoute = {points: points, ends: ends}; return; }',
     '    map.getSource("route").setData({type: "Feature", properties: {}, geometry: {type: "LineString", coordinates: coords.length > 1 ? coords : []}});',
-    '    lastRoute = coords.length > 1 ? coords : null;',
+    '    lastRoute = coords.length > 1 ? coords : null; reportFeatures();',
     '    if (lastFit) applyFit();',
     '    if (ends && coords.length > 1) {',
     '      putPin("__start", "pickup", coords[0]);',
@@ -286,8 +286,11 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
     '    Object.keys(pins).forEach(function(id){',
     '      if (!seen[id] && id.indexOf("__") !== 0) removePin(id);',
     '    });',
+    '    reportFeatures();',
     '  }',
     '  var lastFit = null; var lastRoute = null;',
+    '  function reportFeatures(){ post({type:"features", engine:"maplibre", zoom:map.getZoom(), pins:Object.keys(pins).length, vehicles:document.querySelectorAll("img.veh").length, headings:Array.from(document.querySelectorAll(".vehpin .ring")).filter(function(r){return r.style.display!=="none";}).length, routePts:lastRoute ? lastRoute.length : 0}); }',
+    '  map.on("zoomend", reportFeatures);',
     // The pins alone are not enough: a road route can swing far outside the box
     // around its two ends, so the camera has to hold the whole line.
     '  function applyFit(){',
@@ -434,7 +437,8 @@ function buildLeafletHtml({ lat, lng, zoom, interactive }) {
     '  {maxZoom: 16, attribution: \'&copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors\'}).addTo(map);',
     'var pins = {}; var routeCase = null, routeLine = null; var routePoints = [], fitPoints = [];',
     'var VEHICLE_IMG = ' + JSON.stringify(VEHICLE_MARKER) + ';',
-    'map.on("zoomend",function(){ Object.keys(pins).forEach(function(id){var m=pins[id], d=m._data;if (d && d.type==="driver") m.setIcon(pinIcon(d.type,d.heading,d.vehicle));}); });',
+    'function reportFeatures(){ post({type:"features",engine:"leaflet",zoom:map.getZoom(),pins:Object.keys(pins).length,vehicles:document.querySelectorAll("img.veh").length,headings:Array.from(document.querySelectorAll(".vehpin .ring")).filter(function(r){return r.style.display!=="none";}).length,routePts:routePoints.length}); }',
+    'map.on("zoomend",function(){ Object.keys(pins).forEach(function(id){var m=pins[id], d=m._data;if (d && d.type==="driver") m.setIcon(pinIcon(d.type,d.heading,d.vehicle));}); reportFeatures(); });',
     'var DROP_HTML = ' + JSON.stringify(DROP_HTML) + ';',
     'function pinIcon(type, heading, vehicle){',
     '  if (type === "drop") return L.divIcon({className:"", iconSize:[30,30], iconAnchor:[15,28],',
@@ -464,6 +468,7 @@ function buildLeafletHtml({ lat, lng, zoom, interactive }) {
     '    marker._data=m; pins[m.id] = marker;',
     '  });',
     '  Object.keys(pins).forEach(function(id){ if (!seen[id]) { map.removeLayer(pins[id]); delete pins[id]; } });',
+    '  reportFeatures();',
     '}',
     'function setRoute(points, ends){',
     '  var latlngs = (points || []).filter(function(p){ return p && typeof p.lat === "number" && typeof p.lng === "number"; })',
@@ -478,7 +483,7 @@ function buildLeafletHtml({ lat, lng, zoom, interactive }) {
     '  else routeCase.setLatLngs(latlngs);',
     '  if (!routeLine) routeLine = L.polyline(latlngs, {color:"#B0131A", weight:6, opacity:.98, lineCap:"round", lineJoin:"round", interactive:false}).addTo(map);',
     '  else routeLine.setLatLngs(latlngs);',
-    '  routeCase.bringToBack(); if(fitPoints.length) applyFit();',
+    '  routeCase.bringToBack(); if(fitPoints.length) applyFit(); reportFeatures();',
     '}',
     'function fitTo(points){',
     '  var list = (points || []).filter(function(p){ return p && typeof p.lat === "number" && typeof p.lng === "number"; });',
@@ -540,6 +545,14 @@ export default function LiveMap({
   };
 
   const initialCamera = useRef({lat:center.lat, lng:center.lng, zoom});
+  const [features, setFeatures] = useState(null);
+  // The heading the driver marker was handed, shown in the QA line so a device
+  // capture can be pinned to one fixture sample instead of guessed from timing.
+  const driverHeading = (() => {
+    const driver = markers.find((marker) => marker && marker.type === 'driver');
+    const value = driver && driver.heading;
+    return typeof value === 'number' && isFinite(value) ? `hd${Math.round(value)}` : 'hdnull';
+  })();
   const html = useMemo(
     () =>
       engine === 'maplibre'
@@ -617,6 +630,7 @@ export default function LiveMap({
             return;
           }
           if (payload.type === 'ready') setReady(true);
+          if (payload.type === 'features') setFeatures(payload);
           // No WebGL in this WebView: fall back to the raster map rather than
           // show a black rectangle to the person holding the phone.
           if (payload.type === 'failed' && engine === 'maplibre') {
@@ -634,6 +648,9 @@ export default function LiveMap({
           }
         }}
       />
+      <View pointerEvents="none" style={{position:'absolute',bottom:3,left:4,backgroundColor:'#121212'}}>
+        <Txt size={9} color="#ffffff">{ready ? (features ? `QA ${features.engine} z${features.zoom.toFixed(1)} p${features.pins} v${features.vehicles} h${features.headings} r${features.routePts} ${driverHeading}` : `QA ${engine} ready`) : `QA ${engine} loading`}</Txt>
+      </View>
       {!ready ? (
         <View style={styles.overlay} pointerEvents="none">
           <ActivityIndicator color={COLORS.accent} />
