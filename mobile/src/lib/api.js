@@ -594,7 +594,9 @@ export function getMyDriverProvider(userId) {
   return run(
     supabase
       .from('providers')
-      .select('id, owner_id, name, type, status, vehicle_type, phone, is_bot')
+      // plate and submitted_at are what the driver's own account screen shows;
+      // without them the screen said 'من غير نمرة' on a row that had one.
+      .select('id, owner_id, name, full_name, type, status, vehicle_type, plate, phone, submitted_at, is_bot')
       .eq('owner_id', userId)
       .eq('type', 'driver')
       .maybeSingle(),

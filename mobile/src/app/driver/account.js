@@ -25,6 +25,14 @@ import { formatDate, formatTime, money } from '../../lib/format';
 
 const DOC_LABEL = { id_card: 'بطاقتك', selfie: 'صورة السيلفي', vehicle: 'صورة العربية' };
 
+// The vehicle is stored by id; the screen speaks Arabic.
+const VEHICLE_LABEL = {
+  tuktuk: 'توك توك',
+  car: 'عربية',
+  motorcycle: 'موتوسيكل',
+  bicycle: 'عجلة',
+};
+
 const STATE = {
   pending: { title: 'طلبك تحت المراجعة', hint: 'أول ما الإدارة تعتمده هتقدر تفتح وضع السواق وتستلم مشاوير', tone: COLORS.warn, icon: 'time-outline' },
   approved: { title: 'حسابك متفعّل', hint: 'تقدر تفتح وضع السواق وتستلم مشاوير دلوقتي', tone: COLORS.ok, icon: 'shield-checkmark' },
@@ -167,7 +175,7 @@ export default function DriverAccount() {
           </View>
           <View style={styles.stateMeta}>
             <Txt size={11} color={COLORS.faint}>
-              {provider.vehicle_type || '—'} · {provider.plate || 'من غير نمرة'}
+              {VEHICLE_LABEL[provider.vehicle_type] || provider.vehicle_type || '—'} · {provider.plate || 'من غير نمرة'}
             </Txt>
             {provider.submitted_at ? (
               <Txt size={11} color={COLORS.faint}>
