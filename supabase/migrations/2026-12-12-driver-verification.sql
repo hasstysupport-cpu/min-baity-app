@@ -99,6 +99,20 @@ begin
   if public.is_admin() or coalesce(auth.role(), '') = 'service_role' then
     return new;
   end if;
+
+  -- A driver may put his own account back in the queue after a picture came
+  -- back. That is the whole re-upload loop: rejected -> pending, never approved.
+  if old.owner_id = auth.uid()
+     and new.status = 'pending'
+     and old.status in ('pending', 'rejected') then
+    new.status := 'pending';
+    new.reject_reason := null;
+    new.verified := old.verified;
+    new.verified_at := old.verified_at;
+    new.verified_by := old.verified_by;
+    return new;
+  end if;
+
   new.status := old.status;
   new.reject_reason := old.reject_reason;
   new.verified := old.verified;

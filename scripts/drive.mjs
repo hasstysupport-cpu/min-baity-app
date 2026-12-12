@@ -574,11 +574,17 @@ function pickFirstPhoto() {
 // Which of the three pictures the screen says are attached. Read from the
 // screen itself, so the walk only submits when the app agrees all three landed.
 function attachedPictures() {
-  const text = uiNodes().map((node) => node.text || '').join('|');
+  // uiautomator flattens the row into "label, hint" on some builds and into two
+  // nodes on others, so match on the label followed by the attached hint rather
+  // than on one exact string.
+  const text = uiNodes()
+    .map((node) => node.text || '')
+    .join('|');
+  const attached = (label) => new RegExp(`${label}[,|]\\s*اترفعت`).test(text);
   return {
-    idCard: text.includes('بطاقتك, اترفعت') || text.includes('بطاقتك|اترفعت'),
-    selfie: text.includes('صورة سيلفي, اترفعت'),
-    vehicle: text.includes('صورة العربية, اترفعت'),
+    idCard: attached('بطاقتك'),
+    selfie: attached('صورة سيلفي'),
+    vehicle: attached('صورة العربية'),
   };
 }
 
