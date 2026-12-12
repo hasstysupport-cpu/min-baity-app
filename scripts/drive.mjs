@@ -722,7 +722,8 @@ function typeField(placeholder, value) {
 
 function driverSignupFlow() {
   note('--- fresh synthetic driver signup ---');
-  if (!tapText('استلم مشاوير', { label: 'select-driver-signup' })) throw new Error('Driver login choice did not activate');
+  // Selection changes the radio state and color, not the visible text.
+  if (!tapNode(scrollTo(() => target('استلم مشاوير')))) throw new Error('Driver login choice not found');
   if (!tapNode(scrollTo(() => target('معندكش حساب؟ سجّل')))) throw new Error('Signup link did not open');
   if (!waitForText('حساب سواق جديد')) throw new Error('Fresh driver registration did not open');
   const password = randomBytes(18).toString('hex');
