@@ -1,5 +1,5 @@
 import { useFonts } from 'expo-font';
-import { Stack, useRouter, useSegments } from 'expo-router';
+import { Stack, useGlobalSearchParams, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
@@ -21,6 +21,7 @@ function RootNavigator({ rtlNeedsRestart }) {
   const insets = useSafeAreaInsets();
   const { session, profile, loading, isDriver } = useAuth();
   const segments = useSegments();
+  const { role: requestedRole } = useGlobalSearchParams();
   const router = useRouter();
 
   // null until the device has been read, then true/false.
@@ -48,7 +49,8 @@ function RootNavigator({ rtlNeedsRestart }) {
     }
 
     if (session && inAuthGroup) {
-      router.replace(profile?.role === 'driver' ? '/driver' : '/');
+      const startingApplication = segments[1] === 'register' && requestedRole === 'driver';
+      router.replace(startingApplication ? '/driver/register' : profile?.role === 'driver' ? '/driver' : '/');
       return;
     }
 
@@ -64,7 +66,7 @@ function RootNavigator({ rtlNeedsRestart }) {
       // him straight back to the customer home when he tapped "open driver mode".
       if (!isDriver && driverOnly) router.replace('/');
     }
-  }, [session, profile, isDriver, loading, consented, segments, router]);
+  }, [session, profile, isDriver, loading, consented, segments, requestedRole, router]);
 
   // The half second between the splash and the first screen shows the mark
   // rather than the word "لحظة" alone: it is the first thing a new user sees,

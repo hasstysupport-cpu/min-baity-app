@@ -1,4 +1,4 @@
-import { Link, useLocalSearchParams, useRouter } from 'expo-router';
+import { Link, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 
@@ -6,12 +6,10 @@ import Button from '../../components/Button';
 import Field from '../../components/Field';
 import { ErrorNote, Txt } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
-import { supabase } from '../../lib/supabase';
 import { COLORS, EGYPT_PHONE, MIN_PASSWORD, SPACE } from '../../lib/constants';
 
 export default function RegisterScreen() {
   const { signUp } = useAuth();
-  const router = useRouter();
   const params = useLocalSearchParams();
   const asDriver = params.role === 'driver';
 
@@ -48,31 +46,9 @@ export default function RegisterScreen() {
     try {
       const result = await signUp(phone.trim(), password, fullName.trim());
 
-      if (result?.session) {
-        // A driver account needs two more rows before the app can use it: the
-        // driver role on the profile, and a provider row of type driver that the
-        // ride policies check. It starts pending until an admin approves it.
-        if (asDriver) {
-          await supabase.from('profiles').update({ role: 'driver' }).eq('id', result.session.user.id);
-          await supabase.from('providers').insert({
-            owner_id: result.session.user.id,
-            type: 'driver',
-            name: fullName.trim(),
-            phone: phone.trim(),
-            status: 'pending',
-            vehicle_type: 'tuktuk',
-            base_price: 15,
-            is_bot: false,
-          });
-          // No self-approval. A driver stays pending until an admin reviews the
-          // four documents; this used to call approve_my_driver_profile() right
-          // after creating the row, which skipped the panel's review entirely.
-          router.replace('/driver/account');
-          return;
-        }
-        router.replace('/');
-        return;
-      }
+      // The root handles the signed-in redirect. Driver signup goes straight
+      // to the application form without creating a provider before submit.
+      if (result?.session) return;
 
       setNote('الحساب اتعمل. لو مطلوب تأكيد إيميل، اقفل الخيار من إعدادات Supabase وبعدها سجّل دخول');
     } catch (caught) {

@@ -1,6 +1,6 @@
 // التسجيل كسواق — the whole application in one screen, because a driver on a
 // phone in Fuwwah should not have to guess how many steps are left: his details,
-// his vehicle, his three pictures, and the terms, then he sends it and waits.
+// his vehicle, his four pictures, and the terms, then he sends it and waits.
 //
 // Until an admin approves him the account exists but the dashboard stays shut:
 // going online and taking a ride both need status = 'approved', and the database
@@ -33,8 +33,8 @@ export default function DriverRegister() {
   const insets = useSafeAreaInsets();
   const { user, profile, refreshProfile } = useAuth();
 
-  const [fullName, setFullName] = useState(profile?.full_name || '');
-  const [phone, setPhone] = useState(profile?.phone || '');
+  const [fullName, setFullName] = useState(profile?.full_name || user?.user_metadata?.full_name || '');
+  const [phone, setPhone] = useState(profile?.phone || user?.user_metadata?.phone || '');
   const [vehicle, setVehicle] = useState('tuktuk');
   const [plate, setPlate] = useState('');
   const [idNumber, setIdNumber] = useState('');

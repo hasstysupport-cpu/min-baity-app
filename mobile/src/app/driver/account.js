@@ -121,7 +121,7 @@ export default function DriverAccount() {
   }
 
   // No application yet: the account screen is the way in, not a dead end.
-  if (!provider) {
+  if (!provider || (provider.status === 'pending' && !provider.submitted_at && documents.length === 0)) {
     return (
       <View style={styles.root}>
         <View style={[styles.header, { paddingTop: insets.top + SPACE.sm }]}>
