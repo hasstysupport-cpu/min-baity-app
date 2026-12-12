@@ -15,10 +15,11 @@ const OUT = 'screens';
 // 'all' runs the whole walk. 'account-only' skips the sign-up so the same walk
 // can photograph the approved and the refused states after the database moved.
 const STAGE = process.env.DRIVE_STAGE || 'all';
-const PKG = 'app.minbaity.demo';
-const PHONE = '01000000001';
+if (STAGE !== 'fixture-only') throw new Error('Fixture branch permits only the synthetic walk');
+const PKG = 'app.minbaity.qa';
+const PHONE = '01000000671';
 const PASSWORD = 'Demo@1234';
-const DRIVER_PHONE = '01000000003';
+const DRIVER_PHONE = '01000000672';
 const DRIVER_PASSWORD = 'Driver@1234';
 
 mkdirSync(OUT, { recursive: true });
@@ -274,7 +275,7 @@ function back() {
 
 function deepLink(path, label) {
   note(`deep link fallback -> ${path}`);
-  adb(['shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', `minbaity://${path}`]);
+  adb(['shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', `flashqa://${path}`]);
   sleep(3500);
   if (!alive()) crashDump(`deeplink-${label}`);
 }
@@ -1425,6 +1426,60 @@ function tourFlow() {
   note(target('مفيش طلبات دلوقتي') ? 'the empty state is on screen' : 'the empty state did not show');
 }
 
+function fixturePass() {
+  const ride = '30000000-0000-4000-8000-000000000001';
+  const absent = '30000000-0000-4000-8000-000000000099';
+  const open = (path) => adb(['shell','am','start','-a','android.intent.action.VIEW','-d',`flashqa://${path}`]);
+  const requireText = (label, context) => {
+    if (!waitForText(label, 22000)) throw new Error(`${context}: expected ${label}`);
+    note(`${context}: ${label}`);
+  };
+  requireText('رايح فين النهاردة', 'rider home');
+  sleep(11000);
+  shot('qa01-rider-home');
+  open(`ride/${absent}`);
+  sleep(900);
+  shot('qa02-absent-loading');
+  requireText('المشوار مش موجود','missing ride');
+  shot('qa03-absent-result');
+  open('');
+  requireText('رايح فين النهاردة','returned home');
+  open(`ride/${ride}`);
+  sleep(900);
+  shot('qa04-ride-loading');
+  requireText('السواق جاي','loaded ride');
+  sleep(11000);
+  shot('qa05-tracking-1');
+  for (let i=2;i<=5;i+=1) {
+    sleep(20000);
+    requireText('السواق جاي','tracking stayed open');
+    shot(`qa05-tracking-${i}`);
+  }
+  freshLogin(DRIVER_PHONE, DRIVER_PASSWORD, 'synthetic customer with approved provider');
+  requireText('رايح فين النهاردة','customer-role approved driver arrives at home');
+  deepLink('driver/account','approved-provider-account');
+  requireText('افتح وضع السواق','approved driver entry');
+  shot('qa06-approved-provider');
+  tapText('افتح وضع السواق',{label:'fixture-driver-mode'});
+  requireText('اقفل الاستقبال','driver mode opened and loaded online state');
+  shot('qa07-driver-online');
+  tapText('اقفل الاستقبال',{label:'fixture-offline'});
+  requireText('قافل دلوقتي','fixture offline toggle');
+  shot('qa08-driver-offline');
+  adb(['shell','cmd','location','set-location-enabled','true'],{allowFail:true});
+  adb(['emu','geo','fix','30.54831','31.20546'],{allowFail:true});
+  const control=target('افتح الاستقبال');
+  if (!control) throw new Error('Driver online control missing');
+  adb(['shell','input','tap',String(control.x),String(control.y)]);
+  for(let i=0;i<6;i+=1){adb(['emu','geo','fix','30.54831','31.20546'],{allowFail:true});sleep(1200);}
+  if (waitForText('اقفل الاستقبال',20000)) note('Synthetic GPS online toggle returned to online');
+  else note('Synthetic GPS online toggle did not return to online');
+  shot('qa09-driver-online-result');
+  deepLink(`driver/trip/${ride}`,'synthetic-driver-trip');
+  sleep(15000);
+  shot('qa10-driver-trip');
+}
+
 function main() {
   const apk = execFileSync(
     'bash',
@@ -1477,110 +1532,14 @@ function main() {
   shot('03-home');
   note(alive() ? 'signed in, app running' : 'app DIED signing in');
 
-  adb(['shell', 'input', 'swipe', '195', '720', '195', '200', '300']);
-  sleep(1500);
-  shot('04-home-scrolled');
-
-  if (STAGE === 'rate') {
-    ratePass();
+  try {
+    fixturePass();
+  } finally {
+    const logcat=adb(['shell','logcat','-d','-v','time'],{allowFail:true});
+    writeFileSync(`${OUT}/diagnostics.txt`,logcat.split('\n').filter(x=>/\[fixture\]|\[map diag\]|rendered more hooks|AndroidRuntime/i.test(x)).join('\n'));
     writeFileSync(`${OUT}/NOTES.md`, `${notes.join('\n')}\n`);
-    log('screens:', readdirSync(OUT).filter((name) => name.endsWith('.png')).join(', '));
-    return;
   }
 
-  if (STAGE === 'ride-transitions') {
-    rideTransitionsPass();
-    writeFileSync(`${OUT}/NOTES.md`, `${notes.join('\n')}\n`);
-    log('screens:', readdirSync(OUT).filter((name) => name.endsWith('.png')).join(', '));
-    return;
-  }
-
-  if (STAGE === 'driver-signup') {
-    driverSignupFlow();
-    writeFileSync(`${OUT}/NOTES.md`, `${notes.join('\n')}\n`);
-    log('screens:', readdirSync(OUT).filter((name) => name.endsWith('.png')).join(', '));
-    return;
-  }
-
-  if (STAGE === 'driver-mode') {
-    driverModePass();
-    writeFileSync(`${OUT}/NOTES.md`, `${notes.join('\n')}\n`);
-    log('screens:', readdirSync(OUT).filter((name) => name.endsWith('.png')).join(', '));
-    return;
-  }
-
-  if (STAGE === 'marker') {
-    markerPass();
-    writeFileSync(`${OUT}/NOTES.md`, `${notes.join('\n')}\n`);
-    log('screens:', readdirSync(OUT).filter((name) => name.endsWith('.png')).join(', '));
-    return;
-  }
-
-  if (STAGE === 'customer-card') {
-    customerCardPass();
-    writeFileSync(`${OUT}/NOTES.md`, `${notes.join('\n')}\n`);
-    log('screens:', readdirSync(OUT).filter((name) => name.endsWith('.png')).join(', '));
-    return;
-  }
-
-  if (STAGE === 'route') {
-    routePass();
-    writeFileSync(`${OUT}/NOTES.md`, `${notes.join('\n')}\n`);
-    log('screens:', readdirSync(OUT).filter((name) => name.endsWith('.png')).join(', '));
-    return;
-  }
-
-  if (STAGE === 'empty-trips') {
-    emptyTripsPass();
-    writeFileSync(`${OUT}/NOTES.md`, `${notes.join('\n')}\n`);
-    log('screens:', readdirSync(OUT).filter((name) => name.endsWith('.png')).join(', '));
-    return;
-  }
-
-  if (STAGE === 'driver-screens') {
-    driverScreensPass();
-    writeFileSync(`${OUT}/NOTES.md`, `${notes.join('\n')}\n`);
-    log('screens:', readdirSync(OUT).filter((name) => name.endsWith('.png')).join(', '));
-    return;
-  }
-
-  if (STAGE === 'tour') {
-    tourFlow();
-    writeFileSync(`${OUT}/NOTES.md`, `${notes.join('\n')}\n`);
-    log('screens:', readdirSync(OUT).filter((name) => name.endsWith('.png')).join(', '));
-    return;
-  }
-
-  if (STAGE === 'failure') {
-    failureFlow();
-    writeFileSync(`${OUT}/NOTES.md`, `${notes.join('\n')}\n`);
-    log('screens:', readdirSync(OUT).filter((name) => name.endsWith('.png')).join(', '));
-    return;
-  }
-
-  accountDeleteFlow();
-  if (STAGE === 'account-only') {
-    driverAccountPass();
-  } else {
-    rideFlow();
-    driverSignupFlow();
-    driverFlow();
-  }
-
-  goHome();
-  sleep(1500);
-  tapText('مشاويري', { label: 'rides-tab', optional: true });
-  sleep(3000);
-  shot('18-orders');
-
-
-  const full = adb(['shell', 'logcat', '-d', '-v', 'time'], { allowFail: true });
-  writeFileSync(`${OUT}/logcat-full.txt`, full || '(empty)');
-  const crash = adb(['shell', 'logcat', '-d', '-b', 'crash', '-v', 'time'], { allowFail: true });
-  writeFileSync(`${OUT}/logcat-crash.txt`, crash || '(empty)');
-
-  writeFileSync(`${OUT}/NOTES.md`, `${notes.join('\n')}\n`);
-  log('screens:', readdirSync(OUT).filter((name) => name.endsWith('.png')).join(', '));
 }
 
 try {
