@@ -443,6 +443,15 @@ function driverFlow() {
     freshLogin(DRIVER_PHONE, DRIVER_PASSWORD, 'driver-trip');
     sleep(3000);
     shot('24-driver-trip');
+    // The trip shows up as a card on the driver's home; the arrive, start and
+    // finish buttons live on the trip screen behind it.
+    if (target('جاي للعميل') || target('مشوار شغال')) {
+      note('the trip is on the driver home');
+      if (tapText('مدينة فوه', { label: 'open-trip', optional: true })) sleep(6000);
+    } else {
+      note('no trip card on the driver home');
+    }
+    shot('24b-driver-trip-screen');
     if (tapText('وصلت للعميل', { label: 'trip-arriving', optional: true })) {
       sleep(7000);
       shot('25-driver-arrived');
