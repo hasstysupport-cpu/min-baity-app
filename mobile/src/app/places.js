@@ -10,7 +10,7 @@
 // بتقول إن اللي معروض نسخة محفوظة مش نتيجة جديدة.
 
 import * as Location from 'expo-location';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -28,9 +28,15 @@ const SYNC_EVERY_MS = 12 * 60 * 60 * 1000;
 
 export default function PlacesScreen() {
   const router = useRouter();
+  // لينك بيوصل لبحث جاهز: flashorders://places?q=صيدلية&cat=health
+  // نفس الشاشة، بس الفلتر جاي من اللينك — مفيد في المشاركة وفي مشوار التصوير.
+  const params = useLocalSearchParams();
+  const initialQuery = typeof params.q === 'string' ? params.q : '';
+  const initialCategory =
+    typeof params.cat === 'string' && PLACE_CATEGORIES.some((row) => row.key === params.cat) ? params.cat : null;
 
-  const [query, setQuery] = useState('');
-  const [category, setCategory] = useState(null);
+  const [query, setQuery] = useState(initialQuery);
+  const [category, setCategory] = useState(initialCategory);
   const [results, setResults] = useState([]);
   const [inView, setInView] = useState([]);
   const [bounds, setBounds] = useState(null);
