@@ -9,7 +9,7 @@ on:
         required: true
 jobs:
   run:
-    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/qa/rides-native-fixtures' && inputs.stage == 'fixture-only' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/qa/rides-clean-fixture' && inputs.stage == 'fixture-only' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:

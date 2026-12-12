@@ -4,7 +4,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    if: ${{ github.ref == 'refs/heads/qa/rides-native-fixtures' }}
+    if: ${{ github.ref == 'refs/heads/qa/rides-clean-fixture' }}
     permissions:
       contents: read
     steps:
