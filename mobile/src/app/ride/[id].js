@@ -433,7 +433,13 @@ export default function RideScreen() {
               {offers.length > 0 ? (
                 <View style={styles.card}>
                   <Txt variant="bodyStrong">عروض السواقين</Txt>
-                  {offers.map((offer) => (
+                  {[...offers]
+                    .sort((a, b) => {
+                      const rated = Number(b.providers?.rating || 0) - Number(a.providers?.rating || 0);
+                      if (rated !== 0) return rated;
+                      return Number(a.price || 0) - Number(b.price || 0);
+                    })
+                    .map((offer) => (
                     <View key={offer.id} style={styles.offerRow}>
                       <Pressable
                         onPress={() => takeOffer(offer)}
@@ -451,8 +457,11 @@ export default function RideScreen() {
                           {offer.providers?.name || 'سواق'}
                         </Txt>
                         <Txt variant="caption" color={COLORS.muted}>
-                          {offer.providers?.vehicle_type === 'car' ? 'عربية' : 'توك توك'}
+                          {vehicleLabel(offer.providers?.vehicle_type)}
                           {offer.eta_min ? ` · ${offer.eta_min} دقيقة` : ''}
+                          {offer.providers?.rating
+                            ? ` · ${Number(offer.providers.rating).toFixed(1)} نجمة`
+                            : ''}
                         </Txt>
                       </View>
                       <Txt variant="price">{offer.price}</Txt>
@@ -475,7 +484,12 @@ export default function RideScreen() {
               )}
             </>
           ) : ride.driver_id ? (
-            <View style={[styles.card, styles.captainCard]}>
+            <Pressable
+              onPress={() => router.push(`/driver/${ride.driver_id}`)}
+              style={[styles.card, styles.captainCard]}
+              accessibilityRole="button"
+              accessibilityLabel="بيانات السواق"
+            >
               {driverPhotoUrl(ride.providers?.photo_path) ? (
                 <Image
                   source={{ uri: driverPhotoUrl(ride.providers.photo_path) }}
@@ -513,7 +527,7 @@ export default function RideScreen() {
               >
                 <Icon name="notifications-outline" size={17} color={COLORS.ink} />
               </Pressable>
-            </View>
+            </Pressable>
           ) : null}
 
           {ride.driver_id && driverPhotoUrl(ride.providers?.vehicle_photo_path) ? (
