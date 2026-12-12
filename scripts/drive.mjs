@@ -825,6 +825,34 @@ function ratePass() {
   note(target('شكراً، قيّمت السواق') ? 'the rating was taken' : 'the rating was not confirmed on screen');
 }
 
+function driverModePass() {
+  // The account used here is a customer with an approved driver row: exactly the
+  // state the owner's own account is in, and the state that used to bounce him
+  // back to the customer home when he tapped "open driver mode".
+  note('--- opening driver mode from a customer account that is an approved driver ---');
+  freshLogin(PHONE, PASSWORD, 'mode-customer');
+  sleep(3500);
+  if (!tapText('حسابي', { label: 'mode-account-tab', optional: true })) {
+    note('the account tab was not on the tab bar');
+  }
+  sleep(3000);
+  shot('d1-customer-account');
+  note(target('وضع السواق') ? 'the account screen offers the driver entry' : 'no driver entry on the account screen');
+  if (tapText('وضع السواق', { label: 'mode-driver-entry', optional: true })) sleep(4500);
+  shot('d2-driver-account');
+  const opened = tapText('افتح وضع السواق', { label: 'mode-open-driver', optional: true });
+  sleep(5000);
+  shot('d3-driver-mode');
+  note(
+    target('افتح الاستقبال') || target('اقفل الاستقبال')
+      ? 'driver mode opened with the online toggle on screen'
+      : 'driver mode did NOT open; the guard still refuses this account',
+  );
+  if (!opened) note('the "open driver mode" button was not on the driver account screen');
+  sleep(1500);
+  shot('d4-driver-mode-settled');
+}
+
 function markerPass() {
   note('--- the drawn vehicle on the customer map, plus the two add-ons on the same ride ---');
   freshLogin(PHONE, PASSWORD, 'marker-customer');
@@ -1400,6 +1428,13 @@ function main() {
 
   if (STAGE === 'rate') {
     ratePass();
+    writeFileSync(`${OUT}/NOTES.md`, `${notes.join('\n')}\n`);
+    log('screens:', readdirSync(OUT).filter((name) => name.endsWith('.png')).join(', '));
+    return;
+  }
+
+  if (STAGE === 'driver-mode') {
+    driverModePass();
     writeFileSync(`${OUT}/NOTES.md`, `${notes.join('\n')}\n`);
     log('screens:', readdirSync(OUT).filter((name) => name.endsWith('.png')).join(', '));
     return;

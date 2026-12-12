@@ -39,7 +39,11 @@ const MAPLIBRE_JS = 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js';
 // Arabic has to be shaped, not just typed: without this plugin the labels come
 // out with disconnected, reversed letters.
 const RTL_TEXT_JS = 'https://unpkg.com/@mapbox/mapbox-gl-rtl-text@0.2.3/mapbox-gl-rtl-text.js';
-const BASEMAP = 'https://tiles.openfreemap.org/styles/positron';
+// A dark base under the app's black-and-red identity. Positron's pale grey
+// read cheap next to the app's own screens and left the red route fighting
+// the map for attention; on this one the route, the pins and the vehicles
+// are the only bright things in the card.
+const BASEMAP = 'https://tiles.openfreemap.org/styles/dark';
 
 const LEAFLET_CSS = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
 const LEAFLET_JS = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
@@ -55,9 +59,9 @@ const PIN_CSS = [
   '.pickup{position:absolute;top:0;left:0;width:15px;height:15px;border-radius:8px;background:#fff;border:3.5px solid #101012;box-shadow:0 1px 5px rgba(10,10,11,.35)}',
   // Attribution stays legal but becomes a whisper at the very bottom edge
   // instead of a grey bar across the map.
-  '.maplibregl-ctrl-attrib{background:transparent!important;font-size:8px!important;color:rgba(20,20,24,.42)!important;',
+  '.maplibregl-ctrl-attrib{background:transparent!important;font-size:8px!important;color:rgba(232,232,236,.34)!important;',
   'padding:0 5px!important;margin:0!important;line-height:1.5!important}',
-  '.maplibregl-ctrl-attrib a{color:rgba(20,20,24,.48)!important;text-decoration:none}',
+  '.maplibregl-ctrl-attrib a{color:rgba(232,232,236,.4)!important;text-decoration:none}',
   '.maplibregl-ctrl-bottom-right{bottom:1px;right:1px}',
   '.maplibregl-ctrl-attrib-button{display:none!important}',
   '.leaflet-control-attribution{font-size:8px!important;background:transparent!important;',
@@ -92,7 +96,7 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
     '<link rel="stylesheet" href="' + MAPLIBRE_CSS + '" />',
     '<script src="' + MAPLIBRE_JS + '"></script>',
     '<style>',
-    'html,body{height:100%;margin:0;background:#F6F6F4;overflow:hidden}',
+    'html,body{height:100%;margin:0;background:#0C0C0C;overflow:hidden}',
     '#map{position:absolute;inset:0}',
     PIN_CSS,
     '</style>',
@@ -130,10 +134,23 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
     '  var zoomCtl = document.querySelector(".maplibregl-ctrl-zoom-in");',
     '  if (zoomCtl && ' + flags.zoomCtl + ' === false) { var zc = document.querySelector(".maplibregl-ctrl-bottom-left"); if (zc) zc.style.display = "none"; }',
     // Street network a shade stronger than stock positron, so roads have hierarchy.
+    // The stock dark style draws its street network a shade above black, which
+    // leaves the route crossing nothing. These lift the streets just enough to
+    // read under it without turning the card into a grey grid.
     '  var ROAD_TWEAKS = {',
-    '    highway_major_casing: "#C2C4CA", highway_motorway_casing: "#C2C4CA",',
-    '    highway_motorway_bridge_casing: "#C2C4CA", tunnel_motorway_casing: "#C2C4CA",',
-    '    highway_minor: "#DCDDE1", highway_motorway_inner: "#F2F3F6", highway_path: "#E6E6E9"',
+    '    highway_major_casing: "#2E2E34", highway_motorway_casing: "#2E2E34",',
+    '    highway_motorway_bridge_casing: "#2E2E34", tunnel_motorway_casing: "#2E2E34",',
+    '    highway_minor: "#26262B", highway_motorway_inner: "#3A3A42", highway_path: "#202024"',
+    '  };',
+    // Stock label colours on the dark style are rgb(101,101,101) on black, which
+    // is a whisper. Street and area names are the thing a person uses to trust
+    // the map, so they get a readable grey and a dark halo.
+    '  var LABEL_TWEAKS = {',
+    '    highway_name_other: "#BEBEC6", highway_name_motorway: "#D2D2D8",',
+    '    place_other: "#9A9AA2", place_suburb: "#9A9AA2", place_village: "#9A9AA2",',
+    '    place_town: "#A6A6AE", place_city: "#B4B4BC", place_city_large: "#B4B4BC",',
+    '    place_state: "#8A8A92", place_country_other: "#8A8A92",',
+    '    place_country_minor: "#8A8A92", place_country_major: "#8A8A92"',
     '  };',
     '  var pins = {};',
     'var DROP_HTML = ' + JSON.stringify(DROP_HTML) + ';',
@@ -175,11 +192,11 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
     '    map.addSource("route", {type: "geojson", data: {type: "Feature", properties: {}, geometry: {type: "LineString", coordinates: []}}});',
     '    map.addLayer({id: "route-case", type: "line", source: "route",',
     '      layout: {"line-cap": "round", "line-join": "round"},',
-    '      paint: {"line-color": "#FFFFFF", "line-opacity": 0.96,',
+    '      paint: {"line-color": "#0A0A0C", "line-opacity": 0.9,',
     '        "line-width": ["interpolate", ["linear"], ["zoom"], 11, 7, 13, 10, 15, 14, 17, 19]}});',
     '    map.addLayer({id: "route-line", type: "line", source: "route",',
     '      layout: {"line-cap": "round", "line-join": "round"},',
-    '      paint: {"line-color": "#B0131A",',
+    '      paint: {"line-color": "#E8232B",',
     '        "line-width": ["interpolate", ["linear"], ["zoom"], 11, 3.5, 13, 5, 15, 7, 17, 10]}});',
     '    routeReady = true;',
     '    if (pendingRoute) { var p = pendingRoute; pendingRoute = null; setRoute(p.points, p.ends); }',
@@ -310,6 +327,11 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
     '        return;',
     '      }',
     '      if (layer.type === "line" && ROAD_TWEAKS[layer.id]) map.setPaintProperty(layer.id, "line-color", ROAD_TWEAKS[layer.id]);',
+    '      if (layer.type === "symbol" && LABEL_TWEAKS[layer.id]) {',
+    '        map.setPaintProperty(layer.id, "text-color", LABEL_TWEAKS[layer.id]);',
+    '        map.setPaintProperty(layer.id, "text-halo-color", "#0C0C0C");',
+    '        map.setPaintProperty(layer.id, "text-halo-width", 1.2);',
+    '      }',
     '    });',
     '    ensureRouteLayers();',
     '    map.resize();',

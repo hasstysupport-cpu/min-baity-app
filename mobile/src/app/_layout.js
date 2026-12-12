@@ -19,7 +19,7 @@ const LOGO = require('../../assets/images/logo.png');
 
 function RootNavigator({ rtlNeedsRestart }) {
   const insets = useSafeAreaInsets();
-  const { session, profile, loading } = useAuth();
+  const { session, profile, loading, isDriver } = useAuth();
   const segments = useSegments();
   const router = useRouter();
 
@@ -59,9 +59,12 @@ function RootNavigator({ rtlNeedsRestart }) {
     const driverOnly = inDriver && (driverArea === undefined || driverArea === 'trip');
     if (session && profile && !inAuthGroup) {
       if (profile.role === 'driver' && !inDriver) router.replace('/driver');
-      if (profile.role !== 'driver' && driverOnly) router.replace('/');
+      // An approved driver row counts, not only the role: a customer who was
+      // approved as a driver keeps role 'customer', and this line used to send
+      // him straight back to the customer home when he tapped "open driver mode".
+      if (!isDriver && driverOnly) router.replace('/');
     }
-  }, [session, profile, loading, consented, segments, router]);
+  }, [session, profile, isDriver, loading, consented, segments, router]);
 
   // The half second between the splash and the first screen shows the mark
   // rather than the word "لحظة" alone: it is the first thing a new user sees,
