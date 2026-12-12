@@ -480,6 +480,17 @@ function driverFlow() {
           ? 'the finished ride is STILL on the driver home'
           : 'the finished ride is gone from the driver home',
       );
+      // The screen a driver sits on most of the day: online, nothing waiting.
+      if (!isOnline()) {
+        tapText('افتح الاستقبال', { label: 'online-for-empty-state', optional: true });
+        sleep(8000);
+      }
+      shot('25d-driver-empty-state');
+      note(
+        target('مفيش طلبات دلوقتي')
+          ? 'the empty state is on screen'
+          : 'the empty state did not show',
+      );
     }
   } else {
     note('no open request reached the driver screen');
