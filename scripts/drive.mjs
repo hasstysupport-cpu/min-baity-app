@@ -192,6 +192,18 @@ function grantPermissions() {
   }
 }
 
+function denySystemDialog() {
+  for (const label of ["Don't allow", 'Don’t allow', 'Deny', 'مش دلوقتي', 'لا تسمح', 'رفض']) {
+    if (target(label)) {
+      tapText(label, { label: 'deny-permission', optional: true });
+      note(`denied the permission question with ${label}`);
+      sleep(1500);
+      return true;
+    }
+  }
+  return false;
+}
+
 function dismissSystemDialog() {
   for (const label of ['While using the app', 'أثناء استخدام التطبيق', 'Allow', 'السماح']) {
     if (target(label)) {
@@ -842,10 +854,14 @@ function failureFlow() {
       : 'no Arabic offline line on the trips screen',
   );
   setNetwork(true);
-  sleep(4000);
-  tapText('جرّب تاني', { label: 'retry-online', optional: true });
-  sleep(4000);
+  sleep(8000);
+  for (let i = 0; i < 2; i += 1) {
+    if (tapText('جرّب تاني', { label: 'retry-online', optional: true })) break;
+    sleep(3000);
+  }
+  sleep(6000);
   shot('33-trips-after-network-returns');
+  note(target('مفيش نت') ? 'the offline line is still up after the network returned' : 'the trips screen recovered');
 
   // 3. a driver whose location permission was never given
   adb(['shell', 'pm', 'revoke', PKG, 'android.permission.ACCESS_FINE_LOCATION'], { allowFail: true });
@@ -853,8 +869,16 @@ function failureFlow() {
   freshLogin(DRIVER_PHONE, DRIVER_PASSWORD, 'driver-no-location', { grant: false });
   sleep(2500);
   shot('34-driver-home-no-location');
+  // The app comes back online from the server row, so the permission question
+  // only exists on the way from offline to online: close the switch first.
+  if (target('اقفل الاستقبال')) {
+    tapText('اقفل الاستقبال', { label: 'go-offline-first', optional: true });
+    sleep(5000);
+  }
   tapText('افتح الاستقبال', { label: 'go-online-no-permission', optional: true });
-  sleep(6000);
+  sleep(5000);
+  denySystemDialog();
+  sleep(5000);
   shot('35-driver-switch-without-permission');
   note(
     target('إذن الموقع')
