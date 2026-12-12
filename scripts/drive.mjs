@@ -268,15 +268,21 @@ function deepLink(path, label) {
 }
 
 function goHome() {
+  // The tab bar carries الرئيسية and حسابي on every tab, so their presence proves
+  // nothing about which tab is showing. The home search field does: it only
+  // exists on the home screen.
+  const onHome = () => Boolean(target('رايح فين النهاردة'));
   for (let i = 0; i < 4; i += 1) {
     if (!alive()) return false;
-    if (target('حسابي') && target('الرئيسية')) return true;
-    back();
+    if (onHome()) return true;
+    if (!tapText('الرئيسية', { label: 'home-tab', optional: true })) back();
+    sleep(1200);
   }
   if (!alive()) return false;
-  if (target('حسابي') && target('الرئيسية')) return true;
+  if (onHome()) return true;
   deepLink('', 'home');
-  return true;
+  sleep(1500);
+  return onHome();
 }
 
 function driverFlow() {
@@ -434,16 +440,23 @@ function rideFlow() {
   goHome();
   sleep(1500);
   if (!alive()) crashDump('back-to-home');
+  note(target('رايح فين النهاردة') ? 'home is up' : 'home did NOT come up before the drawer step');
   shot('14-home-again');
 
   // The drawer is the only way to the profile, the trips and sign-out now, so
-  // it has to open from the header and close again on the back key.
+  // it has to open from the header and close again on the back key, leaving the
+  // app on the screen it was opened from.
   if (tapText('القائمة', { label: 'open-drawer' })) {
     sleep(1200);
     shot('14b-drawer');
     adb(['shell', 'input', 'keyevent', '4'], { allowFail: true });
     sleep(1200);
     shot('14c-drawer-closed');
+    note(
+      target('رايح فين النهاردة')
+        ? 'back closed the drawer and left the app on the screen it came from'
+        : 'back closed the drawer but the app moved off that screen',
+    );
   } else {
     note('drawer trigger not found in the home header');
   }
@@ -467,7 +480,7 @@ function rideFlow() {
   if (tapText('مدينة فوه', { label: 'pick-area' })) {
     sleep(2500);
     shot('16b-ride-drop-picked');
-    if (uiText().includes('مفيش منطقة بالاسم ده')) {
+    if (uiNodes().some((node) => (node.text || '').includes('مفيش منطقة بالاسم ده'))) {
       note('the destination did not stick: مفيش منطقة بالاسم ده');
     } else {
       note('destination picked');
