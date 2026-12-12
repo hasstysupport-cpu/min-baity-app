@@ -37,6 +37,15 @@ export default function PlacesScreen() {
 
   const [query, setQuery] = useState(initialQuery);
   const [category, setCategory] = useState(initialCategory);
+
+  // اللينك بيغيّر البحث وهو على نفس الشاشة: الـ useState بياخد القيمة الأولى بس،
+  // فلازم نسمع الـ params. من غير ده اللينك بيفتح الشاشة زي ما هي.
+  useEffect(() => {
+    if (typeof params.q === 'string') setQuery(params.q);
+    if (typeof params.cat === 'string') {
+      setCategory(PLACE_CATEGORIES.some((row) => row.key === params.cat) ? params.cat : null);
+    }
+  }, [params.q, params.cat]);
   const [results, setResults] = useState([]);
   const [inView, setInView] = useState([]);
   const [bounds, setBounds] = useState(null);
