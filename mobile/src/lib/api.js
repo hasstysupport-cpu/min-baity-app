@@ -230,6 +230,61 @@ export function getRide(id) {
   );
 }
 
+// --- ratings ---------------------------------------------------------------
+
+export function getMyRatingForRide(rideId) {
+  return run(
+    supabase
+      .from('ride_ratings')
+      .select('id, stars, comment, created_at')
+      .eq('ride_id', rideId)
+      .maybeSingle(),
+  );
+}
+
+export async function rateRide({ rideId, driverId, stars, comment }) {
+  const { data: session } = await supabase.auth.getUser();
+  const customerId = session?.user?.id;
+  if (!customerId) throw new Error('لازم تسجل دخول الأول');
+  const { error } = await supabase
+    .from('ride_ratings')
+    .insert({ ride_id: rideId, customer_id: customerId, driver_id: driverId, stars, comment: comment || null });
+  if (error) {
+    if (String(error.message || '').includes('duplicate')) throw new Error('إنت قيّمت المشوار ده قبل كده');
+    throw new Error(error.message);
+  }
+}
+
+// The driver as a customer is allowed to see him: his face, his tuktuk, his
+// number, his average, and how many trips he has finished.
+export async function getDriverProfile(driverId) {
+  const provider = await run(
+    supabase
+      .from('providers')
+      .select('id, name, full_name, phone, plate, vehicle_type, photo_path, vehicle_photo_path, rating, rating_count, bio')
+      .eq('id', driverId)
+      .maybeSingle(),
+  );
+  if (!provider) return null;
+  const { count } = await supabase
+    .from('rides')
+    .select('id', { count: 'exact', head: true })
+    .eq('driver_id', driverId)
+    .eq('status', 'completed');
+  return { ...provider, trips: count || 0 };
+}
+
+export function getDriverRatings(driverId, limit = 10) {
+  return run(
+    supabase
+      .from('ride_ratings')
+      .select('id, stars, comment, created_at')
+      .eq('driver_id', driverId)
+      .order('created_at', { ascending: false })
+      .limit(limit),
+  );
+}
+
 export function getRideOffers(rideId) {
   return run(
     supabase

@@ -35,9 +35,11 @@ import {
   getRide,
   getRideOffers,
   pingRide,
+  getMyRatingForRide,
+  rateRide,
   suggestRidePrice,
 } from '../../lib/api';
-import { COLORS, FUWWAH, RADIUS, SPACE, vehicleLabel } from '../../lib/constants';
+import { COLORS, FONTS, FUWWAH, RADIUS, SPACE, vehicleLabel } from '../../lib/constants';
 import { DEMO_LINE } from '../../lib/legal';
 import { haversineKm } from '../../lib/format';
 import { realtimeChannel, supabase } from '../../lib/supabase';
@@ -71,6 +73,10 @@ export default function RideScreen() {
   const [captainPoint, setCaptainPoint] = useState(null);
   const [routeInfo, setRouteInfo] = useState({ points: [], distanceM: 0, durationS: 0 });
   const [error, setError] = useState('');
+  const [rating, setRating] = useState(null);
+  const [stars, setStars] = useState(0);
+  const [ratingNote, setRatingNote] = useState('');
+  const [ratingBusy, setRatingBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [offers, setOffers] = useState([]);
@@ -257,6 +263,35 @@ export default function RideScreen() {
       </View>
     );
   }
+
+  // The one thing the customer is asked after a ride: how was the driver. Read
+  // once per ride, so a rating already given shows as given.
+  useEffect(() => {
+    let alive = true;
+    if (!ride || ride.status !== 'completed') return undefined;
+    getMyRatingForRide(ride.id)
+      .then((row) => {
+        if (alive) setRating(row || null);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [ride?.id, ride?.status]);
+
+  const submitRating = async () => {
+    if (!stars) return setError('اختار كام نجمة الأول');
+    setRatingBusy(true);
+    setError('');
+    try {
+      await rateRide({ rideId: ride.id, driverId: ride.driver_id, stars, comment: ratingNote.trim() });
+      setRating({ stars, comment: ratingNote.trim() });
+    } catch (caught) {
+      setError(caught.message);
+    } finally {
+      setRatingBusy(false);
+    }
+  };
 
   const pingedByDriver =
     ride.driver_pinged_at && Date.now() - new Date(ride.driver_pinged_at).getTime() < 3 * 60 * 1000;
@@ -495,6 +530,75 @@ export default function RideScreen() {
             </View>
           ) : null}
 
+          {/* After the ride the customer is asked one thing: how was he. The
+              average it feeds is what lifts a good driver in the list later. */}
+          {ride.status === 'completed' && ride.driver_id ? (
+            <View style={[styles.card, styles.rateCard]}>
+              {rating ? (
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Txt variant="bodyStrong">شكراً، قيّمت السواق</Txt>
+                  <View style={[styles.starsRow, { marginTop: SPACE.xs }]}>
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <Icon
+                        key={n}
+                        name="star"
+                        size={18}
+                        color={n <= (rating.stars || 0) ? COLORS.accent : COLORS.faint}
+                      />
+                    ))}
+                  </View>
+                  {rating.comment ? (
+                    <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 4 }}>
+                      {rating.comment}
+                    </Txt>
+                  ) : null}
+                </View>
+              ) : (
+                <>
+                  <Txt variant="bodyStrong">قيّم السواق</Txt>
+                  <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 2 }}>
+                    تقييمك بيظهر للناس، وبيخلي السواقين المحترمين يوصلوك أسرع
+                  </Txt>
+                  <View style={[styles.starsRow, { marginTop: SPACE.sm }]}>
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <Pressable
+                        key={n}
+                        onPress={() => setStars(n)}
+                        hitSlop={6}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${n} نجوم`}
+                      >
+                        <Icon
+                          name="star"
+                          size={28}
+                          color={n <= stars ? COLORS.accent : COLORS.faint}
+                        />
+                      </Pressable>
+                    ))}
+                  </View>
+                  <TextInput
+                    value={ratingNote}
+                    onChangeText={setRatingNote}
+                    placeholder="كلمة عن السواق (اختياري)"
+                    placeholderTextColor={COLORS.faint}
+                    style={styles.rateInput}
+                    textAlign="right"
+                  />
+                  <Pressable
+                    onPress={submitRating}
+                    disabled={ratingBusy}
+                    style={({ pressed }) => [styles.primaryBtn, pressed && { opacity: 0.9 }]}
+                    accessibilityRole="button"
+                  >
+                    <Txt variant="button" color={COLORS.onPrimary}>
+                      {ratingBusy ? 'بنبعت...' : 'ابعت التقييم'}
+                    </Txt>
+                  </Pressable>
+                </>
+              )}
+            </View>
+          ) : null}
+
           {pingedByDriver ? (
             <View style={[styles.card, styles.pingCard]}>
               <Icon name="megaphone" size={15} color={COLORS.warn} />
@@ -581,6 +685,19 @@ export default function RideScreen() {
 }
 
 const styles = StyleSheet.create({
+  rateCard: { padding: SPACE.md, alignItems: 'flex-end' },
+  starsRow: { flexDirection: 'row', gap: SPACE.sm, alignItems: 'center' },
+  rateInput: {
+    width: '100%',
+    marginTop: SPACE.sm,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.surfaceSunken,
+    color: COLORS.ink,
+    paddingHorizontal: SPACE.md,
+    paddingVertical: SPACE.sm,
+    fontFamily: FONTS.regular,
+    fontSize: 13,
+  },
   captainPhoto: { width: 46, height: 46, borderRadius: RADIUS.pill, backgroundColor: COLORS.surfaceRaised },
   vehicleCard: { padding: SPACE.sm, alignItems: 'flex-end' },
   vehiclePhoto: { width: '100%', height: 132, borderRadius: RADIUS.md, backgroundColor: COLORS.surfaceRaised },
