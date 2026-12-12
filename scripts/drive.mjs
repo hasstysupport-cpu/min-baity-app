@@ -793,6 +793,33 @@ function driverSignupFlow() {
 
 // The driver's own account screen, opened on its own: the state, the documents
 // with whatever the admin said about each one, the money and the rides.
+// The three driver screens that need the driver signed in as himself: his home
+// with the switch on, his own account with the documents on it, and the sign-up
+// form as the customer sees it before he applies.
+function driverScreensPass() {
+  note('--- driver screens ---');
+  freshLogin(DRIVER_PHONE, DRIVER_PASSWORD, 'driver-screens');
+  sleep(3000);
+  if (!isOnline() && target('افتح الاستقبال')) {
+    tapText('افتح الاستقبال', { label: 'online-for-screens', optional: true });
+    for (let i = 0; i < 8 && !isOnline(); i += 1) {
+      adb(['emu', 'geo', 'fix', '30.5488', '31.2049'], { allowFail: true });
+      sleep(1500);
+    }
+  }
+  shot('70-driver-home-online');
+  note(isOnline() ? 'the driver is online for the shot' : 'the driver stayed offline for the shot');
+  deepLink('driver/account', 'driver-account-screens');
+  sleep(4500);
+  shot('71-driver-account');
+
+  freshLogin(PHONE, PASSWORD, 'customer-register-screens');
+  sleep(2500);
+  deepLink('driver/register', 'driver-register-screens');
+  sleep(4500);
+  shot('72-driver-register');
+}
+
 function driverAccountPass() {
   note('--- driver account ---');
   deepLink('driver/account', 'driver-account');
@@ -1125,6 +1152,13 @@ function main() {
   adb(['shell', 'input', 'swipe', '195', '720', '195', '200', '300']);
   sleep(1500);
   shot('04-home-scrolled');
+
+  if (STAGE === 'driver-screens') {
+    driverScreensPass();
+    writeFileSync(`${OUT}/NOTES.md`, `${notes.join('\n')}\n`);
+    log('screens:', readdirSync(OUT).filter((name) => name.endsWith('.png')).join(', '));
+    return;
+  }
 
   if (STAGE === 'tour') {
     tourFlow();
