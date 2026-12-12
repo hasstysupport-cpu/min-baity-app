@@ -292,6 +292,29 @@ function goHome() {
   return true;
 }
 
+// One person is signed in at a time, so proving the driver's trip states means
+// clearing the app and signing in again as whoever the next step belongs to.
+function freshLogin(phone, password, label) {
+  note(`--- sign in as ${label} ---`);
+  adb(['shell', 'pm', 'clear', PKG], { allowFail: true });
+  sleep(2000);
+  grantPermissions();
+  adb(['shell', 'am', 'start', '-n', `${PKG}/.MainActivity`]);
+  sleep(13000);
+  if (target('أوافق وأكمل')) {
+    tapText('أوافق وأكمل', { label: `consent-${label}`, optional: true });
+    sleep(2500);
+  }
+  if (!waitForText('دخول', 20000)) note(`${label} login screen never appeared`);
+  const fields = waitForFields(2, 15000);
+  if (fields.length < 2) note(`${label} login fields missing (found ${fields.length})`);
+  typeInto(0, phone);
+  typeInto(1, password);
+  tapText('دخول', { label: `sign-in-${label}` });
+  sleep(7000);
+  note(alive() ? `${label} is signed in` : `app DIED signing in as ${label}`);
+}
+
 function driverFlow() {
   note('--- driver side ---');
   // A clean install, so the driver pass starts from the consent screen instead
@@ -402,19 +425,38 @@ function driverFlow() {
     }
   }
   if (took) {
-    // The trip map loads its own tiles; give them time before the shot instead
-    // of photographing a blank canvas.
-    sleep(14000);
+    sleep(6000);
+    shot('23c-driver-offer-sent');
+
+    // The trip exists only once the customer takes the driver's price. Go back to
+    // the customer, take it, and come back for the trip states.
+    freshLogin(PHONE, PASSWORD, 'customer');
+    note(target('مدينة فوه') ? 'the open ride is on the customer home' : 'the open ride is not on the customer home');
+    shot('24a-customer-home-ride');
+    if (tapText('مدينة فوه', { label: 'open-active-ride', optional: true })) sleep(4000);
+    shot('24b-customer-offers');
+    const tookOffer = tapText('قبول', { label: 'accept-driver-offer', optional: true });
+    note(tookOffer ? 'the customer took the driver price' : 'no driver offer was on the customer screen');
+    sleep(4000);
+    shot('24c-customer-trip');
+
+    freshLogin(DRIVER_PHONE, DRIVER_PASSWORD, 'driver-trip');
+    sleep(3000);
     shot('24-driver-trip');
-    // The map posts its own size, zoom and load state; keep that where the
-    // screenshots live so a blank map can be explained rather than guessed at.
-    try {
-      const log = adb(['logcat', '-d', '-s', 'ReactNativeJS:V'], { allowFail: true });
-      writeFileSync(`${OUT}/map-log-trip.txt`, log);
-    } catch {}
-    tapText('وصلت للعميل', { label: 'trip-arriving', optional: true });
-    sleep(8000);
-    shot('25-driver-arrived');
+    if (tapText('وصلت للعميل', { label: 'trip-arriving', optional: true })) {
+      sleep(7000);
+      shot('25-driver-arrived');
+    } else {
+      note('no arrive button on the driver screen, so no trip reached him');
+    }
+    if (tapText('بدأت المشوار', { label: 'trip-started', optional: true })) {
+      sleep(7000);
+      shot('25b-driver-started');
+    }
+    if (tapText('خلصت المشوار', { label: 'trip-completed', optional: true })) {
+      sleep(7000);
+      shot('25c-driver-completed');
+    }
   } else {
     note('no open request reached the driver screen');
   }
