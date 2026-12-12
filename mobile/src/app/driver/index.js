@@ -476,7 +476,7 @@ export default function DriverHome() {
           <View style={[styles.card, { marginHorizontal: SPACE.lg }]}>
             <Txt variant="bodyStrong">مفيش طلبات دلوقتي</Txt>
             <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 4 }}>
-              {online ? 'مفيش طلبات دلوقتي. أول ما طلب ييجي هيظهر هنا' : 'افتح الاستقبال علشان توصلك الطلبات'}
+              {online ? 'أول ما طلب ييجي هيظهر هنا على طول' : 'افتح الاستقبال علشان توصلك الطلبات'}
             </Txt>
           </View>
         ) : (
