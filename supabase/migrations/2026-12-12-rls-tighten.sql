@@ -173,55 +173,12 @@ grant execute on function public.provider_phone(uuid) to authenticated, service_
 -- ---------------------------------------------------------------------------
 -- 4. profiles: a user could make himself an admin
 --
--- This is the worst one and it is not a read. profiles_update_own lets a user
--- update his own row, the table grant covers every column, and nothing guards
--- `role`. One PATCH with the anon key and his own token turns any customer into
--- is_admin() = true, which unlocks the admin RLS on profiles, providers, rides
--- and admin_audit, and the panel's login gate as well.
---
--- The app needs exactly one self-service role change: a customer becoming a
--- driver at registration (app/(auth)/register.js sets role = 'driver' on his own
--- row). Everything else is an admin decision.
+-- APPLIED SEPARATELY, ahead of the rest of this file, on 2026-12-12:
+-- see 2026-12-12-profile-role-guard.sql. It is a trigger, not a policy, it
+-- needed no app change, and it was the one hole here that let a customer read
+-- everything else in this file's scope. Left out of this migration so it cannot
+-- be applied twice.
 -- ---------------------------------------------------------------------------
-
-create or replace function public.protect_profile_role()
-returns trigger
-language plpgsql
-security definer
-set search_path to 'public'
-as $function$
-begin
-  if tg_op = 'INSERT' then
-    if new.role is null then
-      new.role := 'customer';
-    end if;
-    if new.role <> 'customer'
-       and not (public.is_admin() or coalesce(auth.role(), '') = 'service_role') then
-      new.role := 'customer';
-    end if;
-    return new;
-  end if;
-
-  if new.role is distinct from old.role then
-    if public.is_admin() or coalesce(auth.role(), '') = 'service_role' then
-      return new;
-    end if;
-
-    if old.id = auth.uid() and old.role = 'customer' and new.role = 'driver' then
-      return new;
-    end if;
-
-    raise exception 'role can only be changed by an admin' using errcode = '42501';
-  end if;
-
-  return new;
-end;
-$function$;
-
-drop trigger if exists profiles_protect_role on public.profiles;
-create trigger profiles_protect_role
-  before insert or update on public.profiles
-  for each row execute function public.protect_profile_role();
 
 commit;
 
@@ -235,7 +192,8 @@ commit;
 --    same rpc; the owner always gets his own number back.
 -- 4. lib/api.js updateMyProvider: `.select()` with no columns asks for every
 --    column, including phone, and will fail. Name the columns instead.
--- 5. app/(auth)/register.js: unchanged, customer -> driver is still allowed.
+-- 5. app/(auth)/register.js: unchanged, customer -> driver is still allowed
+--    (the role trigger is already live and allows exactly that).
 --
 -- Not touched here, worth a decision later: providers.selfie_path,
 -- id_photo_path and bike_photo_path stay readable to any authenticated user.
