@@ -799,6 +799,111 @@ function driverSignupFlow() {
 // The trips screen before the first ride needs an account with no rides on it,
 // so this pass signs in as a purpose-made new customer rather than emptying the
 // demo customer's history.
+// A route that actually crosses streets, photographed on both sides, then the
+// two flows a new person hits first: cancelling a ride, and a driver who never
+// gave the app his location.
+function routePass() {
+  note('--- a route across town ---');
+  freshLogin(PHONE, PASSWORD, 'route-customer');
+  sleep(2500);
+  goHome();
+  if (!tapText('اطلب', { label: 'route-open-order', optional: true })) {
+    deepLink('ride/new', 'route');
+  }
+  if (!waitForText('رايح فين', 15000)) note('the order screen did not open');
+  sleep(2000);
+  tapText('رايح فين', { label: 'route-pick-drop', optional: true });
+  sleep(2500);
+  // A drop that is not the pickup, so the router has a real drive to draw.
+  if (tapText('أبو دراز', { label: 'route-drop', optional: true })) {
+    note('the drop is أبو دراز, away from the pickup in فوه');
+  } else {
+    note('أبو دراز was not on the area list');
+  }
+  sleep(6000);
+  shot('90-order-with-route');
+  tapText('اطلب توك توك', { label: 'route-request', optional: true });
+  sleep(12000);
+  shot('91-customer-route');
+  note(target('بندور على سواق') ? 'the customer tracking screen is up with its route' : 'tracking did not open');
+
+  // The cancel a person taps in the first minute.
+  if (tapText('إلغاء المشوار', { label: 'route-cancel', optional: true })) {
+    sleep(6000);
+    shot('92-ride-cancelled');
+    note(target('المشوار اتلغى') ? 'the ride reads cancelled' : 'the cancelled state did not show');
+  } else {
+    note('the cancel button was not on the tracking screen');
+  }
+
+  // A second ride for the driver's side of the same route.
+  goHome();
+  if (!tapText('اطلب', { label: 'route-order-2', optional: true })) deepLink('ride/new', 'route2');
+  sleep(2000);
+  tapText('رايح فين', { label: 'route-pick-drop-2', optional: true });
+  sleep(2500);
+  tapText('أبو دراز', { label: 'route-drop-2', optional: true });
+  sleep(5000);
+  tapText('اطلب توك توك', { label: 'route-request-2', optional: true });
+  sleep(10000);
+
+  freshLogin(DRIVER_PHONE, DRIVER_PASSWORD, 'route-driver');
+  sleep(3000);
+  if (!isOnline() && target('افتح الاستقبال')) {
+    tapText('افتح الاستقبال', { label: 'route-online', optional: true });
+    for (let i = 0; i < 8 && !isOnline(); i += 1) {
+      adb(['emu', 'geo', 'fix', '30.5488', '31.2049'], { allowFail: true });
+      sleep(1500);
+    }
+  }
+  if (waitForText('ابعت سعرك', 20000) || target('ابعت سعرك')) {
+    const offerFields = uiNodes().filter((node) => node.cls.includes('EditText'));
+    if (offerFields.length) {
+      adb(['shell', 'input', 'tap', String(offerFields[0].x), String(offerFields[0].y)]);
+      sleep(600);
+      adb(['shell', 'input', 'text', '15']);
+      sleep(600);
+      hideKeyboard();
+      tapText('ابعت سعرك', { label: 'route-send-price', optional: true });
+      sleep(4000);
+    }
+  } else {
+    note('no request reached the driver for the route pass');
+  }
+
+  freshLogin(PHONE, PASSWORD, 'route-customer-accept');
+  sleep(2500);
+  if (tapText('أبو دراز', { label: 'route-open-ride', optional: true })) sleep(4000);
+  tapText('قبول', { label: 'route-accept', optional: true });
+  sleep(5000);
+
+  freshLogin(DRIVER_PHONE, DRIVER_PASSWORD, 'route-driver-trip');
+  sleep(3000);
+  if (tapText('أبو دراز', { label: 'route-open-trip', optional: true })) sleep(9000);
+  shot('93-driver-route');
+  note(target('استلمت') ? 'the driver trip screen is up with its route' : 'the driver trip screen did not open');
+
+  // The refusal a driver meets when the location permission was never given.
+  adb(['shell', 'pm', 'revoke', PKG, 'android.permission.ACCESS_FINE_LOCATION'], { allowFail: true });
+  adb(['shell', 'pm', 'revoke', PKG, 'android.permission.ACCESS_COARSE_LOCATION'], { allowFail: true });
+  freshLogin(DRIVER_PHONE, DRIVER_PASSWORD, 'route-no-location', { grant: false });
+  sleep(2500);
+  if (target('اقفل الاستقبال')) {
+    tapText('اقفل الاستقبال', { label: 'route-offline-first', optional: true });
+    sleep(5000);
+  }
+  tapText('افتح الاستقبال', { label: 'route-go-online-denied', optional: true });
+  sleep(4000);
+  denySystemDialog();
+  sleep(4000);
+  shot('94-driver-no-location');
+  note(
+    target('إذن الموقع')
+      ? 'the missing permission line is Arabic'
+      : 'no Arabic line for the missing location permission',
+  );
+}
+
 function emptyTripsPass() {
   note('--- a brand new customer, before the first ride ---');
   freshLogin('01000000009', 'Demo@1234', 'new-customer');
@@ -1187,6 +1292,13 @@ function main() {
   adb(['shell', 'input', 'swipe', '195', '720', '195', '200', '300']);
   sleep(1500);
   shot('04-home-scrolled');
+
+  if (STAGE === 'route') {
+    routePass();
+    writeFileSync(`${OUT}/NOTES.md`, `${notes.join('\n')}\n`);
+    log('screens:', readdirSync(OUT).filter((name) => name.endsWith('.png')).join(', '));
+    return;
+  }
 
   if (STAGE === 'empty-trips') {
     emptyTripsPass();
