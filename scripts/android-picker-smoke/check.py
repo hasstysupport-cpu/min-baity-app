@@ -50,6 +50,8 @@ def click(el):
 
 observed = set()
 try:
+    until(lambda: find('xpath', '//*[@text="MediaStore: 4 synthetic images published"]'))
+    screenshot('gallery-published')
     for index in range(4):
         click(until(lambda:find('-android uiautomator','new UiSelector().text("CHOOSE SYNTHETIC IMAGE")') or find('-android uiautomator','new UiSelector().text("Choose synthetic image")'))[0])
         def tiles():
@@ -57,12 +59,15 @@ try:
             (out/f'picker-{index+1}.xml').write_text(source)
             # The system photo grid provides a thumbnail accessibility label.
             # Use only the four distinct on-device image nodes, not coordinates.
-            matches = find('xpath', '//*[@class="android.widget.ImageView" and (contains(@resource-id,"icon_thumbnail") or contains(@resource-id,"thumbnail"))]')
+            matches = find('xpath', '//*[contains(@resource-id,"icon_thumbnail") or contains(@resource-id,"image_thumbnail")]')
             if len(matches) == 4: return matches
             matches = find('xpath', '//*[@clickable="true" and (contains(@content-desc,"Photo taken") or contains(@content-desc,"Image taken"))]')
+            if len(matches) == 4: return matches
+            matches = find('xpath', '//*[contains(@resource-id,":id/picker_tab_recyclerview") or contains(@resource-id,":id/recycler_view")]//*[@clickable="true" and descendant::*[@class="android.widget.ImageView"]]')
             return matches if len(matches) == 4 else None
+        visible = until(tiles, seconds=40)
         screenshot(f'picker-{index+1}')
-        click(until(tiles)[index])
+        click(visible[index])
         def selection():
             source = call('/source')
             for node in ET.fromstring(source).iter():
