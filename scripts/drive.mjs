@@ -1038,6 +1038,19 @@ function tourFlow() {
       shot('67-trip-detail');
     }
   }
+
+  // The screen a driver sits on with nothing waiting, which is most of his day.
+  freshLogin(DRIVER_PHONE, DRIVER_PASSWORD, 'tour-driver-empty');
+  sleep(3000);
+  if (!isOnline() && target('افتح الاستقبال')) {
+    tapText('افتح الاستقبال', { label: 'tour-online-empty', optional: true });
+    for (let i = 0; i < 8 && !isOnline(); i += 1) {
+      adb(['emu', 'geo', 'fix', '30.5488', '31.2049'], { allowFail: true });
+      sleep(1500);
+    }
+  }
+  shot('68-driver-home-empty');
+  note(target('مفيش طلبات دلوقتي') ? 'the empty state is on screen' : 'the empty state did not show');
 }
 
 function main() {
