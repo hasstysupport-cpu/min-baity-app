@@ -280,8 +280,11 @@ function goHome() {
   }
   if (!alive()) return false;
   if (onHome()) return true;
-  deepLink('', 'home');
-  sleep(1500);
+  // A relaunch is the one move that always lands on the home screen. After the
+  // deletion route the tab bar was still on screen and every tap on it did
+  // nothing, and an empty deep link opens nothing at all.
+  adb(['shell', 'am', 'start', '-n', `${PKG}/.MainActivity`], { allowFail: true });
+  sleep(4000);
   return onHome();
 }
 
@@ -328,11 +331,19 @@ function driverFlow() {
   if (toggle) {
     adb(['shell', 'input', 'tap', String(toggle.x), String(toggle.y)]);
     note('tapped the online switch');
+  } else if (tapText('افتح الاستقبال', { label: 'go-online', optional: true })) {
+    note('tapped the go-online button');
   } else if (tapText('قافل دلوقتي', { label: 'online-card', optional: true })) {
-    note('switch node missing, tapped its card instead');
+    note('go-online button missing, tapped its card instead');
   } else {
     note('online switch not found on the screen');
   }
+  // قافل دلوقتي is the status line, not the control. The red افتح الاستقبال button
+  // is what takes the driver online, and it leaves the screen when he is on.
+  const isOnline = () => {
+    if (target('شغال')) return true;
+    return uiNodes().length > 0 && !target('افتح الاستقبال');
+  };
   // Keep feeding the fix while the app waits for one, and retry the switch a
   // couple of times: the first attempt is what starts the GPS provider.
   let wentOnline = false;
@@ -340,14 +351,14 @@ function driverFlow() {
     for (let i = 0; i < 6 && !wentOnline; i += 1) {
       injectFix();
       sleep(1500);
-      wentOnline = Boolean(target('شغال، جاهز للمشاوير'));
+      wentOnline = isOnline();
     }
     if (!wentOnline) {
       dismissSystemDialog();
       note(`online attempt ${attempt} did not take, retrying`);
       if (target('جرّب تاني')) tapText('جرّب تاني', { label: 'online-retry', optional: true });
       else if (toggle) adb(['shell', 'input', 'tap', String(toggle.x), String(toggle.y)]);
-      else tapText('قافل دلوقتي', { label: 'online-card-retry', optional: true });
+      else tapText('افتح الاستقبال', { label: 'go-online-retry', optional: true });
       sleep(1500);
     }
   }
