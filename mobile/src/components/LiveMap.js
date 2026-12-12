@@ -140,7 +140,10 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
     '  var VEHICLE_IMG = ' + JSON.stringify(VEHICLE_MARKER) + ';',
     // A marker is a fixed-size element, so its size has to follow the zoom by
     // hand: small over the whole town, bigger once the streets are readable.
-    '  function vehSize(){ var z = map.getZoom(); return z >= 16.5 ? 54 : (z >= 15 ? 46 : 38); }',
+    // Two sizes only. The customer's tracking map fits the ride and caps at
+    // zoom 15.2, so nothing in the app ever reaches the zoom that a third size
+    // would need; a size that never appears is a bug waiting to be believed.
+    '  function vehSize(){ var z = map.getZoom(); return z >= 15 ? 46 : 38; }',
     '  function hasHeading(h){ var v = Number(h); return isFinite(v) && v >= 0 && v <= 360; }',
     '  function sizeVehicle(el){',
     '    if (!el || !el.querySelector) return;',
