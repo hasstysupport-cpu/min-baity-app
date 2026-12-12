@@ -543,12 +543,12 @@ export default function LiveMap({
 
   const initialCamera = useRef({lat:center.lat, lng:center.lng, zoom});
   const [features, setFeatures] = useState(null);
-  const source = useMemo(() => ({html:
+  const html = useMemo(
     () =>
       engine === 'maplibre'
         ? buildMaplibreHtml({ ...initialCamera.current, interactive })
-        : buildLeafletHtml({ ...initialCamera.current, interactive })
-  }), [engine, interactive],
+        : buildLeafletHtml({ ...initialCamera.current, interactive }),
+    [engine, interactive],
   );
 
   const send = (message) => {
@@ -605,7 +605,7 @@ export default function LiveMap({
         key={`${engine}:${attempt}`}
         ref={webRef}
         originWhitelist={['*']}
-        source={source}
+        source={{ html }}
         style={styles.web}
         javaScriptEnabled
         domStorageEnabled
