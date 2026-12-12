@@ -809,6 +809,19 @@ function driverScreensPass() {
   }
   shot('70-driver-home-online');
   note(isOnline() ? 'the driver is online for the shot' : 'the driver stayed offline for the shot');
+  // The offline home only exists after the switch is closed, because a driver
+  // who left it on comes back on.
+  if (isOnline()) {
+    tapText('اقفل الاستقبال', { label: 'offline-for-screens', optional: true });
+    sleep(4000);
+    shot('70b-driver-home-offline');
+    note(isOnline() ? 'the switch did not close' : 'the offline home is on screen');
+    tapText('افتح الاستقبال', { label: 'online-again', optional: true });
+    for (let i = 0; i < 8 && !isOnline(); i += 1) {
+      adb(['emu', 'geo', 'fix', '30.5488', '31.2049'], { allowFail: true });
+      sleep(1500);
+    }
+  }
   deepLink('driver/account', 'driver-account-screens');
   sleep(4500);
   shot('71-driver-account');
