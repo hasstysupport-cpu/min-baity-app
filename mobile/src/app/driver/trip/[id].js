@@ -345,6 +345,21 @@ export default function DriverTrip() {
           </Pressable>
         </View>
 
+        {ride.errand_text ? (
+          <View style={[styles.card, styles.errandCard]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs }}>
+              <Icon name="bag-handle-outline" size={16} color={COLORS.orange} />
+              <Txt variant="bodyStrong">العميل طالب منك حاجة</Txt>
+            </View>
+            <Txt variant="body" color={COLORS.ink} style={{ marginTop: SPACE.xs }}>
+              {ride.errand_text}
+            </Txt>
+            <Txt variant="caption" color={COLORS.accent} style={{ marginTop: 2 }}>
+              وتاخد عليها {ride.errand_fee} ج.م توصيل
+            </Txt>
+          </View>
+        ) : null}
+
         {pingedByCustomer ? (
           <View style={[styles.card, styles.pingCard]}>
             <Icon name="megaphone" size={15} color={COLORS.orange} />
@@ -405,6 +420,7 @@ export default function DriverTrip() {
 }
 
 const styles = StyleSheet.create({
+  errandCard: { padding: SPACE.md, alignItems: 'flex-end', borderColor: COLORS.orange },
   map: { borderRadius: 0, borderWidth: 0 },
   root: { flex: 1, backgroundColor: COLORS.bg },
   center: { alignItems: 'center', justifyContent: 'center' },

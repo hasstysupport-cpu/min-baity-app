@@ -36,6 +36,7 @@ import {
   getRideOffers,
   pingRide,
   getMyRatingForRide,
+  setRideErrand,
   rateRide,
   suggestRidePrice,
 } from '../../lib/api';
@@ -77,6 +78,9 @@ export default function RideScreen() {
   const [stars, setStars] = useState(0);
   const [ratingNote, setRatingNote] = useState('');
   const [ratingBusy, setRatingBusy] = useState(false);
+  const [errandDraft, setErrandDraft] = useState('');
+  const [errandFee, setErrandFee] = useState('5');
+  const [errandBusy, setErrandBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [offers, setOffers] = useState([]);
@@ -90,7 +94,9 @@ export default function RideScreen() {
       if (row?.status === 'requested') setSuggestDraft(Number(row.offered_price) > 0 ? String(row.offered_price) : '');
       if (row?.driver_id) {
         const location = await getDriverLocation(row.driver_id).catch(() => null);
-        setCaptainPoint(location ? { lat: location.lat, lng: location.lng } : null);
+        setCaptainPoint(
+          location ? { lat: location.lat, lng: location.lng, heading: location.heading } : null,
+        );
       } else {
         setCaptainPoint(null);
       }
@@ -214,6 +220,8 @@ export default function RideScreen() {
         lat: captainPoint.lat,
         lng: captainPoint.lng,
         type: 'driver',
+        vehicle: ride.providers?.vehicle_type === 'car' ? 'car' : 'tuktuk',
+        heading: captainPoint.heading,
         label: ride.providers?.name || 'السواق',
       });
     }
@@ -278,6 +286,24 @@ export default function RideScreen() {
       alive = false;
     };
   }, [ride?.id, ride?.status]);
+
+  // Something he needs picked up on the way. The note goes to the driver and the
+  // fee is added to what he earns, so it is his money, not a discount.
+  const saveErrand = async () => {
+    const text = errandDraft.trim();
+    if (!text) return setError('اكتب السواق محتاج تجيب إيه');
+    setErrandBusy(true);
+    setError('');
+    try {
+      await setRideErrand({ rideId: ride.id, text, fee: Number(errandFee) || 0 });
+      setErrandDraft('');
+      await load();
+    } catch (caught) {
+      setError(caught.message);
+    } finally {
+      setErrandBusy(false);
+    }
+  };
 
   const submitRating = async () => {
     if (!stars) return setError('اختار كام نجمة الأول');
@@ -547,17 +573,75 @@ export default function RideScreen() {
             </Pressable>
           ) : null}
 
-          {ride.driver_id && driverPhotoUrl(ride.providers?.vehicle_photo_path) ? (
+          {ride.driver_id ? (
             <View style={[styles.card, styles.vehicleCard]}>
               <Image
-                source={{ uri: driverPhotoUrl(ride.providers.vehicle_photo_path) }}
+                source={
+                  ride.providers?.vehicle_type === 'car'
+                    ? require('../../../assets/vehicles/car-512.png')
+                    : require('../../../assets/vehicles/tuktuk-512.png')
+                }
                 style={styles.vehiclePhoto}
-                resizeMode="cover"
+                resizeMode="contain"
               />
               <Txt variant="caption" color={COLORS.muted} style={{ marginTop: SPACE.xs }}>
                 {vehicleLabel(ride.providers?.vehicle_type)}
                 {ride.providers?.plate ? ` · نمرة ${ride.providers.plate}` : ''}
               </Txt>
+            </View>
+          ) : null}
+
+          {/* While he is on the way, the customer can ask him to bring something. */}
+          {['accepted', 'arriving', 'started'].includes(ride.status) && ride.driver_id ? (
+            <View style={[styles.card, styles.errandCard]}>
+              <Txt variant="bodyStrong">محتاج حاجة في السكة؟</Txt>
+              <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 2 }}>
+                اكتبها للسواق وحدد أجرة التوصيل، وتتحسب عليه مش عليك
+              </Txt>
+              {ride.errand_text ? (
+                <View style={{ marginTop: SPACE.sm, alignItems: 'flex-end' }}>
+                  <Txt variant="body" color={COLORS.ink}>
+                    {ride.errand_text}
+                  </Txt>
+                  <Txt variant="caption" color={COLORS.accent} style={{ marginTop: 2 }}>
+                    أجرة التوصيل {ride.errand_fee} ج.م
+                  </Txt>
+                </View>
+              ) : (
+                <>
+                  <TextInput
+                    value={errandDraft}
+                    onChangeText={setErrandDraft}
+                    placeholder="مثال: هات معاك عيش من الفرن"
+                    placeholderTextColor={COLORS.faint}
+                    style={styles.rateInput}
+                    textAlign="right"
+                  />
+                  <View style={styles.errandFeeRow}>
+                    <Pressable
+                      onPress={saveErrand}
+                      disabled={errandBusy}
+                      style={({ pressed }) => [
+                        styles.errandBtn,
+                        (errandBusy || pressed) && { opacity: 0.85 },
+                      ]}
+                      accessibilityRole="button"
+                    >
+                      <Txt variant="button" color={COLORS.onPrimary}>
+                        {errandBusy ? 'بنبعت...' : 'ابعت للسواق'}
+                      </Txt>
+                    </Pressable>
+                    <TextInput
+                      value={errandFee}
+                      onChangeText={setErrandFee}
+                      keyboardType="numeric"
+                      style={styles.feeInput}
+                      textAlign="center"
+                    />
+                    <Txt variant="caption" color={COLORS.muted}>ج.م توصيل</Txt>
+                  </View>
+                </>
+              )}
             </View>
           ) : null}
 
@@ -716,6 +800,24 @@ export default function RideScreen() {
 }
 
 const styles = StyleSheet.create({
+  errandCard: { padding: SPACE.md, alignItems: 'flex-end' },
+  errandFeeRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginTop: SPACE.sm, width: '100%' },
+  errandBtn: {
+    flex: 1,
+    backgroundColor: COLORS.accent,
+    borderRadius: RADIUS.sm,
+    paddingVertical: SPACE.sm,
+    alignItems: 'center',
+  },
+  feeInput: {
+    width: 64,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.surfaceSunken,
+    color: COLORS.ink,
+    paddingVertical: SPACE.sm,
+    fontFamily: FONTS.regular,
+    fontSize: 14,
+  },
   rateCard: { padding: SPACE.md, alignItems: 'flex-end' },
   starsRow: { flexDirection: 'row', gap: SPACE.sm, alignItems: 'center' },
   rateInput: {

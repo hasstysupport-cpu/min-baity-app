@@ -17,6 +17,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 
 import { COLORS, DEFAULT_ZOOM, FUWWAH, RADIUS } from '../lib/constants';
+import { VEHICLE_MARKER } from '../lib/vehicleImages';
 import { Txt } from './ui';
 
 // The destination pin, drawn as an SVG data URI. It used to be a styled div with
@@ -62,6 +63,7 @@ const PIN_CSS = [
   '.leaflet-control-attribution{font-size:8px!important;background:transparent!important;',
   'color:rgba(20,20,24,.42)!important;box-shadow:none!important}',
   '.leaflet-control-attribution a{color:rgba(20,20,24,.48)!important}',
+  '.veh{display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35));transform-origin:50% 50%;}',
 ].join('');
 
 function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
@@ -125,6 +127,12 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
     '  };',
     '  var pins = {};',
     'var DROP_HTML = ' + JSON.stringify(DROP_HTML) + ';',
+    '  var VEHICLE_IMG = ' + JSON.stringify(VEHICLE_MARKER) + ';',
+    // A marker is a fixed-size element, so its size has to follow the zoom by
+    // hand: small over the whole town, bigger once the streets are readable.
+    '  function vehSize(){ var z = map.getZoom(); return z >= 16.5 ? 54 : (z >= 15 ? 46 : 38); }',
+    '  function resizeVehicles(){ var size = vehSize(); Object.keys(pins).forEach(function(id){ var el = pins[id].getElement && pins[id].getElement(); var img = el && el.querySelector && el.querySelector("img.veh"); if (img) { img.style.width = size + "px"; img.style.height = size + "px"; } }); }',
+    '  map.on("zoomend", resizeVehicles);',
     '  var routeReady = false;',
     '  var pendingRoute = null;',
     '  function ensureRouteLayers(){',
@@ -155,23 +163,32 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
     '      removePin("__start"); removePin("__end");',
     '    }',
     '  }',
-    '  function pinEl(type, heading){',
+    '  function pinEl(type, heading, vehicle){',
     '    var d = document.createElement("div");',
     '    if (type === "drop") { d.style.width = "30px"; d.style.height = "30px"; d.innerHTML = DROP_HTML; return d; }',
     '    if (type === "pickup") { d.className = "pickup"; return d; }',
     '    d.className = "pin";',
-    '    if (type === "driver" && heading !== undefined && heading !== null) {',
-    '      d.innerHTML = \'<div class="hd" style="transform:rotate(\' + (Number(heading) || 0) + \'deg)"><i></i></div>\';',
+    '    if (type === "driver") {',
+    '      var img = document.createElement("img");',
+    '      img.src = VEHICLE_IMG[vehicle] || VEHICLE_IMG.tuktuk;',
+    '      img.className = "veh";',
+    '      img.setAttribute("alt", "");',
+    '      var size = vehSize();',
+    '      img.style.width = size + "px";',
+    '      img.style.height = size + "px";',
+    '      img.style.transform = "rotate(" + (Number(heading) || 0) + "deg)";',
+    '      img.style.transition = "transform .4s linear";',
+    '      d.appendChild(img);',
     '    }',
     '    return d;',
     '  }',
-    '  function putPin(id, type, lngLat, heading){',
+    '  function putPin(id, type, lngLat, heading, vehicle){',
     '    var existing = pins[id];',
     '    if (existing) {',
     '      if (existing._type !== type) { existing.remove(); delete pins[id]; }',
     '      else { animateTo(existing, lngLat); return; }',
     '    }',
-    '    var marker = new maplibregl.Marker({element: pinEl(type, heading), anchor: "center"}).setLngLat(lngLat).addTo(map);',
+    '    var marker = new maplibregl.Marker({element: pinEl(type, heading, vehicle), anchor: "center"}).setLngLat(lngLat).addTo(map);',
     '    marker._type = type; marker._heading = heading;',
     '    marker.getElement().addEventListener("click", function(){',
     '      post({type: "markerTap", id: id, label: marker._label, kind: type});',
@@ -200,7 +217,7 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
     '      if (existing && (existing._heading !== m.heading)) {',
     '        existing.remove(); delete pins[m.id];',
     '      }',
-    '      putPin(m.id, m.type || "driver", [m.lng, m.lat], m.heading);',
+    '      putPin(m.id, m.type || "driver", [m.lng, m.lat], m.heading, m.vehicle);',
     '      if (pins[m.id]) pins[m.id]._label = m.label;',
     '    });',
     '    Object.keys(pins).forEach(function(id){',

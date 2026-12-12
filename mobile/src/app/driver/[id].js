@@ -122,12 +122,18 @@ export default function DriverPage() {
             </Pressable>
           ) : null}
 
-          {driverPhotoUrl(driver.vehicle_photo_path) ? (
+          {true ? (
             <View style={[styles.card, { padding: SPACE.sm, marginTop: SPACE.md }]}>
               <Image
-                source={{ uri: driverPhotoUrl(driver.vehicle_photo_path) }}
+                source={
+                  driverPhotoUrl(driver.vehicle_photo_path)
+                    ? { uri: driverPhotoUrl(driver.vehicle_photo_path) }
+                    : driver.vehicle_type === 'car'
+                      ? require('../../../assets/vehicles/car-512.png')
+                      : require('../../../assets/vehicles/tuktuk-512.png')
+                }
                 style={styles.vehicle}
-                resizeMode="cover"
+                resizeMode="contain"
               />
               <Txt variant="caption" color={COLORS.muted} style={{ marginTop: SPACE.xs }}>
                 {vehicleLabel(driver.vehicle_type)}

@@ -224,10 +224,20 @@ export function getRide(id) {
   return run(
     supabase
       .from('rides')
-      .select('id, status, vehicle, pickup_lat, pickup_lng, pickup_text, drop_lat, drop_lng, drop_text, offered_price, final_price, driver_id, created_at, driver_pinged_at, customer_pinged_at, providers(name, vehicle_type, plate, phone, photo_path, vehicle_photo_path, rating, rating_count)')
+      .select('id, status, vehicle, pickup_lat, pickup_lng, pickup_text, drop_lat, drop_lng, drop_text, offered_price, final_price, driver_id, created_at, driver_pinged_at, customer_pinged_at, errand_text, errand_fee, providers(name, vehicle_type, plate, phone, photo_path, vehicle_photo_path, rating, rating_count)')
       .eq('id', id)
       .maybeSingle(),
   );
+}
+
+// --- the errand on the way -------------------------------------------------
+
+export async function setRideErrand({ rideId, text, fee }) {
+  const { error } = await supabase
+    .from('rides')
+    .update({ errand_text: text || null, errand_fee: Number(fee) || 0 })
+    .eq('id', rideId);
+  if (error) throw new Error(error.message);
 }
 
 // --- the thread on one ride ------------------------------------------------
