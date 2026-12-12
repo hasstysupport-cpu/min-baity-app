@@ -944,6 +944,18 @@ function tourFlow() {
     shot('48-trips');
   }
   goHome();
+  // The customer has no driver application, so this row opens the sign-up form.
+  if (tapText('القائمة', { label: 'tour-drawer-register', optional: true })) {
+    sleep(1500);
+    if (tapText('حساب السواق', { label: 'tour-driver-register', optional: true })) {
+      sleep(3500);
+      shot('47b-driver-register');
+      back();
+      sleep(2000);
+    }
+    back();
+    sleep(1500);
+  }
   if (tapText('اطلب', { label: 'tour-order', optional: true })) {
     sleep(3000);
     shot('49-ride-new');
