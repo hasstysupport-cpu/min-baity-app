@@ -1426,6 +1426,19 @@ function tourFlow() {
   note(target('مفيش طلبات دلوقتي') ? 'the empty state is on screen' : 'the empty state did not show');
 }
 
+// Map readiness and feature counts, read back from the page's own overlay and
+// from the WebView's console lines. The synthetic fixture only ever reports
+// Fuwwah test points, so nothing here carries a real person's coordinates.
+function drainDiag(name) {
+  const raw = adb(['shell', 'logcat', '-d', '-v', 'brief'], { allowFail: true });
+  const lines = raw
+    .split('\n')
+    .filter((line) => /\[fixture\]|\[map diag\]|\[map failed\]|AndroidRuntime|Location|permission/i.test(line));
+  writeFileSync(`${OUT}/diag-${name}.txt`, `${lines.slice(-80).join('\n')}\n`);
+  const qa = uiNodes().map((node) => node.text || node.desc).filter((text) => text && text.startsWith('QA '));
+  note(`map state ${name}: ${qa.length ? qa[qa.length - 1] : 'no QA overlay text'}`);
+}
+
 function fixturePass() {
   const ride = '30000000-0000-4000-8000-000000000001';
   const absent = '30000000-0000-4000-8000-000000000099';
@@ -1450,10 +1463,12 @@ function fixturePass() {
   requireText('السواق جاي','loaded ride');
   sleep(11000);
   shot('qa05-tracking-1');
+  drainDiag('qa05-tracking-1');
   for (let i=2;i<=5;i+=1) {
     sleep(20000);
     requireText('السواق جاي','tracking stayed open');
     shot(`qa05-tracking-${i}`);
+    drainDiag(`qa05-tracking-${i}`);
   }
   freshLogin(DRIVER_PHONE, DRIVER_PASSWORD, 'synthetic customer with approved provider');
   requireText('رايح فين النهاردة','customer-role approved driver arrives at home');
@@ -1475,9 +1490,15 @@ function fixturePass() {
   if (waitForText('اقفل الاستقبال',20000)) note('Synthetic GPS online toggle returned to online');
   else note('Synthetic GPS online toggle did not return to online');
   shot('qa09-driver-online-result');
+  drainDiag('qa09-driver-online');
+  note(`after the online attempt the screen says ${target('اقفل الاستقبال') ? 'online' : target('قافل دلوقتي') ? 'offline' : 'neither'}`);
   deepLink(`driver/trip/${ride}`,'synthetic-driver-trip');
   sleep(15000);
   shot('qa10-driver-trip');
+  drainDiag('qa10-driver-trip');
+  sleep(20000);
+  shot('qa10-driver-trip-2');
+  drainDiag('qa10-driver-trip-2');
 }
 
 function main() {
