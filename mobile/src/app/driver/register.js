@@ -25,6 +25,7 @@ const PHOTOS = [
   { key: 'idCardUri', kind: 'id_card', label: 'بطاقتك', hint: 'وش البطاقة واضح، الأرقام تبان' },
   { key: 'selfieUri', kind: 'selfie', label: 'صورة سيلفي', hint: 'وشك واضح، من غير شمس ورا' },
   { key: 'vehicleUri', kind: 'vehicle', label: 'صورة التوك توك', hint: 'التوك توك والنمر باينين في الصورة' },
+  { key: 'papersUri', kind: 'papers', label: 'أوراق العربية', hint: 'رخصة التوك توك أو أوراقه، والأرقام تبان' },
 ];
 
 export default function DriverRegister() {
@@ -36,7 +37,13 @@ export default function DriverRegister() {
   const [phone, setPhone] = useState(profile?.phone || '');
   const [vehicle, setVehicle] = useState('tuktuk');
   const [plate, setPlate] = useState('');
-  const [photos, setPhotos] = useState({ idCardUri: null, selfieUri: null, vehicleUri: null });
+  const [idNumber, setIdNumber] = useState('');
+  const [photos, setPhotos] = useState({
+    idCardUri: null,
+    selfieUri: null,
+    vehicleUri: null,
+    papersUri: null,
+  });
   const [terms, setTerms] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -66,6 +73,10 @@ export default function DriverRegister() {
     if (!photos.idCardUri) return setError('ارفع صورة بطاقتك');
     if (!photos.selfieUri) return setError('ارفع صورة سيلفي');
     if (!photos.vehicleUri) return setError('ارفع صورة التوك توك');
+    if (!photos.papersUri) return setError('ارفع صورة أوراق التوك توك');
+    // The national ID number is the one thing the panel cannot get from the
+    // pictures: it is stored encrypted, and only this call can write it.
+    if (!/^\d{14}$/.test(idNumber.trim())) return setError('الرقم القومي ١٤ رقم');
     if (!terms) return setError('لازم توافق على الشروط');
 
     setBusy(true);
@@ -76,9 +87,11 @@ export default function DriverRegister() {
         phone: phone.trim(),
         vehicle,
         plate: plate.trim(),
+        idNumber: idNumber.trim(),
         idCardUri: photos.idCardUri,
         selfieUri: photos.selfieUri,
         vehicleUri: photos.vehicleUri,
+        papersUri: photos.papersUri,
       });
       await refreshProfile?.();
       router.replace('/driver/account');
@@ -164,6 +177,21 @@ export default function DriverRegister() {
             placeholderTextColor={COLORS.faint}
             style={styles.input}
           />
+          <Txt size={11} color={COLORS.muted} style={{ marginTop: SPACE.md }}>
+            الرقم القومي
+          </Txt>
+          <TextInput
+            value={idNumber}
+            onChangeText={setIdNumber}
+            placeholder="١٤ رقم زي البطاقة"
+            placeholderTextColor={COLORS.faint}
+            keyboardType="number-pad"
+            maxLength={14}
+            style={styles.input}
+          />
+          <Txt size={10} color={COLORS.faint} style={{ marginTop: 4 }}>
+            بيتشفر ومحدش بيشوفه غير الإدارة وقت المراجعة
+          </Txt>
         </View>
 
         <View style={styles.card}>

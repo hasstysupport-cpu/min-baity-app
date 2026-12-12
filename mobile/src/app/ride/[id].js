@@ -519,9 +519,9 @@ export default function RideScreen() {
               accessibilityRole="button"
               accessibilityLabel="بيانات السواق"
             >
-              {driverPhotoUrl(ride.providers?.photo_path) ? (
+              {ride.providers?.photoUrl ? (
                 <Image
-                  source={{ uri: driverPhotoUrl(ride.providers.photo_path) }}
+                  source={{ uri: ride.providers.photoUrl }}
                   style={styles.captainPhoto}
                 />
               ) : (

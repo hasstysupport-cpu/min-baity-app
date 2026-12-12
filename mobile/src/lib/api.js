@@ -220,14 +220,16 @@ export async function createRide({ customerId, vehicle, pickup, drop, suggestedP
   );
 }
 
-export function getRide(id) {
-  return run(
+export async function getRide(id) {
+  const row = await run(
     supabase
       .from('rides')
       .select('id, status, vehicle, pickup_lat, pickup_lng, pickup_text, drop_lat, drop_lng, drop_text, offered_price, final_price, driver_id, created_at, driver_pinged_at, customer_pinged_at, errand_text, errand_fee, providers(name, vehicle_type, plate, phone, photo_path, vehicle_photo_path, rating, rating_count)')
       .eq('id', id)
       .maybeSingle(),
   );
+  if (row?.providers) row.providers = await withSignedProviderPhotos(row.providers);
+  return row;
 }
 
 // --- the errand on the way -------------------------------------------------
@@ -293,14 +295,15 @@ export async function rateRide({ rideId, driverId, stars, comment }) {
 // The driver as a customer is allowed to see him: his face, his tuktuk, his
 // number, his average, and how many trips he has finished.
 export async function getDriverProfile(driverId) {
-  const provider = await run(
+  const raw = await run(
     supabase
       .from('providers')
       .select('id, name, full_name, phone, plate, vehicle_type, photo_path, vehicle_photo_path, rating, rating_count, bio')
       .eq('id', driverId)
       .maybeSingle(),
   );
-  if (!provider) return null;
+  if (!raw) return null;
+  const provider = await withSignedProviderPhotos(raw);
   const { count } = await supabase
     .from('rides')
     .select('id', { count: 'exact', head: true })
@@ -585,9 +588,36 @@ async function uploadPublicPhoto(userId, uri, kind) {
   return path;
 }
 
-export function driverPhotoUrl(path) {
+// The driver-public bucket is private: a public URL now answers 404. Every
+// reader signs the two photos with the signed-in session instead. Signed URLs
+// are cached for the life of the process, well inside their hour.
+const signedPhotoCache = new Map();
+
+export async function signedDriverPhoto(path) {
   if (!path) return null;
-  return `${SUPABASE_URL}/storage/v1/object/public/${PUBLIC_DRIVER_BUCKET}/${path}`;
+  if (/^https?:/i.test(path)) return path;
+  const cached = signedPhotoCache.get(path);
+  if (cached && cached.expires > Date.now() + 5 * 60 * 1000) return cached.url;
+  const { data, error } = await supabase.storage
+    .from(PUBLIC_DRIVER_BUCKET)
+    .createSignedUrl(path, 60 * 60);
+  if (error || !data?.signedUrl) return null;
+  signedPhotoCache.set(path, { url: data.signedUrl, expires: Date.now() + 60 * 60 * 1000 });
+  return data.signedUrl;
+}
+
+// What the screens read: the signed URLs hung on the row itself.
+export function driverPhotoUrl(row, key = 'photoUrl') {
+  return row?.[key] || null;
+}
+
+async function withSignedProviderPhotos(providers) {
+  if (!providers) return providers;
+  const [photoUrl, vehiclePhotoUrl] = await Promise.all([
+    signedDriverPhoto(providers.photo_path),
+    signedDriverPhoto(providers.vehicle_photo_path),
+  ]);
+  return { ...providers, photoUrl, vehiclePhotoUrl };
 }
 
 async function uploadIdentityPhoto(userId, uri, kind) {
@@ -620,15 +650,18 @@ export async function submitDriverApplication({
   phone,
   vehicle,
   plate,
+  idNumber,
   idCardUri,
   selfieUri,
   vehicleUri,
+  papersUri,
 }) {
   const now = new Date().toISOString();
-  const [idCardPath, selfiePath, vehiclePath] = await Promise.all([
+  const [idCardPath, selfiePath, vehiclePath, papersPath] = await Promise.all([
     uploadIdentityPhoto(userId, idCardUri, 'id-card'),
     uploadIdentityPhoto(userId, selfieUri, 'selfie'),
     uploadIdentityPhoto(userId, vehicleUri, 'vehicle'),
+    uploadIdentityPhoto(userId, papersUri, 'papers'),
   ]);
   // The same two pictures again, in the bucket the customer reads from.
   const [photoPath, vehiclePhotoPath] = await Promise.all([
@@ -674,10 +707,24 @@ export async function submitDriverApplication({
       { provider_id: providerId, kind: 'id_card', path: idCardPath, status: 'pending', reject_reason: null, uploaded_at: now },
       { provider_id: providerId, kind: 'selfie', path: selfiePath, status: 'pending', reject_reason: null, uploaded_at: now },
       { provider_id: providerId, kind: 'vehicle', path: vehiclePath, status: 'pending', reject_reason: null, uploaded_at: now },
+      { provider_id: providerId, kind: 'papers', path: papersPath, status: 'pending', reject_reason: null, uploaded_at: now },
     ],
     { onConflict: 'provider_id,kind' },
   );
   if (docsError) throw new Error(docsError.message);
+
+  // The panel's contract: the four paths and the national ID number go through
+  // one call, which encrypts the number and refuses anyone else's application.
+  // Without it the admin sees the paths and never the number.
+  const { error: submitError } = await supabase.rpc('driver_submit_documents', {
+    p_provider_id: providerId,
+    p_id_number: String(idNumber || '').trim() || null,
+    p_selfie_path: selfiePath,
+    p_vehicle_photo_path: vehiclePath,
+    p_id_card_path: idCardPath,
+    p_vehicle_papers_path: papersPath,
+  });
+  if (submitError) throw new Error(submitError.message);
 
   return providerId;
 }
@@ -693,6 +740,28 @@ export async function reuploadDriverDocument({ userId, providerId, kind, uri }) 
     .eq('provider_id', providerId)
     .eq('kind', kind);
   if (error) throw new Error(error.message);
+
+  // The panel reads the four paths off the providers row, so a replaced picture
+  // has to go through the same call as a first submission or the admin keeps
+  // looking at the old one.
+  const slot = {
+    id_card: 'p_id_card_path',
+    selfie: 'p_selfie_path',
+    vehicle: 'p_vehicle_photo_path',
+    papers: 'p_vehicle_papers_path',
+  }[kind];
+  if (slot) {
+    const { error: submitError } = await supabase.rpc('driver_submit_documents', {
+      p_provider_id: providerId,
+      p_id_number: null,
+      p_selfie_path: null,
+      p_vehicle_photo_path: null,
+      p_id_card_path: null,
+      p_vehicle_papers_path: null,
+      [slot]: path,
+    });
+    if (submitError) throw new Error(submitError.message);
+  }
 
   // Back in the queue, with the admin's old note cleared.
   const { error: providerError } = await supabase

@@ -73,8 +73,8 @@ export default function DriverPage() {
       ) : (
         <ScrollView contentContainerStyle={{ padding: SPACE.lg, paddingBottom: insets.bottom + SPACE.xl }}>
           <View style={[styles.card, styles.who]}>
-            {driverPhotoUrl(driver.photo_path) ? (
-              <Image source={{ uri: driverPhotoUrl(driver.photo_path) }} style={styles.face} />
+            {driver.photoUrl ? (
+              <Image source={{ uri: driver.photoUrl }} style={styles.face} />
             ) : (
               <View style={[styles.face, styles.faceEmpty]}>
                 <Icon name="person" size={26} color={COLORS.muted} />
@@ -126,8 +126,8 @@ export default function DriverPage() {
             <View style={[styles.card, { padding: SPACE.sm, marginTop: SPACE.md }]}>
               <Image
                 source={
-                  driverPhotoUrl(driver.vehicle_photo_path)
-                    ? { uri: driverPhotoUrl(driver.vehicle_photo_path) }
+                  driver.vehiclePhotoUrl
+                    ? { uri: driver.vehiclePhotoUrl }
                     : driver.vehicle_type === 'car'
                       ? require('../../../assets/vehicles/car-512.png')
                       : require('../../../assets/vehicles/tuktuk-512.png')

@@ -23,7 +23,7 @@ import { useAuth } from '../../lib/auth';
 import { COLORS, RADIUS, SPACE } from '../../lib/constants';
 import { formatDate, formatTime, money } from '../../lib/format';
 
-const DOC_LABEL = { id_card: 'بطاقتك', selfie: 'صورة السيلفي', vehicle: 'صورة العربية' };
+const DOC_LABEL = { id_card: 'بطاقتك', selfie: 'صورة السيلفي', vehicle: 'صورة العربية', papers: 'أوراق العربية' };
 
 // The vehicle is stored by id; the screen speaks Arabic.
 const VEHICLE_LABEL = {
