@@ -18,7 +18,18 @@ keytool -genkeypair -keystore "$out/build/ephemeral.jks" -storepass ephemeral -k
 "$bt/apksigner" sign --ks "$out/build/ephemeral.jks" --ks-pass pass:ephemeral --out "$out/build/probe.apk" "$out/build/probe-aligned.apk"
 adb install "$out/build/probe.apk"
 rm -rf "$out/build"
-appium --address 127.0.0.1 --port 4723 > "$out/appium.log" 2>&1 &
+appium --address 127.0.0.1 --port 4723 --log-level error > "$out/appium.log" 2>&1 &
 server=$!
 trap 'kill "$server" || true' EXIT
-python3 "$root/check.py"
+if [[ "$PICKER_STAGE" == exact-appium ]]; then
+  mapfile -t apks < <(find exact-apk -name '*.apk')
+  [[ "${#apks[@]}" == 1 ]]
+  sha256sum "${apks[0]}" > "$out/APK_SHA256.txt"
+  adb install -g "${apks[0]}"
+  adb shell wm size 390x844
+  adb shell wm density 160
+  adb shell am start -n qa.flash.pickerprobe/.Probe
+  python3 "$root/exact.py"
+else
+  python3 "$root/check.py"
+fi

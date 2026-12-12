@@ -16,7 +16,7 @@ on:
         default: all
 jobs:
   run:
-    if: ${{ inputs.stage != 'picker-smoke' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success') }}
+    if: ${{ inputs.stage != 'picker-smoke' && inputs.stage != 'exact-appium' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -73,16 +73,25 @@ jobs:
           path: screens/
           if-no-files-found: warn
   picker-smoke:
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.stage == 'picker-smoke' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.stage == 'picker-smoke' || inputs.stage == 'exact-appium') }}
     runs-on: ubuntu-latest
     timeout-minutes: 18
     permissions:
       contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Download exact, unmodified release APK
+        if: ${{ inputs.stage == 'exact-appium' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: min-baity-apk
+          run-id: '49009980547'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: exact-apk
       - name: Install pinned Android test driver
         run: |
           npm install -g appium@3.9.1 --no-audit --no-fund
@@ -92,7 +101,9 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Run picker probe without a live app or account
+      - name: Run Android element test
+        env:
+          PICKER_STAGE: ${{ inputs.stage }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 33
