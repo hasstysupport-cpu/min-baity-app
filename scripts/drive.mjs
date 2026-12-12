@@ -866,6 +866,12 @@ function markerPass() {
       ? 'the customer tracking screen stayed up through all four frames'
       : 'the tracking screen was not up for the heading frames',
   );
+  // What the map page itself says it has: how many markers it was sent and how
+  // many pins it built. This is the only way to tell "the app never sent the
+  // driver" from "the page has the driver but did not draw him".
+  const diag = adb(['shell', 'logcat', '-d', '-t', '400'], { allowFail: true });
+  const lines = String(diag).split('\n').filter((line) => line.includes('[map diag]'));
+  note(lines.length ? `last map diag: ${lines[lines.length - 1].slice(-320)}` : 'no map diag lines in logcat');
 
   // The same ride carries the chat and the errand card.
   if (tapText('كلّم السواق', { label: 'marker-chat', optional: true })) {
