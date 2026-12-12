@@ -75,6 +75,7 @@ function parseNodes(xml) {
       desc: attr('content-desc'),
       cls: attr('class'),
       resource: attr('resource-id'),
+      package: attr('package'),
       clickable: attr('clickable') === 'true',
       x: Math.round((x1 + x2) / 2),
       y: Math.round((y1 + y2) / 2),
@@ -660,18 +661,19 @@ function prepareGallery() {
 // The system photo picker is a grid with no labels we can tap by text, so the
 // first tile is a coordinate. If the picker does not come back, the note says
 // so instead of the run pretending the picture was attached.
-function pickFirstPhoto() {
+function pickSyntheticPhoto(index) {
   // The picker takes a moment to draw its grid, and it did not draw at all on
   // one of the three taps in the previous run. So: look for a tile, wait, look
   // again, and only fall back to a coordinate on the last try.
   for (let attempt = 1; attempt <= 3; attempt += 1) {
     sleep(2200);
     const tiles = uiNodes()
-      .filter((node) => /ImageView|ImageButton/.test(node.cls) && node.area > 4000 && node.y1 > 150)
+      .filter((node) => node.package !== PKG && /ImageView|ImageButton/.test(node.cls) && node.area > 4000 && node.y1 > 150)
       .sort((a, b) => a.y1 - b.y1 || a.x1 - b.x1);
-    if (tiles.length) {
-      adb(['shell', 'input', 'tap', String(tiles[0].x), String(tiles[0].y)]);
-      note(`picked the first image tile at ${tiles[0].x},${tiles[0].y} (attempt ${attempt}, ${tiles.length} tiles)`);
+    if (tiles.length >= 4) {
+      const tile = tiles[index];
+      adb(['shell', 'input', 'tap', String(tile.x), String(tile.y)]);
+      note(`picked synthetic image tile ${index + 1} (attempt ${attempt}, ${tiles.length} tiles)`);
       sleep(2200);
       tapText('Done', { optional: true });
       tapText('إضافة', { optional: true });
@@ -681,12 +683,7 @@ function pickFirstPhoto() {
     note(`no image tile on attempt ${attempt}`);
   }
 
-  const size = adb(['shell', 'wm', 'size'], { allowFail: true }).match(/(\d+)x(\d+)/);
-  const width = size ? Number(size[1]) : 390;
-  const height = size ? Number(size[2]) : 844;
-  adb(['shell', 'input', 'tap', String(Math.round(width * 0.17)), String(Math.round(height * 0.22))]);
-  note('no image tile found in three attempts, tapped a coordinate instead');
-  sleep(2200);
+
   return false;
 }
 
@@ -757,19 +754,32 @@ function driverSignupFlow() {
     shot('v3-application-fields-missing');
     throw new Error('Plate or synthetic national ID field not found');
   }
-  for (const [kind, label] of [
+  // Dismiss the numeric keyboard before targeting any document rows.
+  if (uiNodes().some((node) => /inputmethod|keyboard/i.test(node.package))) {
+    adb(['shell', 'input', 'keyevent', '4']);
+    sleep(1200);
+  }
+  const photoRows = [
     ['id_card', 'بطاقتك'], ['selfie', 'صورة سيلفي'],
     ['vehicle', 'صورة التوك توك'], ['papers', 'أوراق العربية'],
-  ]) {
-    const row = scrollTo(() => forResource(`pick-${kind}`) || target(label));
-    if (!tapNode(row)) throw new Error(`Document row missing: ${kind}`);
-    dismissSystemDialog();
-    pickFirstPhoto();
+  ];
+  const photoRow = (kind, label) => forResource(`pick-${kind}`) || uiNodes().find((n) => n.clickable && n.desc.includes(label)) || target(label);
+  for (const [index, [kind, label]] of photoRows.entries()) {
     const attached = () => {
-      const row = forResource(`pick-${kind}`) || target(label);
+      const row = photoRow(kind, label);
       return row && uiNodes().some((node) => node.y >= row.y1 && node.y <= row.y2 && (node.text || node.desc).includes('اترفعت'));
     };
-    for (let i = 0; i < 4 && !attached(); i += 1) sleep(1100);
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+      if (attached()) break;
+      if (!tapNode(scrollTo(() => photoRow(kind, label)))) break;
+      dismissSystemDialog();
+      if (pickSyntheticPhoto(index) && attached()) break;
+      if (!target('سجّل كسواق')) back();
+      if (uiNodes().some((node) => /inputmethod|keyboard/i.test(node.package))) {
+        adb(['shell', 'input', 'keyevent', '4']);
+        sleep(1200);
+      }
+    }
     if (!attached()) {
       shot(`v3-${kind}-not-attached`);
       throw new Error(`Local picture attachment not visible: ${kind}`);
