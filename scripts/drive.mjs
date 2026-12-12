@@ -268,24 +268,28 @@ function deepLink(path, label) {
 }
 
 function goHome() {
-  // The tab bar carries الرئيسية and حسابي on every tab, so their presence proves
-  // nothing about which tab is showing. The home search field does: it only
-  // exists on the home screen.
-  const onHome = () => Boolean(target('رايح فين النهاردة'));
-  for (let i = 0; i < 4; i += 1) {
+  // The home screen scrolls, and after the deletion route it comes back scrolled
+  // down with the search field and the header menu off the top. So the marker
+  // has to survive a scroll, and the screen has to be scrolled back up before
+  // the drawer trigger exists to tap. The tab labels prove nothing: they are on
+  // every tab.
+  const onHome = () => Boolean(target('رايح فين النهاردة')) || Boolean(target('اطلب مشوار'));
+  for (let i = 0; i < 3; i += 1) {
     if (!alive()) return false;
-    if (onHome()) return true;
+    if (onHome()) break;
     if (!tapText('الرئيسية', { label: 'home-tab', optional: true })) back();
     sleep(1200);
   }
-  if (!alive()) return false;
-  if (onHome()) return true;
-  // A relaunch is the one move that always lands on the home screen. After the
-  // deletion route the tab bar was still on screen and every tap on it did
-  // nothing, and an empty deep link opens nothing at all.
-  adb(['shell', 'am', 'start', '-n', `${PKG}/.MainActivity`], { allowFail: true });
-  sleep(4000);
-  return onHome();
+  if (!onHome()) {
+    adb(['shell', 'am', 'start', '-n', `${PKG}/.MainActivity`], { allowFail: true });
+    sleep(4000);
+  }
+  if (!onHome()) return false;
+  for (let i = 0; i < 2; i += 1) {
+    adb(['shell', 'input', 'swipe', '195', '260', '195', '820', '250'], { allowFail: true });
+    sleep(700);
+  }
+  return true;
 }
 
 function driverFlow() {
