@@ -294,11 +294,11 @@ function goHome() {
 
 // One person is signed in at a time, so proving the driver's trip states means
 // clearing the app and signing in again as whoever the next step belongs to.
-function freshLogin(phone, password, label) {
+function freshLogin(phone, password, label, { grant = true } = {}) {
   note(`--- sign in as ${label} ---`);
   adb(['shell', 'pm', 'clear', PKG], { allowFail: true });
   sleep(2000);
-  grantPermissions();
+  if (grant) grantPermissions();
   adb(['shell', 'am', 'start', '-n', `${PKG}/.MainActivity`]);
   sleep(13000);
   if (target('أوافق وأكمل')) {
@@ -777,6 +777,81 @@ function driverAccountPass() {
   note(alive() ? 'driver account rendered' : 'app DIED on the driver account');
 }
 
+// What a stranger meets in the first minute: a wrong password, no network, and
+// a driver who never gave the app his location. Each one has to end in a plain
+// Arabic sentence, so each one gets photographed.
+function setNetwork(on) {
+  adb(['shell', 'svc', 'wifi', on ? 'enable' : 'disable'], { allowFail: true });
+  adb(['shell', 'svc', 'data', on ? 'enable' : 'disable'], { allowFail: true });
+  sleep(1500);
+}
+
+function openLoginForm({ grant = true } = {}) {
+  adb(['shell', 'pm', 'clear', PKG], { allowFail: true });
+  sleep(2000);
+  if (grant) grantPermissions();
+  adb(['shell', 'am', 'start', '-n', `${PKG}/.MainActivity`]);
+  sleep(13000);
+  if (target('أوافق وأكمل')) {
+    tapText('أوافق وأكمل', { label: 'consent', optional: true });
+    sleep(2500);
+  }
+  if (!waitForText('دخول', 20000)) note('login screen never appeared');
+  const fields = waitForFields(2, 15000);
+  if (fields.length < 2) note(`login fields missing (found ${fields.length})`);
+}
+
+function failureFlow() {
+  note('--- what a stranger hits in the first minute ---');
+
+  // 1. the wrong password
+  openLoginForm();
+  typeInto(0, PHONE);
+  typeInto(1, 'WrongPass1');
+  shot('30-login-filled-wrong');
+  tapText('دخول', { label: 'sign-in-wrong' });
+  sleep(7000);
+  shot('31-login-wrong-password');
+  note(
+    target('الباسورد غلط')
+      ? 'the wrong password line is Arabic'
+      : 'the wrong password line is missing or not Arabic',
+  );
+
+  // 2. a real sign-in, then the network goes away under the trips screen
+  freshLogin(PHONE, PASSWORD, 'customer-offline');
+  sleep(2000);
+  setNetwork(false);
+  tapText('مشاويري', { label: 'trips-offline', optional: true });
+  sleep(7000);
+  shot('32-trips-without-network');
+  note(
+    target('مفيش نت')
+      ? 'the offline line is Arabic'
+      : 'no Arabic offline line on the trips screen',
+  );
+  setNetwork(true);
+  sleep(4000);
+  tapText('جرّب تاني', { label: 'retry-online', optional: true });
+  sleep(4000);
+  shot('33-trips-after-network-returns');
+
+  // 3. a driver whose location permission was never given
+  adb(['shell', 'pm', 'revoke', PKG, 'android.permission.ACCESS_FINE_LOCATION'], { allowFail: true });
+  adb(['shell', 'pm', 'revoke', PKG, 'android.permission.ACCESS_COARSE_LOCATION'], { allowFail: true });
+  freshLogin(DRIVER_PHONE, DRIVER_PASSWORD, 'driver-no-location', { grant: false });
+  sleep(2500);
+  shot('34-driver-home-no-location');
+  tapText('افتح الاستقبال', { label: 'go-online-no-permission', optional: true });
+  sleep(6000);
+  shot('35-driver-switch-without-permission');
+  note(
+    target('إذن الموقع')
+      ? 'the missing permission line is Arabic'
+      : 'no Arabic line for the missing location permission',
+  );
+}
+
 function main() {
   const apk = execFileSync(
     'bash',
@@ -832,6 +907,13 @@ function main() {
   adb(['shell', 'input', 'swipe', '195', '720', '195', '200', '300']);
   sleep(1500);
   shot('04-home-scrolled');
+
+  if (STAGE === 'failure') {
+    failureFlow();
+    writeFileSync(`${OUT}/NOTES.md`, `${notes.join('\n')}\n`);
+    log('screens:', readdirSync(OUT).filter((name) => name.endsWith('.png')).join(', '));
+    return;
+  }
 
   accountDeleteFlow();
   if (STAGE === 'account-only') {

@@ -7,9 +7,45 @@
 import { supabase } from './supabase';
 import { DELIVERY_FEES } from './constants';
 
+// The database answers in English, and its words used to land on the screen as
+// they came: "Failed to fetch", "JWT expired", a Postgres constraint name. What
+// a person reads here has to be Arabic and has to say what to do next, so the
+// technical line goes to the console and a plain sentence goes to the screen.
+function friendlyError(caught) {
+  const raw = String(caught?.message || caught || '');
+  const low = raw.toLowerCase();
+  console.warn('[api]', raw);
+  if (
+    low.includes('failed to fetch') ||
+    low.includes('network request failed') ||
+    low.includes('fetch failed') ||
+    low.includes('networkerror') ||
+    low.includes('timeout')
+  ) {
+    return 'مفيش نت دلوقتي. اتأكد من الاتصال وجرّب تاني';
+  }
+  if (low.includes('jwt') || low.includes('token') || low.includes('session')) {
+    return 'جلستك خلصت. سجّل دخول تاني';
+  }
+  if (low.includes('duplicate key')) return 'الطلب ده اتسجل قبل كده';
+  if (low.includes('row-level security') || low.includes('permission denied') || low.includes('policy')) {
+    return 'مش مسموح لك بالإجراء ده';
+  }
+  if (low.includes('violates') || low.includes('constraint') || low.includes('invalid input')) {
+    return 'البيانات مش مظبوطة، راجع اللي كتبته وجرّب تاني';
+  }
+  return 'حصلت مشكلة عندنا. جرّب تاني بعد شوية';
+}
+
 async function run(query) {
-  const { data, error } = await query;
-  if (error) throw new Error(error.message);
+  let result;
+  try {
+    result = await query;
+  } catch (thrown) {
+    throw new Error(friendlyError(thrown));
+  }
+  const { data, error } = result;
+  if (error) throw new Error(friendlyError(error));
   return data;
 }
 

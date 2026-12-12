@@ -28,11 +28,11 @@ async function ask(endpoint, from, to, timeoutMs) {
 
   try {
     const response = await fetch(url, { signal: controller.signal });
-    if (!response.ok) throw new Error(`OSRM ${response.status}`);
+    if (!response.ok) throw new Error('مش لاقيين الطريق دلوقتي، بنحاول تاني');
     const data = await response.json();
     const route = data?.routes?.[0];
     const coordinates = route?.geometry?.coordinates;
-    if (!Array.isArray(coordinates) || coordinates.length < 2) throw new Error('OSRM: no geometry');
+    if (!Array.isArray(coordinates) || coordinates.length < 2) throw new Error('مش لاقيين الطريق دلوقتي، بنحاول تاني');
 
     return {
       // GeoJSON is [lng, lat]; the map wants {lat, lng}.

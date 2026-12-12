@@ -76,10 +76,15 @@ export default function RegisterScreen() {
       setNote('الحساب اتعمل. لو مطلوب تأكيد إيميل، اقفل الخيار من إعدادات Supabase وبعدها سجّل دخول');
     } catch (caught) {
       const message = String(caught?.message || '');
-      if (message.toLowerCase().includes('already')) {
-        setError('الرقم ده مسجل قبل كده، جرّب تسجّل دخول');
+      const low = message.toLowerCase();
+      if (low.includes('already')) {
+        setError('الرقم ده مسجل قبل كده. سجّل دخول بدل ما تعمل حساب جديد');
+      } else if (low.includes('password')) {
+        setError('الباسورد ضعيف. خليه 6 حروف أو أكتر');
+      } else if (low.includes('fetch') || low.includes('network') || low.includes('نت')) {
+        setError('مفيش نت دلوقتي. اتأكد من الاتصال وجرّب تاني');
       } else {
-        setError(message || 'مش عارفين نعمل الحساب دلوقتي');
+        setError('مش عارفين نعمل الحساب دلوقتي، جرّب تاني');
       }
     } finally {
       setBusy(false);

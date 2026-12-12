@@ -50,7 +50,11 @@ export default function LoginScreen() {
       } else if (message.toLowerCase().includes('not confirmed')) {
         setError('الحساب محتاج تأكيد. اقفل تأكيد الإيميل من إعدادات Supabase');
       } else {
-        setError(message || 'مش عارفين ندخلك دلوقتي، جرّب تاني');
+        setError(
+          message.toLowerCase().includes('fetch')
+            ? 'مفيش نت دلوقتي. اتأكد من الاتصال وجرّب تاني'
+            : 'مش عارفين ندخلك دلوقتي، جرّب تاني',
+        );
       }
     } finally {
       setBusy(false);
