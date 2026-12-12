@@ -23,11 +23,16 @@ jobs:
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          # The build to reuse has to be this branch's build. Without the branch
+          # filter this step took the newest successful build in the repository,
+          # which is whatever branch another agent happened to build last, and the
+          # emulator then installed an APK that did not contain the screens under
+          # test: every deep link landed on "Unmatched Route".
           if [ "${{ github.event_name }}" = "workflow_run" ]; then
             echo "run_id=${{ github.event.workflow_run.id }}" >> "$GITHUB_OUTPUT"
           else
             RUN_ID=$(curl -sS -H "Authorization: Bearer $TOKEN" \
-              "https://api.github.com/repos/${{ github.repository }}/actions/workflows/android.yml/runs?status=success&per_page=1" \
+              "https://api.github.com/repos/${{ github.repository }}/actions/workflows/android.yml/runs?status=success&per_page=1&branch=${{ github.ref_name }}" \
               | python3 -c 'import json,sys; print(json.load(sys.stdin)["workflow_runs"][0]["id"])')
             echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
           fi
