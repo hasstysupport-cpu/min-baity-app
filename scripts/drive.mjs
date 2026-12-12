@@ -796,6 +796,20 @@ function driverSignupFlow() {
 // The three driver screens that need the driver signed in as himself: his home
 // with the switch on, his own account with the documents on it, and the sign-up
 // form as the customer sees it before he applies.
+// The trips screen before the first ride needs an account with no rides on it,
+// so this pass signs in as a purpose-made new customer rather than emptying the
+// demo customer's history.
+function emptyTripsPass() {
+  note('--- a brand new customer, before the first ride ---');
+  freshLogin('01000000009', 'Demo@1234', 'new-customer');
+  sleep(3000);
+  shot('80-home-new-customer');
+  tapText('مشاويري', { label: 'new-trips-tab', optional: true });
+  sleep(4000);
+  shot('81-trips-empty');
+  note(target('لسه مفيش مشاوير') ? 'the empty trips state is on screen' : 'the trips screen is not empty');
+}
+
 function driverScreensPass() {
   note('--- driver screens ---');
   freshLogin(DRIVER_PHONE, DRIVER_PASSWORD, 'driver-screens');
@@ -1173,6 +1187,13 @@ function main() {
   adb(['shell', 'input', 'swipe', '195', '720', '195', '200', '300']);
   sleep(1500);
   shot('04-home-scrolled');
+
+  if (STAGE === 'empty-trips') {
+    emptyTripsPass();
+    writeFileSync(`${OUT}/NOTES.md`, `${notes.join('\n')}\n`);
+    log('screens:', readdirSync(OUT).filter((name) => name.endsWith('.png')).join(', '));
+    return;
+  }
 
   if (STAGE === 'driver-screens') {
     driverScreensPass();

@@ -265,7 +265,7 @@ export default function RideScreen() {
       ? 'المشوار اتلغى'
       : STEPS[Math.max(0, stepIndex)]?.label || 'المشوار';
   const statusLine = {
-    requested: 'بندور على أقرب سواق ليك',
+    requested: 'بندور على سواق قريب منك',
     accepted: 'السواق قبل المشوار وهو في السكة عليك',
     arriving: 'السواق مستنيك في نقطة الاستلام',
     started: 'إنت في المشوار دلوقتي',

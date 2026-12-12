@@ -86,7 +86,7 @@ export default function HomeScreen() {
   // it be here. It replaces a pill on the map and a caption on the card that
   // both said half of this.
   const availabilityLine = useMemo(() => {
-    if (!nearestMetres) return 'بندور على عربيات قريبة منك';
+    if (!nearestMetres) return 'بندور على سواقين قريبين منك';
     return `أقرب سواق على ${nearestMetres} م · يوصل في حوالي ${minutesWord(arrivalMinutes(nearestMetres))}`;
   }, [nearestMetres]);
 
@@ -191,7 +191,7 @@ export default function HomeScreen() {
         <View style={styles.section}>
           <SectionHead
             title="مشاويرك"
-            action={rides.length ? 'الكل' : undefined}
+            action={rides.length ? 'كل المشاوير' : undefined}
             onAction={rides.length ? () => router.push('/orders') : undefined}
           />
 
