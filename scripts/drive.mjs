@@ -703,8 +703,15 @@ function main() {
 
   adb(['shell', 'logcat', '-c'], { allowFail: true });
 
+  // The emulator is not always ready when the app is: on a slow boot the process
+  // is not up yet and every later tap finds nothing. Wait for the login screen,
+  // relaunch once if it never comes, and only then type.
   adb(['shell', 'am', 'start', '-n', `${PKG}/.MainActivity`]);
-  sleep(14000);
+  if (!waitForText('دخول', 30000)) {
+    note('login screen did not appear in 30s, relaunching once');
+    adb(['shell', 'am', 'start', '-n', `${PKG}/.MainActivity`], { allowFail: true });
+    sleep(12000);
+  }
   // A fresh install opens on the consent screen, before any account exists.
   shot('00-consent');
   if (!tapText('أوافق وأكمل', { label: 'accept-consent', optional: true })) {
@@ -714,11 +721,21 @@ function main() {
   shot('01-login');
   if (!alive()) crashDump('launch');
 
+  if (!waitForFields(2, 20000)) note(`login fields missing (found ${uiNodes().filter((n) => n.cls.includes('EditText')).length})`);
   typeInto(0, PHONE);
   typeInto(1, PASSWORD);
   shot('02-login-filled');
   tapText('دخول', { label: 'sign-in' });
-  sleep(9000);
+  if (!waitForText('الرئيسية', 20000)) {
+    note('home did not come up after signing in, retrying the sign-in once');
+    if (waitForFields(2, 8000)) {
+      typeInto(0, PHONE);
+      typeInto(1, PASSWORD);
+      tapText('دخول', { label: 'sign-in-retry', optional: true });
+      waitForText('الرئيسية', 20000);
+    }
+  }
+  sleep(3000);
   shot('03-home');
   note(alive() ? 'signed in, app running' : 'app DIED signing in');
 
