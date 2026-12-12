@@ -6,8 +6,8 @@
 // the same things are in the same order.
 
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
-import { Alert, BackHandler, Linking, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, Animated, BackHandler, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { getMyDriverProvider } from '../lib/api';
@@ -82,6 +82,16 @@ export default function AppDrawer({ open, onClose, items: givenItems }) {
     return () => subscription.remove();
   }, [open, onClose]);
 
+  // The modal used to fade in; keep that, drawn here instead.
+  const fade = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(fade, {
+      toValue: open ? 1 : 0,
+      duration: open ? 160 : 120,
+      useNativeDriver: true,
+    }).start();
+  }, [open, fade]);
+
   const go = useCallback(
     (path) => {
       onClose();
@@ -119,7 +129,7 @@ export default function AppDrawer({ open, onClose, items: givenItems }) {
   };
 
   return (
-    <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
+    <Animated.View style={[styles.overlay, { opacity: fade }]} pointerEvents={open ? 'auto' : 'none'}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="اقفل القائمة">
         <Pressable
           style={[styles.panel, { paddingTop: insets.top + SPACE.lg, paddingBottom: insets.bottom + SPACE.md }]}
@@ -186,11 +196,16 @@ export default function AppDrawer({ open, onClose, items: givenItems }) {
           </ScrollView>
         </Pressable>
       </Pressable>
-    </Modal>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
+  // An overlay inside the tree rather than a native modal window: the modal
+  // dismissed itself on the back key and the navigator underneath handled the
+  // same press, so closing the drawer also moved the app to another tab. Drawn
+  // here, the back key reaches one handler and stops.
+  overlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 50, elevation: 50 },
   backdrop: { flex: 1, backgroundColor: COLORS.overlay, flexDirection: 'row' },
   panel: {
     width: '82%',

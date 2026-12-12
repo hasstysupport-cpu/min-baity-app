@@ -462,26 +462,22 @@ function rideFlow() {
   waitForText('دوّر على المنطقة', 8000);
   sleep(1200);
   shot('16-ride-destination');
-  if (tapText('شمشيرة', { label: 'pick-area' })) {
+  // The list starts with the first area; شمشيرة sits further down and is not on
+  // screen, so take the first row by its full label.
+  if (tapText('مدينة فوه', { label: 'pick-area' })) {
     sleep(2500);
     shot('16b-ride-drop-picked');
+    if (uiText().includes('مفيش منطقة بالاسم ده')) {
+      note('the destination did not stick: مفيش منطقة بالاسم ده');
+    } else {
+      note('destination picked');
+    }
   } else {
-    note('area شمشيرة not on the list');
+    note('the first area row was not on the list');
   }
 
-  // The rider may name his own number before sending the request. Typing one is
-  // what lets the driver take it in one tap on the next pass.
-  const suggestField = uiNodes().filter((node) => node.cls.includes('EditText'));
-  if (suggestField.length) {
-    adb(['shell', 'input', 'tap', String(suggestField[0].x), String(suggestField[0].y)]);
-    sleep(600);
-    adb(['shell', 'input', 'text', '15']);
-    sleep(600);
-    hideKeyboard();
-    note('typed the rider suggestion');
-  } else {
-    note('no suggestion field on the ride screen');
-  }
+  // Do not type on this screen. Its only text field is the destination search,
+  // and a number typed there clears the destination and blocks the order.
   shot('16c-ride-price');
 
   if (!tapText('اطلب توك توك', { label: 'request-ride', optional: true })) {
