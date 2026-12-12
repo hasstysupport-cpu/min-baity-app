@@ -844,6 +844,42 @@ function ratePass() {
   note(target('شكراً، قيّمت السواق') ? 'the rating was taken' : 'the rating was not confirmed on screen');
 }
 
+function rideTransitionsPass() {
+  // The ride screen used to call a hook after two early returns, which threw
+  // "rendered more hooks than during the previous render" and left a black
+  // screen. These two frames are the two transitions that used to trip it: a
+  // ride that never loads, and one that loads.
+  note('--- the ride screen: loading to not-found, and loading to loaded ---');
+  freshLogin(PHONE, PASSWORD, 'transitions');
+  sleep(2500);
+  deepLink('ride/00000000-0000-4000-8000-000000000000', 'no-ride');
+  sleep(7000);
+  if (!alive()) {
+    note('the app DIED on a ride id that does not exist');
+    return;
+  }
+  shot('t1-ride-not-found');
+  note(
+    target('المشوار مش موجود')
+      ? 'a missing ride shows the not-found line instead of a crash'
+      : 'the not-found line did not show on a missing ride',
+  );
+  deepLink('ride/f63f306b-3925-4f36-b2bf-be048af34184', 'real-ride');
+  sleep(8000);
+  if (!alive()) {
+    note('the app DIED loading a real ride');
+    return;
+  }
+  shot('t2-ride-loaded');
+  note(
+    target('إلغاء المشوار') || target('اتصل بالسواق')
+      ? 'a real ride loads its tracking screen'
+      : 'the real ride did not reach the tracking screen',
+  );
+  sleep(2000);
+  shot('t3-ride-settled');
+}
+
 function driverModePass() {
   // The account used here is a customer with an approved driver row: exactly the
   // state the owner's own account is in, and the state that used to bounce him
@@ -1447,6 +1483,13 @@ function main() {
 
   if (STAGE === 'rate') {
     ratePass();
+    writeFileSync(`${OUT}/NOTES.md`, `${notes.join('\n')}\n`);
+    log('screens:', readdirSync(OUT).filter((name) => name.endsWith('.png')).join(', '));
+    return;
+  }
+
+  if (STAGE === 'ride-transitions') {
+    rideTransitionsPass();
     writeFileSync(`${OUT}/NOTES.md`, `${notes.join('\n')}\n`);
     log('screens:', readdirSync(OUT).filter((name) => name.endsWith('.png')).join(', '));
     return;
