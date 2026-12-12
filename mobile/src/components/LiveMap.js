@@ -74,8 +74,11 @@ const PIN_CSS = [
   '.vehpin{position:absolute;width:0;height:0;direction:ltr;z-index:4}',
   '.vehpin img.veh{position:absolute;left:0;top:0;display:block;transform:translate(-50%,-50%);',
   'filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}',
+  // The ring is painted before the vehicle image, so without its own stacking
+  // order the sprite covers the arrow exactly when it points sideways: at 90 and
+  // 270 degrees only a few pixels of it stayed visible. Keep the arrow on top.
   '.vehpin .ring{position:absolute;left:0;top:0;transform:translate(-50%,-50%);transform-origin:50% 50%;',
-  'transition:transform .4s linear;pointer-events:none}',
+  'z-index:5;transition:transform .4s linear;pointer-events:none}',
   '.vehpin .ring i{position:absolute;left:50%;top:0;width:0;height:0;border-style:solid;',
   'border-color:transparent;border-bottom-color:#0F6F63;filter:drop-shadow(0 0 1px rgba(255,255,255,.9))}',
 ].join('');
@@ -543,6 +546,13 @@ export default function LiveMap({
 
   const initialCamera = useRef({lat:center.lat, lng:center.lng, zoom});
   const [features, setFeatures] = useState(null);
+  // The heading the driver marker was handed, shown in the QA line so a device
+  // capture can be pinned to one fixture sample instead of guessed from timing.
+  const driverHeading = (() => {
+    const driver = markers.find((marker) => marker && marker.type === 'driver');
+    const value = driver && driver.heading;
+    return typeof value === 'number' && isFinite(value) ? `hd${Math.round(value)}` : 'hdnull';
+  })();
   const html = useMemo(
     () =>
       engine === 'maplibre'
@@ -639,7 +649,7 @@ export default function LiveMap({
         }}
       />
       <View pointerEvents="none" style={{position:'absolute',bottom:3,left:4,backgroundColor:'#121212'}}>
-        <Txt size={9} color="#ffffff">{ready ? (features ? `QA ${features.engine} z${features.zoom.toFixed(1)} p${features.pins} v${features.vehicles} h${features.headings} r${features.routePts}` : `QA ${engine} ready`) : `QA ${engine} loading`}</Txt>
+        <Txt size={9} color="#ffffff">{ready ? (features ? `QA ${features.engine} z${features.zoom.toFixed(1)} p${features.pins} v${features.vehicles} h${features.headings} r${features.routePts} ${driverHeading}` : `QA ${engine} ready`) : `QA ${engine} loading`}</Txt>
       </View>
       {!ready ? (
         <View style={styles.overlay} pointerEvents="none">

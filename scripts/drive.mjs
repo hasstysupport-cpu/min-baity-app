@@ -1426,17 +1426,27 @@ function tourFlow() {
   note(target('مفيش طلبات دلوقتي') ? 'the empty state is on screen' : 'the empty state did not show');
 }
 
+function overlayLine() {
+  const lines = uiNodes()
+    .map((node) => node.text || node.desc)
+    .filter((text) => text && text.startsWith('QA '));
+  return lines.length ? lines[lines.length - 1] : '';
+}
+
 // Map readiness and feature counts, read back from the page's own overlay and
 // from the WebView's console lines. The synthetic fixture only ever reports
 // Fuwwah test points, so nothing here carries a real person's coordinates.
 function drainDiag(name) {
   const raw = adb(['shell', 'logcat', '-d', '-v', 'brief'], { allowFail: true });
-  const lines = raw
-    .split('\n')
-    .filter((line) => /\[fixture\]|\[map diag\]|\[map failed\]|AndroidRuntime|Location|permission/i.test(line));
-  writeFileSync(`${OUT}/diag-${name}.txt`, `${lines.slice(-80).join('\n')}\n`);
-  const qa = uiNodes().map((node) => node.text || node.desc).filter((text) => text && text.startsWith('QA '));
-  note(`map state ${name}: ${qa.length ? qa[qa.length - 1] : 'no QA overlay text'}`);
+  const all = raw.split('\n').filter(Boolean);
+  const lines = all.filter((line) =>
+    /\[fixture\]|\[map diag\]|\[map failed\]|AndroidRuntime|Location|permission/i.test(line),
+  );
+  // An empty file told us nothing about whether logcat works at all, so when the
+  // filter matches nothing keep the raw tail instead of an empty page.
+  const body = lines.length ? lines.slice(-80) : all.slice(-60);
+  writeFileSync(`${OUT}/diag-${name}.txt`, `${body.join('\n')}\n`);
+  note(`map state ${name}: ${overlayLine() || 'no QA overlay text'}`);
 }
 
 function fixturePass() {
@@ -1461,14 +1471,36 @@ function fixturePass() {
   sleep(900);
   shot('qa04-ride-loading');
   requireText('السواق جاي','loaded ride');
-  sleep(11000);
-  shot('qa05-tracking-1');
-  drainDiag('qa05-tracking-1');
-  for (let i=2;i<=5;i+=1) {
-    sleep(20000);
+  sleep(6000);
+  // One capture per fixture sample, pinned to the heading the map was handed:
+  // the overlay line carries it, so a frame is only kept when the screen still
+  // shows the heading it was captured for.
+  const tracked = [
+    ['0', 'qa05-tracking-0deg'],
+    ['90', 'qa05-tracking-90deg'],
+    ['180', 'qa05-tracking-180deg'],
+    ['270', 'qa05-tracking-270deg'],
+    ['null', 'qa05-tracking-null'],
+  ];
+  for (const [heading, name] of tracked) {
+    let kept = false;
+    for (let attempt = 1; attempt <= 2 && !kept; attempt += 1) {
+      if (!waitForText(`hd${heading}`, 100000)) {
+        note(`${name}: the map never reported heading ${heading}`);
+        break;
+      }
+      shot(name);
+      const overlay = overlayLine();
+      if (overlay.includes(`hd${heading}`) && /v[1-9]/.test(overlay)) {
+        note(`${name}: ${overlay}`);
+        kept = true;
+      } else {
+        note(`${name}: capture raced the next sample (${overlay || 'no overlay line'}), retrying`);
+      }
+    }
+    if (!kept) note(`${name}: NOT CAPTURED for heading ${heading}`);
     requireText('السواق جاي','tracking stayed open');
-    shot(`qa05-tracking-${i}`);
-    drainDiag(`qa05-tracking-${i}`);
+    drainDiag(name);
   }
   freshLogin(DRIVER_PHONE, DRIVER_PASSWORD, 'synthetic customer with approved provider');
   requireText('رايح فين النهاردة','customer-role approved driver arrives at home');
@@ -1481,24 +1513,42 @@ function fixturePass() {
   tapText('اقفل الاستقبال',{label:'fixture-offline'});
   requireText('قافل دلوقتي','fixture offline toggle');
   shot('qa08-driver-offline');
+  // Location setup, so a failure can be pinned on the environment instead of
+  // guessed: the mode is forced on, a fix is fed repeatedly, and the device's own
+  // location state is recorded before and after the attempt.
+  adb(['shell','settings','put','secure','location_mode','3'],{allowFail:true});
   adb(['shell','cmd','location','set-location-enabled','true'],{allowFail:true});
-  adb(['emu','geo','fix','30.54831','31.20546'],{allowFail:true});
+  for(let i=0;i<4;i+=1){adb(['emu','geo','fix','30.54831','31.20546'],{allowFail:true});sleep(1500);}
+  writeFileSync(`${OUT}/loc-before-online.txt`, adb(['shell','dumpsys','location'],{allowFail:true}).slice(0,6000));
   const control=target('افتح الاستقبال');
   if (!control) throw new Error('Driver online control missing');
   adb(['shell','input','tap',String(control.x),String(control.y)]);
-  for(let i=0;i<6;i+=1){adb(['emu','geo','fix','30.54831','31.20546'],{allowFail:true});sleep(1200);}
-  if (waitForText('اقفل الاستقبال',20000)) note('Synthetic GPS online toggle returned to online');
+  for(let i=0;i<10;i+=1){adb(['emu','geo','fix','30.54831','31.20546'],{allowFail:true});sleep(1500);}
+  if (waitForText('اقفل الاستقبال',25000)) note('Synthetic GPS online toggle returned to online');
   else note('Synthetic GPS online toggle did not return to online');
   shot('qa09-driver-online-result');
   drainDiag('qa09-driver-online');
-  note(`after the online attempt the screen says ${target('اقفل الاستقبال') ? 'online' : target('قافل دلوقتي') ? 'offline' : 'neither'}`);
+  const onlineTexts = uiNodes().map((node) => node.text || node.desc).filter(Boolean);
+  const locationError = onlineTexts.find((text) => text.includes('مش لاقي موقعك') || text.includes('من غير إذن الموقع'));
+  note(`after the online attempt the screen says ${target('اقفل الاستقبال') ? 'online' : target('قافل دلوقتي') ? 'offline' : 'neither'}; on-screen location error: ${locationError || 'none'}`);
+  writeFileSync(`${OUT}/loc-after-online.txt`, adb(['shell','dumpsys','location'],{allowFail:true}).slice(0,6000));
   deepLink(`driver/trip/${ride}`,'synthetic-driver-trip');
-  sleep(15000);
+  // The raster map only draws the vehicle once it has a driver marker, so wait
+  // for the overlay to report one instead of capturing a frame that cannot show
+  // the thing under test.
+  let rasterVehicle = false;
+  for (let i = 0; i < 10 && !rasterVehicle; i += 1) {
+    const overlay = overlayLine();
+    if (/v[1-9]/.test(overlay)) rasterVehicle = true;
+    else sleep(2000);
+  }
   shot('qa10-driver-trip');
   drainDiag('qa10-driver-trip');
-  sleep(20000);
+  note(`driver raster map: ${overlayLine() || 'no overlay line'}`);
+  sleep(15000);
   shot('qa10-driver-trip-2');
   drainDiag('qa10-driver-trip-2');
+  note(`driver raster map, second frame: ${overlayLine() || 'no overlay line'}`);
 }
 
 function main() {

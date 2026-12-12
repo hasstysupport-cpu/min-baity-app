@@ -12,6 +12,14 @@ const provider={id:providerId,owner_id:driverId,type:'driver',status:'approved',
 const ride={id:rideId,customer_id:riderId,driver_id:providerId,status:'accepted',vehicle:'tuktuk',pickup_lat:31.2049412,pickup_lng:30.5487811,drop_lat:31.1847,drop_lng:30.5686,pickup_text:'فوه · نقطة تجريبية',drop_text:'أبو دراز · نقطة تجريبية',final_price:35,offered_price:35,created_at:now(),providers:provider};
 let point={driver_id:providerId,lat:31.20546,lng:30.54831,heading:0,is_online:true,providers:provider};
 let updates=0, trackingReads=0, session=null;
+// The rider's tracking sample runs on a clock, not on reads. It used to advance
+// on every read, so the map marker and the ETA text each advanced it and showed
+// different samples at the same moment; no device capture could be pinned to a
+// heading. The hold is longer than the ride screen's 20 s reload, so every
+// sample reaches the screen.
+const TRACK_SAMPLES=[{lat:31.20546,lng:30.54831,heading:0},{lat:31.20375,lng:30.55230,heading:90},{lat:31.20188,lng:30.55407,heading:180},{lat:31.20018,lng:30.55585,heading:270},{lat:31.19849,lng:30.55811,heading:null}];
+let sampleIndex=0;
+setInterval(()=>{sampleIndex=(sampleIndex+1)%TRACK_SAMPLES.length;point={...point,...TRACK_SAMPLES[sampleIndex]};emit('driver_locations',point);console.log('[fixture] tracking sample:',sampleIndex+1,'heading:',TRACK_SAMPLES[sampleIndex].heading);},40000);
 const subscribers=new Set(), channels=new Set();
 const reply=data=>({data,error:null});
 const delay=(ms)=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -22,11 +30,7 @@ function query(table){
     then(resolve,reject){return (async()=>{
       if (write && table==='driver_locations' && session?.user?.id===driverId && write.driver_id===providerId){point={...point,...write};updates++;console.log('[fixture] driver location writes:',updates,'online:',point.is_online);emit(table,point);}
       if (table==='rides' && single) await delay(1750);
-      if (table==='driver_locations' && single && session?.user?.id===riderId){
-        const positions=[{lat:31.20546,lng:30.54831,heading:0},{lat:31.20375,lng:30.55230,heading:90},{lat:31.20188,lng:30.55407,heading:180},{lat:31.20018,lng:30.55585,heading:270},{lat:31.19849,lng:30.55811,heading:null}];
-        const next=positions[Math.min(trackingReads++,positions.length-1)];
-        point={...point,...next};console.log('[fixture] tracking sample:',trackingReads,'heading:',next.heading);
-      }
+      if (table==='driver_locations' && single && session?.user?.id===riderId){ trackingReads++; }
       let rows=({profiles:[rider,driver],providers:[provider],rides:[ride],driver_locations:[point]})[table]||[];
       rows=rows.filter(r=>filters.every(fn=>fn(r)));
       return reply(single?rows[0]||null:rows);
