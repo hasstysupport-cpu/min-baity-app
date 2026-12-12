@@ -802,6 +802,26 @@ function driverSignupFlow() {
 // A route that actually crosses streets, photographed on both sides, then the
 // two flows a new person hits first: cancelling a ride, and a driver who never
 // gave the app his location.
+// The card the customer looks at while he waits: who is coming, in what, with
+// which number. A ride is put in his hands beforehand, because the point here is
+// the card, not the negotiation that leads to it.
+function customerCardPass() {
+  note('--- the customer sees who is coming ---');
+  freshLogin(PHONE, PASSWORD, 'card-customer');
+  sleep(3500);
+  shot('95-home-with-active-ride');
+  if (tapText('أبو دراز', { label: 'open-active-ride', optional: true })) sleep(6000);
+  shot('96-captain-card');
+  note(
+    target('3245g') || target('توك توك عربية')
+      ? 'the driver card shows the vehicle and its number'
+      : 'the driver card did not show the vehicle or the number',
+  );
+  note(target('01000000003') ? 'the driver number is on the card' : 'the driver number is NOT on the card');
+  sleep(1500);
+  shot('97-captain-card-settled');
+}
+
 function routePass() {
   note('--- a route across town ---');
   freshLogin(PHONE, PASSWORD, 'route-customer');
@@ -1292,6 +1312,13 @@ function main() {
   adb(['shell', 'input', 'swipe', '195', '720', '195', '200', '300']);
   sleep(1500);
   shot('04-home-scrolled');
+
+  if (STAGE === 'customer-card') {
+    customerCardPass();
+    writeFileSync(`${OUT}/NOTES.md`, `${notes.join('\n')}\n`);
+    log('screens:', readdirSync(OUT).filter((name) => name.endsWith('.png')).join(', '));
+    return;
+  }
 
   if (STAGE === 'route') {
     routePass();
