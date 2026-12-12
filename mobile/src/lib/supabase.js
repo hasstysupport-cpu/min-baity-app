@@ -1,58 +1,44 @@
-// Supabase client for the Expo app.
-//
-// The anon key is the only key here: everything sensitive is protected by the
-// row level security policies in supabase/schema.sql. The service role key is
-// never part of the mobile bundle.
-
-import 'react-native-url-polyfill/auto';
-
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createClient } from '@supabase/supabase-js';
-import { AppState } from 'react-native';
-
-const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
-const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
-
-export const isConfigured = Boolean(url && anonKey);
-
-if (!isConfigured) {
-  console.warn(
-    '[supabase] EXPO_PUBLIC_SUPABASE_URL / EXPO_PUBLIC_SUPABASE_ANON_KEY are missing. ' +
-      'Copy mobile/.env.example to mobile/.env and restart with: npx expo start --clear',
-  );
+// QA-native fixture only. This branch replaces the transport, not screens/maps.
+// No account, backend, secrets, sockets, or push destinations.
+const riderId='10000000-0000-4000-8000-000000000001';
+const driverId='10000000-0000-4000-8000-000000000002';
+const providerId='20000000-0000-4000-8000-000000000001';
+const rideId='30000000-0000-4000-8000-000000000001';
+const now=()=>new Date().toISOString();
+const profile=(id,full_name,phone)=>({id,full_name,phone,role:'customer',is_bot:false});
+const rider=profile(riderId,'راكب تجريبي','01000000671');
+const driver=profile(driverId,'سواق تجريبي','01000000672');
+const provider={id:providerId,owner_id:driverId,type:'driver',status:'approved',name:'سواق تجريبي',full_name:'سواق تجريبي',phone:driver.phone,plate:'QA 672',vehicle_type:'tuktuk',submitted_at:now()};
+const ride={id:rideId,customer_id:riderId,driver_id:providerId,status:'accepted',vehicle:'tuktuk',pickup_lat:31.2049412,pickup_lng:30.5487811,drop_lat:31.1847,drop_lng:30.5686,pickup_text:'فوه · نقطة تجريبية',drop_text:'أبو دراز · نقطة تجريبية',final_price:35,offered_price:35,created_at:now(),providers:provider};
+let point={driver_id:providerId,lat:31.20546,lng:30.54831,heading:0,is_online:true,providers:provider};
+let updates=0, trackingReads=0, session=null;
+// The rider's tracking sample runs on a clock, not on reads. It used to advance
+// on every read, so the map marker and the ETA text each advanced it and showed
+// different samples at the same moment; no device capture could be pinned to a
+// heading. The hold is longer than the ride screen's 20 s reload, so every
+// sample reaches the screen.
+const TRACK_SAMPLES=[{lat:31.20546,lng:30.54831,heading:0},{lat:31.20375,lng:30.55230,heading:90},{lat:31.20188,lng:30.55407,heading:180},{lat:31.20018,lng:30.55585,heading:270},{lat:31.19849,lng:30.55811,heading:null}];
+let sampleIndex=0;
+setInterval(()=>{sampleIndex=(sampleIndex+1)%TRACK_SAMPLES.length;point={...point,...TRACK_SAMPLES[sampleIndex]};emit('driver_locations',point);console.log('[fixture] tracking sample:',sampleIndex+1,'heading:',TRACK_SAMPLES[sampleIndex].heading);},40000);
+const subscribers=new Set(), channels=new Set();
+const reply=data=>({data,error:null});
+const delay=(ms)=>new Promise(resolve=>setTimeout(resolve,ms));
+function emit(table,row){for(const ch of channels){for(const item of ch.handlers){if(item.filter.table===table)item.cb({new:row});}}}
+function query(table){
+  let filters=[], single=false, write=null;
+  const q={select(){return q;},eq(k,v){filters.push(r=>r[k]===v);return q;},in(k,v){filters.push(r=>v.includes(r[k]));return q;},gte(){return q;},order(){return q;},limit(){return q;},maybeSingle(){single=true;return q;},single(){single=true;return q;},upsert(x){write=x;return q;},
+    then(resolve,reject){return (async()=>{
+      if (write && table==='driver_locations' && session?.user?.id===driverId && write.driver_id===providerId){point={...point,...write};updates++;console.log('[fixture] driver location writes:',updates,'online:',point.is_online);emit(table,point);}
+      if (table==='rides' && single) await delay(1750);
+      if (table==='driver_locations' && single && session?.user?.id===riderId){ trackingReads++; }
+      let rows=({profiles:[rider,driver],providers:[provider],rides:[ride],driver_locations:[point]})[table]||[];
+      rows=rows.filter(r=>filters.every(fn=>fn(r)));
+      return reply(single?rows[0]||null:rows);
+    })().then(resolve,reject);}};
+  return q;
 }
-
-// A placeholder client keeps the app booting (and shows the setup screen) when
-// the env file has not been filled in yet, instead of crashing on import.
-export const supabase = createClient(
-  url || 'https://placeholder.supabase.co',
-  anonKey || 'placeholder-anon-key',
-  {
-    auth: {
-      storage: AsyncStorage,
-      autoRefreshToken: true,
-      persistSession: true,
-      detectSessionInUrl: false,
-    },
-  },
-);
-
-// Realtime channels are keyed by topic, and supabase-js hands back the SAME
-// channel object for a topic that is already in use. Adding a callback to a
-// channel that has already been subscribed throws, which crashed the app the
-// moment the ride screen opened while the home screen still held its own
-// subscription to the same topic. Every subscription therefore gets a topic of
-// its own.
-let channelSeq = 0;
-
-export function realtimeChannel(topic) {
-  channelSeq += 1;
-  return supabase.channel(`${topic}-${channelSeq}`);
-}
-
-// Refresh the session only while the app is in the foreground.
-AppState.addEventListener('change', (state) => {
-  if (!isConfigured) return;
-  if (state === 'active') supabase.auth.startAutoRefresh();
-  else supabase.auth.stopAutoRefresh();
-});
+export const isConfigured=true;
+export const supabase={from:query,rpc:async(name)=>reply(name==='ride_counterpart_name'?'راكب تجريبي':null),
+  auth:{getSession:async()=>reply({session}),onAuthStateChange(fn){subscribers.add(fn);return{data:{subscription:{unsubscribe:()=>subscribers.delete(fn)}}};},async signInWithPassword({email}){const p=[rider,driver].find(x=>email===x.phone+'@minbaity.app');if(!p)return{error:new Error('Invalid login credentials')};session={user:{id:p.id,user_metadata:{full_name:p.full_name,phone:p.phone}}};for(const fn of subscribers)fn('SIGNED_IN',session);return reply({session});},async signOut(){session=null;for(const fn of subscribers)fn('SIGNED_OUT',session);return reply({});}},
+  removeChannel(ch){channels.delete(ch);}};
+export function realtimeChannel(){const ch={handlers:[],on(_,filter,cb){ch.handlers.push({filter,cb});return ch;},subscribe(){channels.add(ch);return ch;}};return ch;}
