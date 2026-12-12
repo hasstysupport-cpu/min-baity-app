@@ -62,7 +62,9 @@
           "forcesRTL": true,
           "supportsRTL": true
         }
-      ]
+      ],
+      "expo-sqlite",
+      "@maplibre/maplibre-react-native"
     ],
     "extra": {}
   }

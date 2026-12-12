@@ -13,6 +13,10 @@ import { COLORS, ICON } from '../lib/constants';
 
 import {
   ArrowLeft,
+  Trees,
+  Stethoscope,
+  Moon,
+  Bus,
   Bell,
   Bike,
   Briefcase,
@@ -109,6 +113,12 @@ const MAP = {
   'cafe-outline': UtensilsCrossed,
 
   'construct-outline': Wrench,
+
+  // فئات أماكن فوه، من نفس عائلة Lucide اللي كل التطبيق بيستخدمها.
+  'medkit-outline': Stethoscope,
+  'moon-outline': Moon,
+  'bus-outline': Bus,
+  'leaf-outline': Trees,
 
   // Favourites and the drawer
   heart: Heart,

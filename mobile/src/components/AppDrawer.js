@@ -103,6 +103,7 @@ export default function AppDrawer({ open, onClose, items: givenItems }) {
     [
       { label: 'بياناتي', icon: 'person-outline', path: '/profile-edit' },
       { label: 'مشاويري', icon: 'car-outline', path: '/orders' },
+      { label: 'أماكن فوه', icon: 'map-outline', path: '/places', hint: 'مطاعم وصيدليات ومساجد ومدارس' },
       driver
         ? {
             label: 'حساب السواق',
