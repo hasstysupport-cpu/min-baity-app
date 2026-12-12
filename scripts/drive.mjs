@@ -830,19 +830,21 @@ function markerPass() {
   freshLogin(PHONE, PASSWORD, 'marker-customer');
   sleep(3500);
   shot('m0-home');
-  if (!tapText('أبو دراز', { label: 'marker-open-ride', optional: true })) {
-    note('the accepted ride was not on the trips list');
-  }
-  sleep(9000);
+  // Straight to the accepted ride. Tapping it in the trips list depends on the
+  // list being scrolled to it, and the last run photographed the home screen
+  // four times because the tap never left it.
+  deepLink('ride/f63f306b-3925-4f36-b2bf-be048af34184', 'marker');
+  sleep(6000);
   if (!alive()) {
     note('the app died opening the ride; no marker frames this run');
     return;
   }
-  note(
-    target('السواق') || target('مشوارك') || target('في السكة') || target('بندور على سواق')
-      ? 'the tracking screen is up'
-      : 'the tracking screen did not come up',
-  );
+  const onTracking = Boolean(target('إلغاء المشوار')) || Boolean(target('اتصل بالسواق'));
+  note(onTracking ? 'the tracking screen is up' : 'the tracking screen did not come up');
+  if (!onTracking) {
+    shot('m0b-not-tracking');
+    return;
+  }
   // The heading is changed from outside between these shots, so the four frames
   // show the arrow at four different bearings. MARKER-READY gives the outside
   // process a quarter of a minute to set the first one before the first frame.
