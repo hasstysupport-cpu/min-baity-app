@@ -50,6 +50,7 @@ function uiNodes() {
   let xml = '';
   let nodes = [];
   for (let attempt = 1; attempt <= 4; attempt += 1) {
+    adb(['shell', 'rm', '-f', '/sdcard/ui.xml'], { allowFail: true });
     adb(['shell', 'uiautomator', 'dump', '/sdcard/ui.xml'], { allowFail: true });
     xml = adb(['shell', 'cat', '/sdcard/ui.xml'], { allowFail: true });
     nodes = parseNodes(xml);
@@ -754,11 +755,14 @@ function driverSignupFlow() {
     shot('v3-application-fields-missing');
     throw new Error('Plate or synthetic national ID field not found');
   }
-  // Dismiss the numeric keyboard before targeting any document rows.
-  if (uiNodes().some((node) => /inputmethod|keyboard/i.test(node.package))) {
-    adb(['shell', 'input', 'keyevent', '4']);
-    sleep(1200);
-  }
+  // Use the numeric keyboard's Done action to blur the final field, then move
+  // the document list well above the keyboard area before tapping rows.
+  adb(['shell', 'input', 'keyevent', '66']);
+  sleep(1000);
+  hideKeyboard();
+  adb(['shell', 'input', 'swipe', '188', '607', '188', '335', '480']);
+  sleep(900);
+  shot('v3-gallery-ready');
   const photoRows = [
     ['id_card', 'بطاقتك'], ['selfie', 'صورة سيلفي'],
     ['vehicle', 'صورة التوك توك'], ['papers', 'أوراق العربية'],
@@ -771,6 +775,8 @@ function driverSignupFlow() {
     };
     for (let attempt = 1; attempt <= 3; attempt += 1) {
       if (attached()) break;
+      adb(['shell', 'input', 'keyevent', '66']);
+      hideKeyboard();
       if (!tapNode(scrollTo(() => photoRow(kind, label)))) break;
       dismissSystemDialog();
       if (pickSyntheticPhoto(index) && attached()) break;
