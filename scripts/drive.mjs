@@ -956,10 +956,15 @@ function tourFlow() {
     back();
     sleep(1500);
   }
-  if (tapText('اطلب', { label: 'tour-order', optional: true })) {
-    sleep(3000);
-    shot('49-ride-new');
+  // Home has to be at the top and scrolled up before the fare card's button is
+  // on screen, which is what the drawer round trip can disturb.
+  goHome();
+  if (!tapText('اطلب', { label: 'tour-order', optional: true })) {
+    deepLink('ride/new', 'ride');
   }
+  if (!waitForText('رايح فين', 15000)) note('the order screen did not open in the tour');
+  sleep(2500);
+  shot('49-ride-new');
   if (tapText('رايح فين', { label: 'tour-destination', optional: true })) {
     sleep(2500);
     shot('50-destination-picker');
