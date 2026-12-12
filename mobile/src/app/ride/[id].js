@@ -239,6 +239,9 @@ export default function RideScreen() {
         const metres = Math.round(
           haversineKm(captainPoint, { lat: ride.pickup_lat, lng: ride.pickup_lng }) * 1000,
         );
+        // Under a hundred metres a number is worse than a word: "٠ م · دقيقة"
+        // reads like a broken screen even when the position is right.
+        if (metres < 100) return 'السواق جنبك';
         const minutes = Math.max(1, Math.round(metres / 300) + 1);
         return `السواق على ${metres} م · يوصل في حوالي ${minutesWord(minutes)}`;
       }
