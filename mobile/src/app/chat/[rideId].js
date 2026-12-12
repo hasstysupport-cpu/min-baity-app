@@ -1,0 +1,207 @@
+// The thread on one ride: the customer and the driver, for as long as that ride
+// exists. Both sides open the same screen with a different `role`, so the same
+// code writes and reads the same rows.
+
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import Icon from '../../components/Icon';
+import { ErrorNote, Txt } from '../../components/ui';
+import { getRideMessages, sendRideMessage } from '../../lib/api';
+import { useAuth } from '../../lib/auth';
+import { COLORS, FONTS, RADIUS, SPACE } from '../../lib/constants';
+import { realtimeChannel } from '../../lib/supabase';
+
+export default function RideChat() {
+  const { rideId, role = 'customer', title = '' } = useLocalSearchParams();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { user } = useAuth();
+
+  const [messages, setMessages] = useState([]);
+  const [draft, setDraft] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [sending, setSending] = useState(false);
+  const scroller = useRef(null);
+
+  const load = useCallback(async () => {
+    if (!rideId) return;
+    try {
+      const rows = await getRideMessages(rideId);
+      setMessages(rows || []);
+    } catch (caught) {
+      setError(caught.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [rideId]);
+
+  useEffect(() => {
+    load();
+    if (!rideId) return undefined;
+    // The other side's message has to arrive without a refresh, so the screen
+    // listens to the row being inserted rather than polling.
+    const channel = realtimeChannel(`ride-chat-${rideId}`)
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'ride_messages', filter: `ride_id=eq.${rideId}` },
+        () => load(),
+      )
+      .subscribe();
+    return () => {
+      channel.unsubscribe();
+    };
+  }, [load, rideId]);
+
+  const send = async () => {
+    const body = draft.trim();
+    if (!body) return;
+    setSending(true);
+    setError('');
+    try {
+      await sendRideMessage({ rideId, role, body });
+      setDraft('');
+      await load();
+      setTimeout(() => scroller.current?.scrollToEnd?.({ animated: true }), 120);
+    } catch (caught) {
+      setError(caught.message);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <KeyboardAvoidingView
+      style={styles.root}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      <View style={[styles.header, { paddingTop: insets.top + SPACE.sm }]}>
+        <Pressable onPress={() => router.back()} hitSlop={12} accessibilityLabel="رجوع">
+          <Icon name="chevron-forward" size={22} color={COLORS.ink} />
+        </Pressable>
+        <View style={{ flex: 1, alignItems: 'flex-end', marginRight: SPACE.sm }}>
+          <Txt variant="subheading">{title || 'محادثة المشوار'}</Txt>
+          <Txt variant="micro" color={COLORS.muted}>
+            {role === 'driver' ? 'إنت بتكلم العميل' : 'إنت بتكلم السواق'}
+          </Txt>
+        </View>
+      </View>
+
+      {loading ? (
+        <View style={styles.center}>
+          <ActivityIndicator color={COLORS.accent} />
+        </View>
+      ) : (
+        <ScrollView
+          ref={scroller}
+          contentContainerStyle={{ padding: SPACE.lg, gap: SPACE.sm }}
+          onContentSizeChange={() => scroller.current?.scrollToEnd?.({ animated: false })}
+        >
+          {messages.length === 0 ? (
+            <Txt variant="caption" color={COLORS.muted} align="center">
+              لسه مفيش رسايل. اكتب أي حاجة محتاج تقولها.
+            </Txt>
+          ) : (
+            messages.map((message) => {
+              const mine = message.sender_id === user?.id;
+              return (
+                <View
+                  key={message.id}
+                  style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleTheirs]}
+                >
+                  <Txt variant="body" color={mine ? COLORS.onAccent : COLORS.ink}>
+                    {message.body}
+                  </Txt>
+                </View>
+              );
+            })
+          )}
+          <ErrorNote message={error} />
+        </ScrollView>
+      )}
+
+      <View style={[styles.composer, { paddingBottom: Math.max(insets.bottom, SPACE.md) }]}>
+        <Pressable
+          onPress={send}
+          disabled={sending || !draft.trim()}
+          style={({ pressed }) => [
+            styles.sendBtn,
+            (sending || !draft.trim()) && { opacity: 0.5 },
+            pressed && { opacity: 0.85 },
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel="ابعت"
+        >
+          <Icon name="send" size={18} color={COLORS.onAccent} />
+        </Pressable>
+        <TextInput
+          value={draft}
+          onChangeText={setDraft}
+          placeholder="اكتب رسالتك"
+          placeholderTextColor={COLORS.faint}
+          style={styles.input}
+          textAlign="right"
+          multiline
+        />
+      </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: COLORS.bg },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: SPACE.lg,
+    paddingBottom: SPACE.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.line,
+  },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  bubble: { maxWidth: '82%', paddingHorizontal: SPACE.md, paddingVertical: SPACE.sm, borderRadius: RADIUS.md },
+  bubbleMine: { alignSelf: 'flex-start', backgroundColor: COLORS.orange },
+  bubbleTheirs: { alignSelf: 'flex-end', backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.line },
+  composer: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: SPACE.sm,
+    paddingHorizontal: SPACE.lg,
+    paddingTop: SPACE.sm,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.line,
+    backgroundColor: COLORS.surface,
+  },
+  input: {
+    flex: 1,
+    maxHeight: 110,
+    minHeight: 44,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.surfaceSunken,
+    color: COLORS.ink,
+    paddingHorizontal: SPACE.md,
+    paddingVertical: SPACE.sm,
+    fontFamily: FONTS.regular,
+    fontSize: 14,
+  },
+  sendBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.orange,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});

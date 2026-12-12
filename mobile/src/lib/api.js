@@ -230,6 +230,31 @@ export function getRide(id) {
   );
 }
 
+// --- the thread on one ride ------------------------------------------------
+
+export function getRideMessages(rideId) {
+  return run(
+    supabase
+      .from('ride_messages')
+      .select('id, ride_id, sender_id, sender_role, body, created_at')
+      .eq('ride_id', rideId)
+      .order('created_at'),
+  );
+}
+
+export async function sendRideMessage({ rideId, role, body }) {
+  const { data: session } = await supabase.auth.getUser();
+  const senderId = session?.user?.id;
+  if (!senderId) throw new Error('لازم تسجل دخول الأول');
+  const text = String(body || '').trim();
+  if (!text) return null;
+  const { error } = await supabase
+    .from('ride_messages')
+    .insert({ ride_id: rideId, sender_id: senderId, sender_role: role, body: text });
+  if (error) throw new Error(error.message);
+  return true;
+}
+
 // --- ratings ---------------------------------------------------------------
 
 export function getMyRatingForRide(rideId) {

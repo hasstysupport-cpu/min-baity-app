@@ -520,6 +520,23 @@ export default function RideScreen() {
                 ) : null}
               </View>
               <Pressable
+                onPress={() =>
+                  router.push({
+                    pathname: '/chat/[rideId]',
+                    params: {
+                      rideId: ride.id,
+                      role: 'customer',
+                      title: ride.providers?.name || 'السواق',
+                    },
+                  })
+                }
+                style={[styles.callBtn, { marginLeft: SPACE.xs }]}
+                accessibilityRole="button"
+                accessibilityLabel="كلّم السواق"
+              >
+                <Icon name="chatbubble-outline" size={17} color={COLORS.ink} />
+              </Pressable>
+              <Pressable
                 onPress={pingCaptain}
                 style={styles.callBtn}
                 accessibilityRole="button"
