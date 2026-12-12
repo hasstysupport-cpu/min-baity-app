@@ -639,6 +639,7 @@ function prepareGallery() {
     ['id-card.jpg', 'بطاقة'],
     ['selfie.jpg', 'سيلفي'],
     ['vehicle.jpg', 'عربية'],
+    ['papers.jpg', 'أوراق'],
   ]) {
     const local = `/tmp/${name}`;
     writeFileSync(local, TINY_JPEG);
@@ -699,6 +700,7 @@ function attachedPictures() {
     idCard: attached('بطاقتك'),
     selfie: attached('صورة سيلفي'),
     vehicle: attached('صورة العربية'),
+    papers: attached('أوراق العربية'),
   };
 }
 
@@ -729,11 +731,25 @@ function driverSignupFlow() {
   } else {
     note(`no plate field (found ${fields.length} fields)`);
   }
+  // The national ID number the panel needs: a synthetic 14-digit number, never
+  // a real one. It is the fourth field, after the plate.
+  const idField = fields[3];
+  if (idField) {
+    adb(['shell', 'input', 'tap', String(idField.x), String(idField.y)]);
+    sleep(500);
+    adb(['shell', 'input', 'text', '29901011234567']);
+    sleep(500);
+    hideKeyboard();
+    note('typed a synthetic national ID into field 3');
+  } else {
+    note(`no national ID field (found ${fields.length} fields)`);
+  }
 
   for (const [label, shotName] of [
     ['بطاقتك', '26b-pick-id'],
     ['صورة سيلفي', '26c-pick-selfie'],
     ['صورة العربية', '26d-pick-vehicle'],
+    ['أوراق العربية', '26g-pick-papers'],
   ]) {
     if (tapText(label, { label: `pick-${shotName}` })) {
       pickFirstPhoto();
@@ -760,6 +776,7 @@ function driverSignupFlow() {
   for (const [label, ok] of [
     ['صورة سيلفي', missing.selfie],
     ['صورة العربية', missing.vehicle],
+    ['أوراق العربية', missing.papers],
     ['بطاقتك', missing.idCard],
   ]) {
     if (!ok) {
@@ -768,7 +785,9 @@ function driverSignupFlow() {
     }
   }
   const final = attachedPictures();
-  note(`pictures attached: id=${final.idCard} selfie=${final.selfie} vehicle=${final.vehicle}`);
+  note(
+    `pictures attached: id=${final.idCard} selfie=${final.selfie} vehicle=${final.vehicle} papers=${final.papers}`,
+  );
 
   if (!tapText('ابعت الطلب', { label: 'submit-driver', optional: true })) {
     adb(['shell', 'input', 'swipe', '195', '700', '195', '250', '300']);
@@ -1428,6 +1447,13 @@ function main() {
 
   if (STAGE === 'rate') {
     ratePass();
+    writeFileSync(`${OUT}/NOTES.md`, `${notes.join('\n')}\n`);
+    log('screens:', readdirSync(OUT).filter((name) => name.endsWith('.png')).join(', '));
+    return;
+  }
+
+  if (STAGE === 'driver-signup') {
+    driverSignupFlow();
     writeFileSync(`${OUT}/NOTES.md`, `${notes.join('\n')}\n`);
     log('screens:', readdirSync(OUT).filter((name) => name.endsWith('.png')).join(', '));
     return;
