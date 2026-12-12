@@ -743,7 +743,7 @@ function driverSignupFlow() {
   shot('v1-fresh-driver-application');
   note('fresh driver signup reached the application');
   deepLink('', 'signup-home');
-  if (!tapNode(scrollTo(() => target('حسابي')))) throw new Error('Account tab not found');
+  if (!waitForText('حسابي') || !tapNode(target('حسابي'))) throw new Error('Account tab not found');
   if (!tapNode(scrollTo(() => target('سجّل كسواق')))) {
     shot('v2-customer-entry-not-found');
     throw new Error('Signed-in account did not offer the no-application entry');
