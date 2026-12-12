@@ -805,6 +805,26 @@ function driverSignupFlow() {
 // The card the customer looks at while he waits: who is coming, in what, with
 // which number. A ride is put in his hands beforehand, because the point here is
 // the card, not the negotiation that leads to it.
+// The one thing asked after a ride: the stars. A finished ride with no rating on
+// it is put in the customer's hands beforehand.
+function ratePass() {
+  note('--- rating the driver after the ride ---');
+  freshLogin(PHONE, PASSWORD, 'rate-customer');
+  sleep(3000);
+  if (tapText('مشاويري', { label: 'rate-trips', optional: true })) sleep(3500);
+  shot('98-trips-before-rating');
+  if (tapText('مدينة فوه', { label: 'rate-open-trip', optional: true })) sleep(5000);
+  shot('99-rating-prompt');
+  note(target('قيّم السواق') ? 'the rating prompt is on the finished ride' : 'no rating prompt on the finished ride');
+  tapText('5 نجوم', { label: 'rate-five', optional: true });
+  sleep(1500);
+  shot('99b-rating-five-picked');
+  tapText('ابعت التقييم', { label: 'rate-submit', optional: true });
+  sleep(6000);
+  shot('99c-rating-sent');
+  note(target('شكراً، قيّمت السواق') ? 'the rating was taken' : 'the rating was not confirmed on screen');
+}
+
 function customerCardPass() {
   note('--- the customer sees who is coming ---');
   freshLogin(PHONE, PASSWORD, 'card-customer');
@@ -1312,6 +1332,13 @@ function main() {
   adb(['shell', 'input', 'swipe', '195', '720', '195', '200', '300']);
   sleep(1500);
   shot('04-home-scrolled');
+
+  if (STAGE === 'rate') {
+    ratePass();
+    writeFileSync(`${OUT}/NOTES.md`, `${notes.join('\n')}\n`);
+    log('screens:', readdirSync(OUT).filter((name) => name.endsWith('.png')).join(', '));
+    return;
+  }
 
   if (STAGE === 'customer-card') {
     customerCardPass();
