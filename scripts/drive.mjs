@@ -750,17 +750,12 @@ function driverSignupFlow() {
   shot('v2-signed-in-driver-application');
   note('both entry points opened the same form; account offered a new application, not a pending provider');
 
+  // Pick the photos before touching the plate or national ID inputs: Android
+  // cannot restore focus to the numeric keyboard after a picker closes if the
+  // numeric field has never been focused.
   prepareGallery();
-  if (!typeField('مثال: ٣٢٤٥ ر', '3245') || !typeField('١٤ رقم زي البطاقة', '00000000000000')) {
-    shot('v3-application-fields-missing');
-    throw new Error('Plate or synthetic national ID field not found');
-  }
-  // Use the numeric keyboard's Done action to blur the final field, then move
-  // the document list well above the keyboard area before tapping rows.
-  adb(['shell', 'input', 'keyevent', '66']);
-  sleep(1000);
-  hideKeyboard();
-  adb(['shell', 'input', 'swipe', '188', '607', '188', '335', '480']);
+  if (keyboardShown()) hideKeyboard();
+  adb(['shell', 'input', 'swipe', '188', '752', '188', '373', '480']);
   sleep(900);
   shot('v3-gallery-ready');
   const photoRows = [
@@ -775,16 +770,11 @@ function driverSignupFlow() {
     };
     for (let attempt = 1; attempt <= 3; attempt += 1) {
       if (attached()) break;
-      adb(['shell', 'input', 'keyevent', '66']);
-      hideKeyboard();
+      if (!target('سجّل كسواق')) throw new Error('Registration closed before next picture');
       if (!tapNode(scrollTo(() => photoRow(kind, label)))) break;
       dismissSystemDialog();
       if (pickSyntheticPhoto(index) && attached()) break;
       if (!target('سجّل كسواق')) back();
-      if (uiNodes().some((node) => /inputmethod|keyboard/i.test(node.package))) {
-        adb(['shell', 'input', 'keyevent', '4']);
-        sleep(1200);
-      }
     }
     if (!attached()) {
       shot(`v3-${kind}-not-attached`);
@@ -795,6 +785,15 @@ function driverSignupFlow() {
   if (!tapNode(scrollTo(() => forResource('accept-terms') || target('أوافق على شروط')))) {
     throw new Error('Terms row missing');
   }
+  // Scroll back to the data fields only after all local attachments and terms.
+  // Focus neither numeric input again while selecting a picture.
+  scrollTo(() => forPlaceholder('مثال: ٣٢٤٥ ر'), 'up');
+  if (!typeField('مثال: ٣٢٤٥ ر', '3245') || !typeField('١٤ رقم زي البطاقة', '00000000000000')) {
+    shot('v3-application-fields-missing');
+    throw new Error('Plate or synthetic national ID field not found');
+  }
+  if (target('سجّل كسواق') && keyboardShown()) hideKeyboard();
+  if (!target('سجّل كسواق')) throw new Error('Registration closed before submission');
   shot('v4-pre-submit');
   note('pre-submit checkpoint: fixture account created, did not submit; waiting 120 seconds for authorized read-only panel check');
   sleep(120000);
