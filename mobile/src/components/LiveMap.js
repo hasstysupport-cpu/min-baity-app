@@ -163,6 +163,16 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
     '      removePin("__start"); removePin("__end");',
     '    }',
     '  }',
+    // The artwork is a 3/4 view with the front pointing west-southwest, about
+    // 257 degrees on the compass. A plain rotate(heading) would therefore show
+    // a driver heading north as if he were heading west, so the sprite turns by
+    // the difference between his bearing and the way the drawing faces.
+    '  var VEHICLE_FACING = 257;',
+    '  function vehRot(heading){',
+    '    var h = Number(heading);',
+    '    if (!isFinite(h) || h < 0 || h > 360) return 0;',
+    '    return Math.round(((h - VEHICLE_FACING) % 360) * 10) / 10;',
+    '  }',
     '  function pinEl(type, heading, vehicle){',
     '    var d = document.createElement("div");',
     '    if (type === "drop") { d.style.width = "30px"; d.style.height = "30px"; d.innerHTML = DROP_HTML; return d; }',
@@ -176,7 +186,7 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
     '      var size = vehSize();',
     '      img.style.width = size + "px";',
     '      img.style.height = size + "px";',
-    '      img.style.transform = "rotate(" + (Number(heading) || 0) + "deg)";',
+    '      img.style.transform = "rotate(" + vehRot(heading) + "deg)";',
     '      img.style.transition = "transform .4s linear";',
     '      d.appendChild(img);',
     '    }',
@@ -214,8 +224,14 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
     '      if (!m || typeof m.lat !== "number" || typeof m.lng !== "number") return;',
     '      seen[m.id] = true;',
     '      var existing = pins[m.id];',
+    // Turn the sprite in place. Rebuilding the pin on every heading change
+    // threw away its move animation, so a driver who turned while driving made
+    // the marker jump instead of glide.
     '      if (existing && (existing._heading !== m.heading)) {',
-    '        existing.remove(); delete pins[m.id];',
+    '        var el = existing.getElement ? existing.getElement() : null;',
+    '        var im = el && el.querySelector ? el.querySelector("img.veh") : null;',
+    '        if (im) { im.style.transform = "rotate(" + vehRot(m.heading) + "deg)"; existing._heading = m.heading; }',
+    '        else { existing.remove(); delete pins[m.id]; }',
     '      }',
     '      putPin(m.id, m.type || "driver", [m.lng, m.lat], m.heading, m.vehicle);',
     '      if (pins[m.id]) pins[m.id]._label = m.label;',
