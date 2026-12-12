@@ -63,7 +63,17 @@ const PIN_CSS = [
   '.leaflet-control-attribution{font-size:8px!important;background:transparent!important;',
   'color:rgba(20,20,24,.42)!important;box-shadow:none!important}',
   '.leaflet-control-attribution a{color:rgba(20,20,24,.48)!important}',
-  '.veh{display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35));transform-origin:50% 50%;}',
+  // A driver with the drawn vehicle sits on a zero-size anchor, so the sprite and
+  // its direction arrow stay centred on the point whatever size the zoom gives
+  // them. The 3/4 artwork is never rotated: tipping it over made the tuk-tuk look
+  // like it was lying on its side, so the arrow carries the heading instead.
+  '.vehpin{position:relative;width:0;height:0}',
+  '.vehpin img.veh{position:absolute;left:0;top:0;display:block;transform:translate(-50%,-50%);',
+  'filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}',
+  '.vehpin .ring{position:absolute;left:0;top:0;transform:translate(-50%,-50%);transform-origin:50% 50%;',
+  'transition:transform .4s linear;pointer-events:none}',
+  '.vehpin .ring i{position:absolute;left:50%;top:0;width:0;height:0;border-style:solid;',
+  'border-color:transparent;border-bottom-color:#0F6F63;filter:drop-shadow(0 0 1px rgba(255,255,255,.9))}',
 ].join('');
 
 function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
@@ -131,7 +141,29 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
     // A marker is a fixed-size element, so its size has to follow the zoom by
     // hand: small over the whole town, bigger once the streets are readable.
     '  function vehSize(){ var z = map.getZoom(); return z >= 16.5 ? 54 : (z >= 15 ? 46 : 38); }',
-    '  function resizeVehicles(){ var size = vehSize(); Object.keys(pins).forEach(function(id){ var el = pins[id].getElement && pins[id].getElement(); var img = el && el.querySelector && el.querySelector("img.veh"); if (img) { img.style.width = size + "px"; img.style.height = size + "px"; } }); }',
+    '  function hasHeading(h){ var v = Number(h); return isFinite(v) && v >= 0 && v <= 360; }',
+    '  function sizeVehicle(el){',
+    '    if (!el || !el.querySelector) return;',
+    '    var size = vehSize();',
+    '    var img = el.querySelector("img.veh"); var ring = el.querySelector(".ring");',
+    '    if (img) { img.style.width = size + "px"; img.style.height = size + "px"; }',
+    '    if (ring) {',
+    '      var r = Math.round(size * 1.24);',
+    '      ring.style.width = r + "px"; ring.style.height = r + "px";',
+    '      var a = Math.max(5, Math.round(size / 6));',
+    '      var tri = ring.querySelector("i");',
+    '      if (tri) { tri.style.borderLeftWidth = a + "px"; tri.style.borderRightWidth = a + "px";',
+    '        tri.style.borderBottomWidth = (a * 2) + "px"; tri.style.marginLeft = (-a) + "px"; }',
+    '    }',
+    '  }',
+    '  function setHeading(el, heading){',
+    '    var ring = el && el.querySelector ? el.querySelector(".ring") : null;',
+    '    if (!ring) return;',
+    '    if (!hasHeading(heading)) { ring.style.display = "none"; return; }',
+    '    ring.style.display = "block";',
+    '    ring.style.transform = "translate(-50%, -50%) rotate(" + Math.round(Number(heading)) + "deg)";',
+    '  }',
+    '  function resizeVehicles(){ Object.keys(pins).forEach(function(id){ sizeVehicle(pins[id].getElement && pins[id].getElement()); }); }',
     '  map.on("zoomend", resizeVehicles);',
     '  var routeReady = false;',
     '  var pendingRoute = null;',
@@ -163,32 +195,25 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
     '      removePin("__start"); removePin("__end");',
     '    }',
     '  }',
-    // The artwork is a 3/4 view with the front pointing west-southwest, about
-    // 257 degrees on the compass. A plain rotate(heading) would therefore show
-    // a driver heading north as if he were heading west, so the sprite turns by
-    // the difference between his bearing and the way the drawing faces.
-    '  var VEHICLE_FACING = 257;',
-    '  function vehRot(heading){',
-    '    var h = Number(heading);',
-    '    if (!isFinite(h) || h < 0 || h > 360) return 0;',
-    '    return Math.round(((h - VEHICLE_FACING) % 360) * 10) / 10;',
-    '  }',
     '  function pinEl(type, heading, vehicle){',
     '    var d = document.createElement("div");',
     '    if (type === "drop") { d.style.width = "30px"; d.style.height = "30px"; d.innerHTML = DROP_HTML; return d; }',
     '    if (type === "pickup") { d.className = "pickup"; return d; }',
-    '    d.className = "pin";',
     '    if (type === "driver") {',
+    '      d.className = "vehpin";',
+    '      var ring = document.createElement("div");',
+    '      ring.className = "ring";',
+    '      ring.appendChild(document.createElement("i"));',
+    '      d.appendChild(ring);',
     '      var img = document.createElement("img");',
     '      img.src = VEHICLE_IMG[vehicle] || VEHICLE_IMG.tuktuk;',
     '      img.className = "veh";',
     '      img.setAttribute("alt", "");',
-    '      var size = vehSize();',
-    '      img.style.width = size + "px";',
-    '      img.style.height = size + "px";',
-    '      img.style.transform = "rotate(" + vehRot(heading) + "deg)";',
-    '      img.style.transition = "transform .4s linear";',
     '      d.appendChild(img);',
+    '      sizeVehicle(d);',
+    '      setHeading(d, heading);',
+    '    } else {',
+    '      d.className = "pin";',
     '    }',
     '    return d;',
     '  }',
@@ -224,14 +249,12 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
     '      if (!m || typeof m.lat !== "number" || typeof m.lng !== "number") return;',
     '      seen[m.id] = true;',
     '      var existing = pins[m.id];',
-    // Turn the sprite in place. Rebuilding the pin on every heading change
-    // threw away its move animation, so a driver who turned while driving made
-    // the marker jump instead of glide.
+    // Turn the arrow in place. Rebuilding the pin on every heading change threw
+    // away its move animation, so a driver who turned while driving made the
+    // marker jump instead of glide.
     '      if (existing && (existing._heading !== m.heading)) {',
-    '        var el = existing.getElement ? existing.getElement() : null;',
-    '        var im = el && el.querySelector ? el.querySelector("img.veh") : null;',
-    '        if (im) { im.style.transform = "rotate(" + vehRot(m.heading) + "deg)"; existing._heading = m.heading; }',
-    '        else { existing.remove(); delete pins[m.id]; }',
+    '        setHeading(existing.getElement(), m.heading);',
+    '        existing._heading = m.heading;',
     '      }',
     '      putPin(m.id, m.type || "driver", [m.lng, m.lat], m.heading, m.vehicle);',
     '      if (pins[m.id]) pins[m.id]._label = m.label;',
