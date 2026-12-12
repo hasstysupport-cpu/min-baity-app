@@ -183,6 +183,28 @@ function tapText(substring, { optional = false, label = null } = {}) {
 // The driver's online switch asks for location at the moment it is tapped, and
 // that system dialog was swallowing the tap. Grant the runtime permissions up
 // front, and dismiss the dialog if it still appears.
+// Taps the element whose own label is exactly this text, not the first node that
+// merely contains it. The driver's online button and the sentence above it both
+// start with the same words, so a substring tap hit the card instead of the
+// button and the switch never moved.
+function tapExact(text, { label = null } = {}) {
+  const nodes = uiNodes();
+  const exact = nodes.filter((node) => node.text === text || node.desc === text);
+  const node = exact.find((item) => item.clickable) || exact[0];
+  if (!node) {
+    note(`no element labelled exactly ${text}`);
+    return false;
+  }
+  writeFileSync(
+    `${OUT}/tap-${label || text}.txt`,
+    `${node.text || node.desc} bounds=[${node.x1},${node.y1}][${node.x2},${node.y2}] clickable=${node.clickable}\n`,
+  );
+  adb(['shell', 'input', 'tap', String(node.x), String(node.y)]);
+  note(`tapped exact ${text} at ${node.x},${node.y}${label ? ` (${label})` : ''}`);
+  sleep(1200);
+  return true;
+}
+
 function grantPermissions() {
   for (const permission of [
     'android.permission.ACCESS_FINE_LOCATION',
@@ -1522,7 +1544,9 @@ function fixturePass() {
   writeFileSync(`${OUT}/loc-before-online.txt`, adb(['shell','dumpsys','location'],{allowFail:true}).slice(0,6000));
   const control=target('افتح الاستقبال');
   if (!control) throw new Error('Driver online control missing');
-  adb(['shell','input','tap',String(control.x),String(control.y)]);
+  if (!tapExact('افتح الاستقبال', { label: 'online-button' })) throw new Error('Driver online button not labelled exactly');
+  dismissSystemDialog();
+  note(`right after the tap the button reads ${target('بنجهّز موقعك') ? 'preparing' : 'unchanged'}`);
   for(let i=0;i<10;i+=1){adb(['emu','geo','fix','30.54831','31.20546'],{allowFail:true});sleep(1500);}
   if (waitForText('اقفل الاستقبال',25000)) note('Synthetic GPS online toggle returned to online');
   else note('Synthetic GPS online toggle did not return to online');
@@ -1532,6 +1556,7 @@ function fixturePass() {
   const locationError = onlineTexts.find((text) => text.includes('مش لاقي موقعك') || text.includes('من غير إذن الموقع'));
   note(`after the online attempt the screen says ${target('اقفل الاستقبال') ? 'online' : target('قافل دلوقتي') ? 'offline' : 'neither'}; on-screen location error: ${locationError || 'none'}`);
   writeFileSync(`${OUT}/loc-after-online.txt`, adb(['shell','dumpsys','location'],{allowFail:true}).slice(0,6000));
+  writeFileSync(`${OUT}/online-screen-text.txt`, `${uiNodes().map((node) => node.text || node.desc).filter(Boolean).join('\n')}\n`);
   deepLink(`driver/trip/${ride}`,'synthetic-driver-trip');
   // The raster map only draws the vehicle once it has a driver marker, so wait
   // for the overlay to report one instead of capturing a frame that cannot show
