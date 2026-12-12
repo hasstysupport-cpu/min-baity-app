@@ -44,7 +44,7 @@ export function useNearbyDrivers() {
                 driver_id: row.driver_id,
                 lat: row.lat,
                 lng: row.lng,
-                heading: row.heading ?? previous?.heading ?? 0,
+                heading: row.heading ?? null,
                 is_online: true,
               },
             ];
@@ -67,7 +67,8 @@ export function useNearbyDrivers() {
           id: row.driver_id,
           lat: row.lat,
           lng: row.lng,
-          heading: Number(row.heading) || 0,
+          heading: row.heading ?? null,
+          vehicle: row.providers?.vehicle_type === 'car' ? 'car' : 'tuktuk',
           type: 'driver',
           label: row.providers?.name || 'سواق',
         })),

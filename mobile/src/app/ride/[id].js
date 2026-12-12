@@ -383,7 +383,7 @@ export default function RideScreen() {
           route={routeInfo.points}
           routeEnds={false}
           fit={markers}
-          center={captainPoint || { lat: ride.pickup_lat, lng: ride.pickup_lng }}
+          center={{ lat: ride.pickup_lat, lng: ride.pickup_lng }}
           zoom={15}
           interactive={false}
           style={styles.map}
