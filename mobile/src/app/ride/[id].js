@@ -13,6 +13,8 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
+  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -28,13 +30,14 @@ import { ErrorNote, Txt } from '../../components/ui';
 import {
   acceptRideOffer,
   cancelRide,
+  driverPhotoUrl,
   getDriverLocation,
   getRide,
   getRideOffers,
   pingRide,
   suggestRidePrice,
 } from '../../lib/api';
-import { COLORS, FUWWAH, RADIUS, SPACE } from '../../lib/constants';
+import { COLORS, FUWWAH, RADIUS, SPACE, vehicleLabel } from '../../lib/constants';
 import { DEMO_LINE } from '../../lib/legal';
 import { haversineKm } from '../../lib/format';
 import { realtimeChannel, supabase } from '../../lib/supabase';
@@ -438,14 +441,34 @@ export default function RideScreen() {
             </>
           ) : ride.driver_id ? (
             <View style={[styles.card, styles.captainCard]}>
-              <View style={styles.avatar}>
-                <Icon name="car-sport" size={20} color={COLORS.accent} />
-              </View>
+              {driverPhotoUrl(ride.providers?.photo_path) ? (
+                <Image
+                  source={{ uri: driverPhotoUrl(ride.providers.photo_path) }}
+                  style={styles.captainPhoto}
+                />
+              ) : (
+                <View style={styles.avatar}>
+                  <Icon name="car-sport" size={20} color={COLORS.accent} />
+                </View>
+              )}
               <View style={{ flex: 1, alignItems: 'flex-end' }}>
                 <Txt variant="bodyStrong">{ride.providers?.name || 'السواق'}</Txt>
                 <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 2 }}>
-                  {ride.providers?.vehicle_type === 'car' ? 'عربية' : 'توك توك'} · رقمه مش ظاهر
+                  {vehicleLabel(ride.providers?.vehicle_type)}
+                  {ride.providers?.plate ? ` · ${ride.providers.plate}` : ''}
                 </Txt>
+                {ride.providers?.phone ? (
+                  <Pressable
+                    onPress={() => Linking.openURL(`tel:${ride.providers.phone}`)}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel={`اتصل بالسواق ${ride.providers.phone}`}
+                  >
+                    <Txt variant="caption" color={COLORS.accent} style={{ marginTop: 4 }}>
+                      {ride.providers.phone}
+                    </Txt>
+                  </Pressable>
+                ) : null}
               </View>
               <Pressable
                 onPress={pingCaptain}
@@ -455,6 +478,20 @@ export default function RideScreen() {
               >
                 <Icon name="notifications-outline" size={17} color={COLORS.ink} />
               </Pressable>
+            </View>
+          ) : null}
+
+          {ride.driver_id && driverPhotoUrl(ride.providers?.vehicle_photo_path) ? (
+            <View style={[styles.card, styles.vehicleCard]}>
+              <Image
+                source={{ uri: driverPhotoUrl(ride.providers.vehicle_photo_path) }}
+                style={styles.vehiclePhoto}
+                resizeMode="cover"
+              />
+              <Txt variant="caption" color={COLORS.muted} style={{ marginTop: SPACE.xs }}>
+                {vehicleLabel(ride.providers?.vehicle_type)}
+                {ride.providers?.plate ? ` · نمرة ${ride.providers.plate}` : ''}
+              </Txt>
             </View>
           ) : null}
 
@@ -544,6 +581,9 @@ export default function RideScreen() {
 }
 
 const styles = StyleSheet.create({
+  captainPhoto: { width: 46, height: 46, borderRadius: RADIUS.pill, backgroundColor: COLORS.surfaceRaised },
+  vehicleCard: { padding: SPACE.sm, alignItems: 'flex-end' },
+  vehiclePhoto: { width: '100%', height: 132, borderRadius: RADIUS.md, backgroundColor: COLORS.surfaceRaised },
   root: { flex: 1, backgroundColor: COLORS.bg },
   center: { alignItems: 'center', justifyContent: 'center' },
   header: {

@@ -134,4 +134,14 @@ export const STAGES = ['ابتدائي', 'إعدادي', 'ثانوي'];
 export const EGYPT_PHONE = /^01[0125]\d{8}$/;
 export const MIN_PASSWORD = 6;
 
+// The two things a driver can sign up with, in his words. Both screens read
+// this list, so his wording is a one-line change and never two places.
+export const VEHICLE_TYPES = [
+  { id: 'tuktuk', label: 'توك توك', icon: 'car-sport' },
+  { id: 'car', label: 'توك توك عربية', icon: 'car' },
+];
+
+export const vehicleLabel = (id) =>
+  (VEHICLE_TYPES.find((choice) => choice.id === id) || VEHICLE_TYPES[0]).label;
+
 export const phoneToEmail = (phone) => `${phone}@minbaity.app`;

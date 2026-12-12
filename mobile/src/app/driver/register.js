@@ -16,20 +16,15 @@ import Icon from '../../components/Icon';
 import { ErrorNote, Txt } from '../../components/ui';
 import { submitDriverApplication } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { COLORS, EGYPT_PHONE, RADIUS, SPACE } from '../../lib/constants';
+import { COLORS, EGYPT_PHONE, RADIUS, SPACE, VEHICLE_TYPES } from '../../lib/constants';
 
-// The four things a driver in this town actually drives.
-const VEHICLE_CHOICES = [
-  { id: 'tuktuk', label: 'توك توك', icon: 'car-sport' },
-  { id: 'car', label: 'عربية', icon: 'car' },
-  { id: 'motorcycle', label: 'موتوسيكل', icon: 'bicycle' },
-  { id: 'bicycle', label: 'عجلة', icon: 'bicycle' },
-];
+// His two vehicles, named in his words, from the one list both screens read.
+const VEHICLE_CHOICES = VEHICLE_TYPES;
 
 const PHOTOS = [
   { key: 'idCardUri', kind: 'id_card', label: 'بطاقتك', hint: 'وش البطاقة واضح، الأرقام تبان' },
   { key: 'selfieUri', kind: 'selfie', label: 'صورة سيلفي', hint: 'وشك واضح، من غير شمس ورا' },
-  { key: 'vehicleUri', kind: 'vehicle', label: 'صورة العربية', hint: 'العربية والنمر بتاعها في الصورة' },
+  { key: 'vehicleUri', kind: 'vehicle', label: 'صورة التوك توك', hint: 'التوك توك والنمر باينين في الصورة' },
 ];
 
 export default function DriverRegister() {
@@ -67,10 +62,10 @@ export default function DriverRegister() {
     if (!user?.id) return setError('لازم تسجل دخول الأول');
     if (fullName.trim().length < 5) return setError('اكتب اسمك بالكامل زي البطاقة');
     if (!EGYPT_PHONE.test(phone.trim())) return setError('رقم الموبايل لازم يبدأ ب 01 ويكون 11 رقم');
-    if (plate.trim().length < 3) return setError('اكتب نمرة العربية');
+    if (plate.trim().length < 3) return setError('اكتب نمرة التوك توك');
     if (!photos.idCardUri) return setError('ارفع صورة بطاقتك');
     if (!photos.selfieUri) return setError('ارفع صورة سيلفي');
-    if (!photos.vehicleUri) return setError('ارفع صورة العربية');
+    if (!photos.vehicleUri) return setError('ارفع صورة التوك توك');
     if (!terms) return setError('لازم توافق على الشروط');
 
     setBusy(true);

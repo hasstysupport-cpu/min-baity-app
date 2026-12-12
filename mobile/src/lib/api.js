@@ -224,7 +224,7 @@ export function getRide(id) {
   return run(
     supabase
       .from('rides')
-      .select('id, status, vehicle, pickup_lat, pickup_lng, pickup_text, drop_lat, drop_lng, drop_text, offered_price, final_price, driver_id, created_at, driver_pinged_at, customer_pinged_at, providers(name, vehicle_type)')
+      .select('id, status, vehicle, pickup_lat, pickup_lng, pickup_text, drop_lat, drop_lng, drop_text, offered_price, final_price, driver_id, created_at, driver_pinged_at, customer_pinged_at, providers(name, vehicle_type, plate, phone, photo_path, vehicle_photo_path, rating, rating_count)')
       .eq('id', id)
       .maybeSingle(),
   );
@@ -234,7 +234,7 @@ export function getRideOffers(rideId) {
   return run(
     supabase
       .from('ride_offers')
-      .select('id, price, eta_min, driver_id, created_at, providers(name, rating, vehicle_type)')
+      .select('id, price, eta_min, driver_id, created_at, providers(name, rating, rating_count, vehicle_type, plate, photo_path, vehicle_photo_path)')
       .eq('ride_id', rideId)
       .order('price'),
   );
@@ -479,6 +479,26 @@ export function getPromos() {
 // URL: a URL to a private object would expire, and a public one would be a copy
 // of his ID card on the open internet.
 const IDENTITY_BUCKET = 'identity';
+const PUBLIC_DRIVER_BUCKET = 'driver-public';
+
+// The two pictures a customer is allowed to see live in a small public bucket of
+// their own; the identity card never leaves the private one.
+async function uploadPublicPhoto(userId, uri, kind) {
+  const extension = (uri.split('.').pop() || 'jpg').split('?')[0].slice(0, 4);
+  const path = `${userId}/driver/${kind}-${Date.now()}.${extension}`;
+  const response = await fetch(uri);
+  const buffer = await response.arrayBuffer();
+  const { error } = await supabase.storage
+    .from(PUBLIC_DRIVER_BUCKET)
+    .upload(path, buffer, { contentType: 'image/jpeg', upsert: true });
+  if (error) throw new Error(error.message);
+  return path;
+}
+
+export function driverPhotoUrl(path) {
+  if (!path) return null;
+  return `${SUPABASE_URL}/storage/v1/object/public/${PUBLIC_DRIVER_BUCKET}/${path}`;
+}
 
 async function uploadIdentityPhoto(userId, uri, kind) {
   const extension = (uri.split('.').pop() || 'jpg').split('?')[0].slice(0, 4);
@@ -520,6 +540,11 @@ export async function submitDriverApplication({
     uploadIdentityPhoto(userId, selfieUri, 'selfie'),
     uploadIdentityPhoto(userId, vehicleUri, 'vehicle'),
   ]);
+  // The same two pictures again, in the bucket the customer reads from.
+  const [photoPath, vehiclePhotoPath] = await Promise.all([
+    uploadPublicPhoto(userId, selfieUri, 'photo'),
+    uploadPublicPhoto(userId, vehicleUri, 'tuktuk'),
+  ]);
 
   const { data: existing } = await supabase
     .from('providers')
@@ -536,6 +561,8 @@ export async function submitDriverApplication({
     phone: phone || null,
     vehicle_type: vehicle,
     plate: plate || null,
+    photo_path: photoPath,
+    vehicle_photo_path: vehiclePhotoPath,
     status: 'pending',
     submitted_at: now,
     terms_accepted_at: now,
