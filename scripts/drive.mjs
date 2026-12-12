@@ -1293,6 +1293,43 @@ function main() {
   sleep(1500);
   shot('04-home-scrolled');
 
+// --- places: the فوه map in this app ------------------------------------------
+// The map is the same one the orders app got, drawn by MapLibre Native instead
+// of the WebView the ride screens use. The pass photographs it, the health
+// filter, one place card and the offline screen.
+function placesPass() {
+  note('--- places: the فوه map ---');
+  deepLink('places', 'places-map');
+  sleep(9000);
+  shot('p0-places-map');
+  if (!target('أماكن فوه')) note('places: the map screen did not open');
+  if (target('محتاجة نسخة development build')) note('places: the native map module is missing from this build');
+
+  if (tapText('صحة', { label: 'places-filter', optional: true })) {
+    sleep(4000);
+    shot('p1-places-health');
+    if (tapText('مستشفى', { label: 'places-row', optional: true })) {
+      sleep(3500);
+      shot('p2-places-place');
+    } else {
+      note('places: no place row to tap after the filter');
+    }
+  } else {
+    note('places: the health chip was not found');
+  }
+
+  deepLink('places-offline', 'places-offline');
+  sleep(5000);
+  shot('p3-places-offline');
+}
+
+  if (STAGE === 'places') {
+    placesPass();
+    writeFileSync(`${OUT}/NOTES.md`, `${notes.join('\n')}\n`);
+    log('screens:', readdirSync(OUT).filter((name) => name.endsWith('.png')).join(', '));
+    return;
+  }
+
   if (STAGE === 'route') {
     routePass();
     writeFileSync(`${OUT}/NOTES.md`, `${notes.join('\n')}\n`);
