@@ -113,7 +113,7 @@ export default function DriverTrip() {
         { accuracy: Location.Accuracy.Balanced, timeInterval: 10000, distanceInterval: 20 },
         (next) => {
           if (!alive) return;
-          setMyPoint({ lat: next.coords.latitude, lng: next.coords.longitude });
+          setMyPoint({ lat: next.coords.latitude, lng: next.coords.longitude, heading: next.coords.heading ?? null });
           putDriverLocation(provider.id, {
             lat: next.coords.latitude,
             lng: next.coords.longitude,
@@ -199,7 +199,7 @@ export default function DriverTrip() {
     { id: 'drop', lat: ride.drop_lat, lng: ride.drop_lng, type: 'drop', label: ride.drop_text || 'الوصول' },
   ];
   if (myPoint) {
-    markers.push({ id: 'me', lat: myPoint.lat, lng: myPoint.lng, type: 'driver', label: 'موقعك' });
+    markers.push({ id: 'me', lat: myPoint.lat, lng: myPoint.lng, heading: myPoint.heading ?? null, type: 'driver', label: 'موقعك' });
   }
 
   const pingedByCustomer =

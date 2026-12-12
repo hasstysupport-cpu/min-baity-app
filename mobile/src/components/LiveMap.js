@@ -71,11 +71,14 @@ const PIN_CSS = [
   // its direction arrow stay centred on the point whatever size the zoom gives
   // them. The 3/4 artwork is never rotated: tipping it over made the tuk-tuk look
   // like it was lying on its side, so the arrow carries the heading instead.
-  '.vehpin{position:relative;width:0;height:0}',
+  '.vehpin{position:absolute;width:0;height:0;direction:ltr;z-index:4}',
   '.vehpin img.veh{position:absolute;left:0;top:0;display:block;transform:translate(-50%,-50%);',
   'filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}',
+  // The ring is painted before the vehicle image, so without its own stacking
+  // order the sprite covers the arrow exactly when it points sideways: at 90 and
+  // 270 degrees only a few pixels of it stayed visible. Keep the arrow on top.
   '.vehpin .ring{position:absolute;left:0;top:0;transform:translate(-50%,-50%);transform-origin:50% 50%;',
-  'transition:transform .4s linear;pointer-events:none}',
+  'z-index:5;transition:transform .4s linear;pointer-events:none}',
   '.vehpin .ring i{position:absolute;left:50%;top:0;width:0;height:0;border-style:solid;',
   'border-color:transparent;border-bottom-color:#0F6F63;filter:drop-shadow(0 0 1px rgba(255,255,255,.9))}',
 ].join('');
@@ -113,7 +116,7 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
     '  if (!gl) fail("no webgl");',
     '} catch (e) { fail("webgl probe threw"); }',
     'if (!failed && window.maplibregl) {',
-    '  maplibregl.setRTLTextPlugin("' + RTL_TEXT_JS + '", true);',
+    '  maplibregl.setRTLTextPlugin("' + RTL_TEXT_JS + '", null, true);',
     '  var map = new maplibregl.Map({',
     '    container: "map",',
     '    style: "' + BASEMAP + '",',
@@ -161,7 +164,7 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
     // zoom 15.2, so nothing in the app ever reaches the zoom that a third size
     // would need; a size that never appears is a bug waiting to be believed.
     '  function vehSize(){ var z = map.getZoom(); return z >= 15 ? 46 : 38; }',
-    '  function hasHeading(h){ var v = Number(h); return isFinite(v) && v >= 0 && v <= 360; }',
+    '  function hasHeading(h){ return typeof h === "number" && isFinite(h) && h >= 0 && h <= 360; }',
     '  function sizeVehicle(el){',
     '    if (!el || !el.querySelector) return;',
     '    var size = vehSize();',
@@ -364,7 +367,7 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
     '          var gl = map.painter && map.painter.context ? map.painter.context.gl : null;',
     '          post({type: "diag", w: el ? el.clientWidth : -1, h: el ? el.clientHeight : -1,',
     '            zoom: Math.round(map.getZoom() * 100) / 100, loaded: map.loaded(), idled: idled,',
-    '            styleLoaded: map.isStyleLoaded(), center: map.getCenter().toArray(),',
+    '            styleLoaded: map.isStyleLoaded(),',
     '            routePts: lastRoute ? lastRoute.length : -1, line: !!map.getLayer("route-line"),',
     '            markers: window.__mk === undefined ? -1 : window.__mk, pins: Object.keys(pins).length,',
     '            canvas: [cv ? cv.width : -1, cv ? cv.height : -1],',
@@ -429,15 +432,25 @@ function buildLeafletHtml({ lat, lng, zoom, interactive }) {
     // plain OpenStreetMap tiles come back blank, so this is Esri's light grey.
     'L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",',
     '  {maxZoom: 16, attribution: \'&copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors\'}).addTo(map);',
-    'var pins = {}; var routeCase = null, routeLine = null;',
+    'var pins = {}; var routeCase = null, routeLine = null; var routePoints = [], fitPoints = [];',
+    'var VEHICLE_IMG = ' + JSON.stringify(VEHICLE_MARKER) + ';',
+    'map.on("zoomend",function(){ Object.keys(pins).forEach(function(id){var m=pins[id], d=m._data;if (d && d.type==="driver") m.setIcon(pinIcon(d.type,d.heading,d.vehicle));}); });',
     'var DROP_HTML = ' + JSON.stringify(DROP_HTML) + ';',
-    'function pinIcon(type, heading){',
+    'function pinIcon(type, heading, vehicle){',
     '  if (type === "drop") return L.divIcon({className:"", iconSize:[30,30], iconAnchor:[15,28],',
     '    html: DROP_HTML});',
     '  if (type === "pickup") return L.divIcon({className:"", iconSize:[15,15], iconAnchor:[7.5,7.5], html:\'<div class="pickup"></div>\'});',
-    '  var inner = (type === "driver" && heading !== undefined && heading !== null)',
-    '    ? \'<div class="hd" style="transform:rotate(\' + (Number(heading) || 0) + \'deg)"><i></i></div>\' : "";',
-    '  return L.divIcon({className:"", iconSize:[15,15], iconAnchor:[7.5,7.5], html:\'<div class="pin">\' + inner + \'</div>\'});',
+    '  if (type !== "driver") return L.divIcon({className:"",iconSize:[15,15],iconAnchor:[7.5,7.5],html:\'<div class="pin"></div>\'});',
+    '  var size = map.getZoom() >= 15 ? 46 : 38;',
+    '  var arrow = (typeof heading === "number" && isFinite(heading) && heading >= 0 && heading <= 360);',
+    '  var root = document.createElement("div"); root.className="vehpin";',
+    '  var ring = root.appendChild(document.createElement("div")); ring.className="ring";',
+    '  ring.style.cssText="width:"+Math.round(size*1.24)+"px;height:"+Math.round(size*1.24)+"px;display:"+(arrow?"block":"none")+";transform:translate(-50%,-50%) rotate("+(arrow?heading:0)+"deg)";',
+    '  var triangle = ring.appendChild(document.createElement("i")); var edge=Math.round(size/6);',
+    '  triangle.style.cssText="border-width:0 "+edge+"px "+(edge*2)+"px;margin-left:"+(-edge)+"px";',
+    '  var img=root.appendChild(document.createElement("img")); img.className="veh"; img.alt=""; img.src=VEHICLE_IMG[vehicle] || VEHICLE_IMG.tuktuk;',
+    '  img.style.width=size+"px"; img.style.height=size+"px";',
+    '  return L.divIcon({className:"",iconSize:[0,0],iconAnchor:[0,0],html:root});',
     '}',
     'function setMarkers(list){',
     '  var seen = {};',
@@ -445,16 +458,17 @@ function buildLeafletHtml({ lat, lng, zoom, interactive }) {
     '    if (!m || typeof m.lat !== "number" || typeof m.lng !== "number") return;',
     '    seen[m.id] = true;',
     '    var existing = pins[m.id];',
-    '    if (existing) { existing.setLatLng([m.lat, m.lng]); return; }',
-    '    var marker = L.marker([m.lat, m.lng], {icon: pinIcon(m.type || "driver", m.heading)}).addTo(map);',
+    '    if (existing) { existing.setLatLng([m.lat, m.lng]); var prior=existing._data; var ring=existing.getElement().querySelector(".ring"); if(prior.type!==m.type || prior.vehicle!==m.vehicle) existing.setIcon(pinIcon(m.type,m.heading,m.vehicle)); else if(ring && prior.heading!==m.heading){var h=m.heading, valid=typeof h==="number" && isFinite(h) && h>=0 && h<=360; ring.style.display=valid?"block":"none"; if(valid) ring.style.transform="translate(-50%,-50%) rotate("+h+"deg)";} existing._data=m; return; }',
+    '    var marker = L.marker([m.lat, m.lng], {icon: pinIcon(m.type || "driver", m.heading, m.vehicle)}).addTo(map);',
     '    marker.on("click", function(){ post({type:"markerTap", id: m.id, label: m.label, kind: m.type}); });',
-    '    pins[m.id] = marker;',
+    '    marker._data=m; pins[m.id] = marker;',
     '  });',
     '  Object.keys(pins).forEach(function(id){ if (!seen[id]) { map.removeLayer(pins[id]); delete pins[id]; } });',
     '}',
     'function setRoute(points, ends){',
     '  var latlngs = (points || []).filter(function(p){ return p && typeof p.lat === "number" && typeof p.lng === "number"; })',
     '    .map(function(p){ return [p.lat, p.lng]; });',
+    '  routePoints=latlngs;',
     '  if (latlngs.length < 2) {',
     '    if (routeCase) { map.removeLayer(routeCase); routeCase = null; }',
     '    if (routeLine) { map.removeLayer(routeLine); routeLine = null; }',
@@ -464,13 +478,16 @@ function buildLeafletHtml({ lat, lng, zoom, interactive }) {
     '  else routeCase.setLatLngs(latlngs);',
     '  if (!routeLine) routeLine = L.polyline(latlngs, {color:"#B0131A", weight:6, opacity:.98, lineCap:"round", lineJoin:"round", interactive:false}).addTo(map);',
     '  else routeLine.setLatLngs(latlngs);',
-    '  routeCase.bringToBack();',
+    '  routeCase.bringToBack(); if(fitPoints.length) applyFit();',
     '}',
     'function fitTo(points){',
     '  var list = (points || []).filter(function(p){ return p && typeof p.lat === "number" && typeof p.lng === "number"; });',
-    '  if (!list.length) return;',
-    '  if (list.length === 1) { map.setView([list[0].lat, list[0].lng], 15); return; }',
-    '  map.fitBounds(L.latLngBounds(list.map(function(p){ return [p.lat, p.lng]; })), {padding: [40, 40], maxZoom: 15});',
+    '  if (!list.length) return; fitPoints=list; applyFit();',
+    '}',
+    'function applyFit(){',
+    '  var pts=fitPoints.map(function(p){return [p.lat,p.lng];}).concat(routePoints);',
+    '  if(pts.length===1){map.setView(pts[0],15);return;}',
+    '  if(pts.length>1) map.fitBounds(L.latLngBounds(pts),{padding:[40,40],maxZoom:15});',
     '}',
     'function onMessage(event){',
     '  var payload = event && event.data; if (typeof payload !== "string") return;',
@@ -522,12 +539,13 @@ export default function LiveMap({
     setAttempt((value) => value + 1);
   };
 
+  const initialCamera = useRef({lat:center.lat, lng:center.lng, zoom});
   const html = useMemo(
     () =>
       engine === 'maplibre'
-        ? buildMaplibreHtml({ lat: center.lat, lng: center.lng, zoom, interactive })
-        : buildLeafletHtml({ lat: center.lat, lng: center.lng, zoom, interactive }),
-    [engine, center.lat, center.lng, zoom, interactive],
+        ? buildMaplibreHtml({ ...initialCamera.current, interactive })
+        : buildLeafletHtml({ ...initialCamera.current, interactive }),
+    [engine, interactive],
   );
 
   const send = (message) => {
@@ -573,6 +591,10 @@ export default function LiveMap({
     if (!ready || !fitKey) return;
     send({ type: 'fit', points: fit });
   }, [ready, fitKey]);
+
+  useEffect(() => {
+    if (ready && !fitKey) send({type:'center',center,zoom});
+  }, [ready, fitKey, center.lat, center.lng, zoom]);
 
   return (
     <View style={[styles.wrap, { height }, style]}>
