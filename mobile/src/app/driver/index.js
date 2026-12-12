@@ -24,6 +24,7 @@ import Icon from '../../components/Icon';
 import { ErrorNote, SectionHead, Txt } from '../../components/ui';
 import {
   acceptRideAsDriver,
+  getDriverLocation,
   getMyOffers,
   sendRideOffer,
   getDriverActiveRide,
@@ -63,6 +64,7 @@ export default function DriverHome() {
   const [activeRide, setActiveRide] = useState(null);
   const [today, setToday] = useState({ count: 0, total: 0 });
   const [error, setError] = useState('');
+  const [connecting, setConnecting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState(null);
   // My own offers, keyed by ride: the driver names a price and waits for the
@@ -162,12 +164,32 @@ export default function DriverHome() {
     [provider?.id],
   );
 
-  const goOnline = useCallback(async () => {
-    if (!provider?.id) return;
-    if (provider.status !== 'approved') {
-      setError('حسابك لسه مستني تفعيل الإدارة، وبعدها تقدر تفتح الاستقبال');
-      return;
-    }
+  // A driver who closed the app while online comes back online: the row on the
+  // server is what the customers see, so the switch has to agree with it instead
+  // of telling him he is closed while he is still being offered rides.
+  useEffect(() => {
+    let alive = true;
+    if (!provider?.id || provider?.status !== 'approved') return undefined;
+    getDriverLocation(provider.id)
+      .then(async (row) => {
+        if (!alive || !row?.is_online) return;
+        setMyPoint({ lat: row.lat, lng: row.lng });
+        setOnline(true);
+        watchRef.current = await Location.watchPositionAsync(
+          { accuracy: Location.Accuracy.Balanced, timeInterval: 10000, distanceInterval: 20 },
+          (next) => {
+            setMyPoint({ lat: next.coords.latitude, lng: next.coords.longitude });
+            publish(next.coords);
+          },
+        );
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [provider?.id, provider?.status, publish]);
+
+  const startOnline = useCallback(async () => {
     setError('');
     const permission = await Location.requestForegroundPermissionsAsync();
     if (permission.status !== 'granted') {
@@ -210,7 +232,24 @@ export default function DriverHome() {
       },
     );
     setOnline(true);
-  }, [provider?.id, publish]);
+  }, [publish]);
+
+  // The tap is answered at once: the button goes into its pending state before
+  // the first thing that can block, so the driver sees that something happened.
+  const goOnline = useCallback(async () => {
+    if (!provider?.id) return;
+    if (provider.status !== 'approved') {
+      setError('حسابك لسه مستني تفعيل الإدارة، وبعدها تقدر تفتح الاستقبال');
+      return;
+    }
+    setError('');
+    setConnecting(true);
+    try {
+      await startOnline();
+    } finally {
+      setConnecting(false);
+    }
+  }, [provider?.id, provider?.status, startOnline]);
 
   const goOffline = useCallback(async () => {
     if (watchRef.current) {
@@ -340,20 +379,34 @@ export default function DriverHome() {
           <Txt variant="caption" color={COLORS.muted} style={{ marginTop: SPACE.xs }}>
             {!approved
               ? 'الإدارة بتفعّل حسابك، وبعدها تفتح الاستقبال من هنا'
-              : online
-                ? myPoint
-                  ? 'موقعك بيتبعت للعملاء وأقرب السواقين'
-                  : 'بنجهّز موقعك'
-                : 'افتح الاستقبال علشان توصلك الطلبات'}
+              : connecting
+                ? 'بنجهّز موقعك، استنى ثانية'
+                : online
+                  ? myPoint
+                    ? 'موقعك بيتبعت للعملاء وأقرب السواقين'
+                    : 'بنجهّز موقعك'
+                  : 'افتح الاستقبال علشان توصلك الطلبات'}
           </Txt>
           <Button
-            label={online ? 'اقفل الاستقبال' : 'افتح الاستقبال'}
+            label={connecting ? 'بنجهّز موقعك...' : online ? 'اقفل الاستقبال' : 'افتح الاستقبال'}
             variant={online ? 'secondary' : 'primary'}
             size="lg"
             onPress={() => (online ? goOffline() : goOnline())}
-            disabled={!approved}
+            disabled={!approved || connecting}
             style={{ marginTop: SPACE.md }}
           />
+          {/* A driver who taps and sees nothing for ten seconds decides the app
+              is broken. The pending state is on the button from the first tap,
+              and a fix that never comes ends in this line, not in silence. */}
+          {error && !online && !connecting ? (
+            <Button
+              label="جرّب تاني"
+              variant="secondary"
+              size="sm"
+              onPress={goOnline}
+              style={{ marginTop: SPACE.sm }}
+            />
+          ) : null}
         </View>
 
         {error ? (
@@ -390,7 +443,7 @@ export default function DriverHome() {
         </View>
 
         {/* the trip he is on */}
-        {activeRide ? (
+        {activeRide && ['accepted', 'arriving', 'started'].includes(activeRide.status) ? (
           <Pressable
             onPress={() => router.push(`/driver/trip/${activeRide.id}`)}
             style={[styles.card, styles.activeCard]}

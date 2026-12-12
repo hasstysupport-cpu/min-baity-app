@@ -249,7 +249,7 @@ export function getDriverLocation(driverId) {
   return run(
     supabase
       .from('driver_locations')
-      .select('lat, lng, heading, updated_at')
+      .select('lat, lng, heading, updated_at, is_online')
       .eq('driver_id', driverId)
       .maybeSingle(),
   );

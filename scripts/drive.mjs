@@ -390,6 +390,16 @@ function driverFlow() {
     }
   }
   note(wentOnline ? 'driver is online' : 'driver did NOT go online');
+  if (wentOnline) {
+    // The switch has to survive a restart: a driver who closes the app while
+    // online must not come back looking closed while customers still see him.
+    adb(['shell', 'am', 'force-stop', PKG], { allowFail: true });
+    sleep(2000);
+    adb(['shell', 'am', 'start', '-n', `${PKG}/.MainActivity`], { allowFail: true });
+    sleep(12000);
+    shot('23a-driver-after-restart');
+    note(isOnline() ? 'the switch is still on after a restart' : 'the switch came back off after a restart');
+  }
   // When the switch refuses, the reason lives in the device's location state,
   // not on the screen. Keep it in the artifact instead of guessing next time.
   const locationMode = adb(['shell', 'settings', 'get', 'secure', 'location_mode'], { allowFail: true }).trim();
@@ -463,8 +473,13 @@ function driverFlow() {
       shot('25b-driver-started');
     }
     if (tapText('خلصت المشوار', { label: 'trip-completed', optional: true })) {
-      sleep(7000);
+      sleep(9000);
       shot('25c-driver-completed');
+      note(
+        target('جاي للعميل') || target('مشوار شغال')
+          ? 'the finished ride is STILL on the driver home'
+          : 'the finished ride is gone from the driver home',
+      );
     }
   } else {
     note('no open request reached the driver screen');
