@@ -825,6 +825,51 @@ function ratePass() {
   note(target('شكراً، قيّمت السواق') ? 'the rating was taken' : 'the rating was not confirmed on screen');
 }
 
+function markerPass() {
+  note('--- the drawn vehicle on the customer map, plus the two add-ons on the same ride ---');
+  freshLogin(PHONE, PASSWORD, 'marker-customer');
+  sleep(3500);
+  shot('m0-home');
+  if (!tapText('أبو دراز', { label: 'marker-open-ride', optional: true })) {
+    note('the accepted ride was not on the trips list');
+  }
+  sleep(9000);
+  // The heading is changed from outside between these shots, so the four frames
+  // show the arrow at four different bearings. The log lines are the sync point.
+  log('MARKER-SHOT-1');
+  shot('m1-marker-north');
+  sleep(20000);
+  log('MARKER-SHOT-2');
+  shot('m2-marker-east');
+  sleep(20000);
+  log('MARKER-SHOT-3');
+  shot('m3-marker-south');
+  sleep(20000);
+  log('MARKER-SHOT-4');
+  shot('m4-marker-west');
+  note(
+    target('السواق') || target('مشوارك') || target('في السكة')
+      ? 'the customer tracking screen stayed up through all four frames'
+      : 'the tracking screen was not up for the heading frames',
+  );
+
+  // The same ride carries the chat and the errand card.
+  if (tapText('كلّم السواق', { label: 'marker-chat', optional: true })) {
+    sleep(4000);
+    shot('m5-chat');
+    note(target('اكتب رسالتك') || target('رسالة') ? 'the ride chat opened' : 'the chat screen did not show its input');
+    back();
+    sleep(3000);
+  }
+  adb(['shell', 'input', 'swipe', '195', '720', '195', '300', '300']);
+  sleep(2500);
+  shot('m6-errand-card');
+  note(target('محتاج حاجة في السكة') ? 'the errand card is on the ride' : 'the errand card was not on the ride');
+  adb(['shell', 'input', 'swipe', '195', '720', '195', '260', '300']);
+  sleep(2000);
+  shot('m7-ride-bottom');
+}
+
 function customerCardPass() {
   note('--- the customer sees who is coming ---');
   freshLogin(PHONE, PASSWORD, 'card-customer');
@@ -1335,6 +1380,13 @@ function main() {
 
   if (STAGE === 'rate') {
     ratePass();
+    writeFileSync(`${OUT}/NOTES.md`, `${notes.join('\n')}\n`);
+    log('screens:', readdirSync(OUT).filter((name) => name.endsWith('.png')).join(', '));
+    return;
+  }
+
+  if (STAGE === 'marker') {
+    markerPass();
     writeFileSync(`${OUT}/NOTES.md`, `${notes.join('\n')}\n`);
     log('screens:', readdirSync(OUT).filter((name) => name.endsWith('.png')).join(', '));
     return;
