@@ -254,6 +254,21 @@ export default function RideScreen() {
     return '';
   }, [ride, captainPoint, routeInfo.points.length, routeInfo.distanceM, routeInfo.durationS]);
 
+  // The one thing the customer is asked after a ride: how was the driver. Read
+  // once per ride, so a rating already given shows as given.
+  useEffect(() => {
+    let alive = true;
+    if (!ride || ride.status !== 'completed') return undefined;
+    getMyRatingForRide(ride.id)
+      .then((row) => {
+        if (alive) setRating(row || null);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [ride?.id, ride?.status]);
+
   if (loading) {
     return (
       <View style={[styles.root, styles.center]}>
@@ -271,21 +286,6 @@ export default function RideScreen() {
       </View>
     );
   }
-
-  // The one thing the customer is asked after a ride: how was the driver. Read
-  // once per ride, so a rating already given shows as given.
-  useEffect(() => {
-    let alive = true;
-    if (!ride || ride.status !== 'completed') return undefined;
-    getMyRatingForRide(ride.id)
-      .then((row) => {
-        if (alive) setRating(row || null);
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [ride?.id, ride?.status]);
 
   // Something he needs picked up on the way. The note goes to the driver and the
   // fee is added to what he earns, so it is his money, not a discount.

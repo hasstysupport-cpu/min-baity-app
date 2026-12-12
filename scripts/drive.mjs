@@ -834,17 +834,29 @@ function markerPass() {
     note('the accepted ride was not on the trips list');
   }
   sleep(9000);
+  if (!alive()) {
+    note('the app died opening the ride; no marker frames this run');
+    return;
+  }
+  note(
+    target('السواق') || target('مشوارك') || target('في السكة') || target('بندور على سواق')
+      ? 'the tracking screen is up'
+      : 'the tracking screen did not come up',
+  );
   // The heading is changed from outside between these shots, so the four frames
-  // show the arrow at four different bearings. The log lines are the sync point.
+  // show the arrow at four different bearings. MARKER-READY gives the outside
+  // process a quarter of a minute to set the first one before the first frame.
+  log('MARKER-READY');
+  sleep(25000);
   log('MARKER-SHOT-1');
   shot('m1-marker-north');
-  sleep(20000);
+  sleep(25000);
   log('MARKER-SHOT-2');
   shot('m2-marker-east');
-  sleep(20000);
+  sleep(25000);
   log('MARKER-SHOT-3');
   shot('m3-marker-south');
-  sleep(20000);
+  sleep(25000);
   log('MARKER-SHOT-4');
   shot('m4-marker-west');
   note(
