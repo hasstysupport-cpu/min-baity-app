@@ -279,6 +279,13 @@ function deepLink(path, label) {
   if (!alive()) crashDump(`deeplink-${label}`);
 }
 
+// قافل دلوقتي is the status line, not the control: the red افتح الاستقبال button
+// is what takes the driver online, and it leaves the screen when he is on.
+function isOnline() {
+  if (target('شغال')) return true;
+  return uiNodes().length > 0 && !target('افتح الاستقبال');
+}
+
 function goHome() {
   // The home screen scrolls, and after the deletion route it comes back scrolled
   // down with the search field and the header menu off the top. So the marker
@@ -377,12 +384,6 @@ function driverFlow() {
   } else {
     note('online switch not found on the screen');
   }
-  // قافل دلوقتي is the status line, not the control. The red افتح الاستقبال button
-  // is what takes the driver online, and it leaves the screen when he is on.
-  const isOnline = () => {
-    if (target('شغال')) return true;
-    return uiNodes().length > 0 && !target('افتح الاستقبال');
-  };
   // Keep feeding the fix while the app waits for one, and retry the switch a
   // couple of times: the first attempt is what starts the GPS provider.
   let wentOnline = false;
@@ -887,6 +888,158 @@ function failureFlow() {
   );
 }
 
+// One pass for the screen catalogue: the three entry screens, the customer's
+// own screens, and then one ride walked state by state with the two accounts
+// taking turns, because the app carries one signed-in person at a time.
+function tourFlow() {
+  note('--- tour: entry screens ---');
+  openLoginForm();
+  shot('40-login');
+  if (tapText('نسيت الباسورد', { label: 'open-forgot', optional: true })) {
+    sleep(3000);
+    shot('41-forgot-password');
+    back();
+    sleep(2500);
+  } else {
+    note('the forgot-password link was not on the login screen');
+  }
+  if (tapText('معندكش حساب', { label: 'open-register', optional: true })) {
+    sleep(3500);
+    shot('42-register');
+    back();
+    sleep(2500);
+  } else {
+    note('the register link was not on the login screen');
+  }
+
+  note('--- tour: the customer screens ---');
+  freshLogin(PHONE, PASSWORD, 'tour-customer');
+  sleep(2500);
+  shot('43-home');
+  if (tapText('القائمة', { label: 'tour-drawer', optional: true })) {
+    sleep(1500);
+    shot('44-drawer');
+    back();
+    sleep(1500);
+  }
+  if (tapText('حسابي', { label: 'tour-account', optional: true })) {
+    sleep(2500);
+    shot('45-account');
+  }
+  if (tapText('بياناتي', { label: 'tour-profile-edit', optional: true })) {
+    sleep(3000);
+    shot('46-profile-edit');
+    back();
+    sleep(2000);
+  }
+  if (tapText('حذف بياناتي', { label: 'tour-delete', optional: true })) {
+    sleep(3000);
+    shot('47-delete-data');
+    back();
+    sleep(2000);
+  }
+  goHome();
+  if (tapText('مشاويري', { label: 'tour-trips', optional: true })) {
+    sleep(3000);
+    shot('48-trips');
+  }
+  goHome();
+  if (tapText('اطلب', { label: 'tour-order', optional: true })) {
+    sleep(3000);
+    shot('49-ride-new');
+  }
+  if (tapText('رايح فين', { label: 'tour-destination', optional: true })) {
+    sleep(2500);
+    shot('50-destination-picker');
+    if (tapText('مدينة فوه', { label: 'tour-area', optional: true })) {
+      sleep(3000);
+      shot('51-ride-ready');
+    }
+  }
+  if (tapText('اطلب توك توك', { label: 'tour-request', optional: true })) {
+    sleep(6000);
+    shot('52-ride-searching');
+  } else {
+    note('the order button was not found on the ride screen');
+  }
+
+  note('--- tour: the driver takes the price ---');
+  freshLogin(DRIVER_PHONE, DRIVER_PASSWORD, 'tour-driver');
+  sleep(3000);
+  shot('53-driver-home-offline');
+  if (target('افتح الاستقبال')) {
+    tapText('افتح الاستقبال', { label: 'tour-online', optional: true });
+    for (let i = 0; i < 8 && !isOnline(); i += 1) {
+      adb(['emu', 'geo', 'fix', '30.5488', '31.2049'], { allowFail: true });
+      sleep(1500);
+    }
+    shot('54-driver-home-online');
+  }
+  if (waitForText('ابعت سعرك', 20000) || target('ابعت سعرك')) {
+    shot('55-driver-request');
+    const offerFields = uiNodes().filter((node) => node.cls.includes('EditText'));
+    if (offerFields.length) {
+      adb(['shell', 'input', 'tap', String(offerFields[0].x), String(offerFields[0].y)]);
+      sleep(600);
+      adb(['shell', 'input', 'text', '15']);
+      sleep(600);
+      hideKeyboard();
+      tapText('ابعت سعرك', { label: 'tour-send-price', optional: true });
+      sleep(4000);
+      shot('56-driver-price-sent');
+    }
+  } else {
+    note('no request reached the driver for the tour');
+  }
+  if (tapText('حساب السواق', { label: 'tour-driver-account', optional: true })) {
+    sleep(3000);
+    shot('57-driver-account');
+    back();
+    sleep(2000);
+  }
+
+  note('--- tour: the customer takes it, and watches each state ---');
+  freshLogin(PHONE, PASSWORD, 'tour-customer-2');
+  sleep(2500);
+  if (tapText('مدينة فوه', { label: 'tour-open-ride', optional: true })) sleep(4000);
+  shot('58-customer-offers');
+  if (tapText('قبول', { label: 'tour-accept', optional: true })) {
+    sleep(5000);
+    shot('59-customer-accepted');
+  } else {
+    note('no offer to accept on the customer screen');
+  }
+
+  // The driver advances one step, then the customer looks at the same ride.
+  for (const step of [
+    { driverLabel: 'وصلت للعميل', driverShot: '60-driver-arriving', customerShot: '61-customer-arriving' },
+    { driverLabel: 'بدأت المشوار', driverShot: '62-driver-started', customerShot: '63-customer-in-ride' },
+    { driverLabel: 'خلصت المشوار', driverShot: '64-driver-completed', customerShot: '65-customer-completed' },
+  ]) {
+    freshLogin(DRIVER_PHONE, DRIVER_PASSWORD, `tour-driver-${step.driverShot}`);
+    sleep(3000);
+    if (tapText('مدينة فوه', { label: 'tour-open-trip', optional: true })) sleep(5000);
+    shot(step.driverShot);
+    tapText(step.driverLabel, { label: `tour-${step.driverShot}-tap`, optional: true });
+    sleep(6000);
+    freshLogin(PHONE, PASSWORD, `tour-customer-${step.customerShot}`);
+    sleep(2500);
+    if (tapText('مدينة فوه', { label: 'tour-open-ride-again', optional: true })) sleep(5000);
+    shot(step.customerShot);
+  }
+
+  // The finished ride, opened from the list: the customer's trip detail.
+  goHome();
+  if (tapText('مشاويري', { label: 'tour-trips-final', optional: true })) {
+    sleep(3000);
+    shot('66-trips-with-history');
+    if (tapText('مدينة فوه', { label: 'tour-trip-detail', optional: true })) {
+      sleep(4000);
+      shot('67-trip-detail');
+    }
+  }
+}
+
 function main() {
   const apk = execFileSync(
     'bash',
@@ -942,6 +1095,13 @@ function main() {
   adb(['shell', 'input', 'swipe', '195', '720', '195', '200', '300']);
   sleep(1500);
   shot('04-home-scrolled');
+
+  if (STAGE === 'tour') {
+    tourFlow();
+    writeFileSync(`${OUT}/NOTES.md`, `${notes.join('\n')}\n`);
+    log('screens:', readdirSync(OUT).filter((name) => name.endsWith('.png')).join(', '));
+    return;
+  }
 
   if (STAGE === 'failure') {
     failureFlow();
