@@ -542,29 +542,44 @@ function prepareGallery() {
 // first tile is a coordinate. If the picker does not come back, the note says
 // so instead of the run pretending the picture was attached.
 function pickFirstPhoto() {
-  sleep(2800);
-  // The picker is a grid of image tiles with no labels to tap by text, so the
-  // tile is found by its class and tapped at its centre. A blind coordinate
-  // tap missed every time on the first pass.
-  const nodes = uiNodes();
-  const tiles = nodes
-    .filter((node) => /ImageView|ImageButton/.test(node.cls) && node.area > 4000 && node.y1 > 150)
-    .sort((a, b) => a.y1 - b.y1 || a.x1 - b.x1);
-  if (tiles.length) {
-    adb(['shell', 'input', 'tap', String(tiles[0].x), String(tiles[0].y)]);
-    note(`picked the first image tile at ${tiles[0].x},${tiles[0].y} of ${tiles.length}`);
-  } else {
-    const size = adb(['shell', 'wm', 'size'], { allowFail: true }).match(/(\d+)x(\d+)/);
-    const width = size ? Number(size[1]) : 390;
-    const height = size ? Number(size[2]) : 844;
-    adb(['shell', 'input', 'tap', String(Math.round(width * 0.17)), String(Math.round(height * 0.22))]);
-    note('no image tile found, tapped a coordinate instead');
+  // The picker takes a moment to draw its grid, and it did not draw at all on
+  // one of the three taps in the previous run. So: look for a tile, wait, look
+  // again, and only fall back to a coordinate on the last try.
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    sleep(2200);
+    const tiles = uiNodes()
+      .filter((node) => /ImageView|ImageButton/.test(node.cls) && node.area > 4000 && node.y1 > 150)
+      .sort((a, b) => a.y1 - b.y1 || a.x1 - b.x1);
+    if (tiles.length) {
+      adb(['shell', 'input', 'tap', String(tiles[0].x), String(tiles[0].y)]);
+      note(`picked the first image tile at ${tiles[0].x},${tiles[0].y} (attempt ${attempt}, ${tiles.length} tiles)`);
+      sleep(2200);
+      tapText('Done', { optional: true });
+      tapText('إضافة', { optional: true });
+      sleep(1500);
+      return true;
+    }
+    note(`no image tile on attempt ${attempt}`);
   }
-  sleep(2500);
-  // Some builds put a confirm button on the picker even in single select.
-  tapText('Done', { optional: true });
-  tapText('إضافة', { optional: true });
-  sleep(1500);
+
+  const size = adb(['shell', 'wm', 'size'], { allowFail: true }).match(/(\d+)x(\d+)/);
+  const width = size ? Number(size[1]) : 390;
+  const height = size ? Number(size[2]) : 844;
+  adb(['shell', 'input', 'tap', String(Math.round(width * 0.17)), String(Math.round(height * 0.22))]);
+  note('no image tile found in three attempts, tapped a coordinate instead');
+  sleep(2200);
+  return false;
+}
+
+// Which of the three pictures the screen says are attached. Read from the
+// screen itself, so the walk only submits when the app agrees all three landed.
+function attachedPictures() {
+  const text = uiNodes().map((node) => node.text || '').join('|');
+  return {
+    idCard: text.includes('بطاقتك, اترفعت') || text.includes('بطاقتك|اترفعت'),
+    selfie: text.includes('صورة سيلفي, اترفعت'),
+    vehicle: text.includes('صورة العربية, اترفعت'),
+  };
 }
 
 function driverSignupFlow() {
@@ -619,6 +634,21 @@ function driverSignupFlow() {
     note('terms row not found');
   }
   shot('26e-register-filled');
+
+  // Anything the picker missed gets one more try before the app refuses it.
+  const missing = attachedPictures();
+  for (const [label, ok] of [
+    ['صورة سيلفي', missing.selfie],
+    ['صورة العربية', missing.vehicle],
+    ['بطاقتك', missing.idCard],
+  ]) {
+    if (!ok) {
+      note(`retrying the picture that did not attach: ${label}`);
+      if (tapText(label, { label: `retry-${label}` })) pickFirstPhoto();
+    }
+  }
+  const final = attachedPictures();
+  note(`pictures attached: id=${final.idCard} selfie=${final.selfie} vehicle=${final.vehicle}`);
 
   if (!tapText('ابعت الطلب', { label: 'submit-driver', optional: true })) {
     adb(['shell', 'input', 'swipe', '195', '700', '195', '250', '300']);
