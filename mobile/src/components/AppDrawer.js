@@ -85,11 +85,9 @@ export default function AppDrawer({ open, onClose, items: givenItems }) {
   // The modal used to fade in; keep that, drawn here instead.
   const fade = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    Animated.timing(fade, {
-      toValue: open ? 1 : 0,
-      duration: open ? 160 : 120,
-      useNativeDriver: true,
-    }).start();
+    if (!open) return;
+    fade.setValue(0);
+    Animated.timing(fade, { toValue: 1, duration: 160, useNativeDriver: true }).start();
   }, [open, fade]);
 
   const go = useCallback(
@@ -128,8 +126,12 @@ export default function AppDrawer({ open, onClose, items: givenItems }) {
     ]);
   };
 
+  // Mounted only while open: a hidden drawer left in the tree still shows up in
+  // the screen reader and in every accessibility dump of the screen behind it.
+  if (!open) return null;
+
   return (
-    <Animated.View style={[styles.overlay, { opacity: fade }]} pointerEvents={open ? 'auto' : 'none'}>
+    <Animated.View style={[styles.overlay, { opacity: fade }]} pointerEvents="auto">
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="اقفل القائمة">
         <Pressable
           style={[styles.panel, { paddingTop: insets.top + SPACE.lg, paddingBottom: insets.bottom + SPACE.md }]}
