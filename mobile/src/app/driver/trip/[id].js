@@ -46,6 +46,10 @@ const NEXT = {
   started: { label: 'خلصت المشوار', to: 'completed', hint: 'اضغط لما توصل' },
 };
 
+// Blue while he is on his way to the customer, red once the customer is in the
+// car. The same two colours the customer sees on his own screen.
+const APPROACH_BLUE = '#2F7DF6';
+
 const STEPS = [
   { key: 'accepted', label: 'استلمت' },
   { key: 'arriving', label: 'عند العميل' },
@@ -64,6 +68,8 @@ export default function DriverTrip() {
   const [provider, setProvider] = useState(null);
   const [customer, setCustomer] = useState(null);
   const [routeInfo, setRouteInfo] = useState({ points: [], distanceM: 0, durationS: 0 });
+  // His own road to the customer, until the customer is in the car.
+  const [approach, setApproach] = useState({ points: [], distanceM: 0, durationS: 0 });
   const [myPoint, setMyPoint] = useState(FIXTURE_SELF_POINT);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -147,6 +153,27 @@ export default function DriverTrip() {
     };
   }, [ride?.pickup_lat, ride?.pickup_lng, ride?.drop_lat, ride?.drop_lng]);
 
+  // On the way to the customer the line runs from him to the pickup, in blue.
+  const headingToCustomer = ride?.status === 'accepted';
+  useEffect(() => {
+    if (!headingToCustomer || !myPoint || !ride?.pickup_lat) {
+      setApproach({ points: [], distanceM: 0, durationS: 0 });
+      return undefined;
+    }
+    let cancelled = false;
+    fetchRoute(
+      { lat: myPoint.lat, lng: myPoint.lng },
+      { lat: ride.pickup_lat, lng: ride.pickup_lng },
+    )
+      .then((result) => {
+        if (!cancelled) setApproach(result);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [headingToCustomer, myPoint, ride?.pickup_lat, ride?.pickup_lng]);
+
   const pingCustomer = async () => {
     try {
       await pingRide(ride.id, 'driver');
@@ -211,6 +238,12 @@ export default function DriverTrip() {
   const stepIndex = STEPS.findIndex((item) => item.key === ride.status);
   const currentLabel = STEPS[Math.max(0, stepIndex)]?.label || 'المشوار';
 
+  // Blue to the customer, red for the trip itself.
+  const approachShown = headingToCustomer && approach.points.length > 1;
+  const shownRoute = approachShown ? approach.points : routeInfo.points;
+  const shownInfo = approachShown ? approach : routeInfo;
+  const fitMarkers = headingToCustomer ? markers.filter((marker) => marker.id !== 'drop') : markers;
+
   return (
     <View style={styles.root}>
       <View style={[styles.header, { paddingTop: insets.top + SPACE.sm }]}>
@@ -238,23 +271,24 @@ export default function DriverTrip() {
           <LiveMap
             height={mapHeight}
             markers={markers}
-            route={routeInfo.points}
+            route={shownRoute}
+            routeColor={headingToCustomer ? APPROACH_BLUE : '#E8232B'}
             routeEnds={false}
-            fit={markers}
+            fit={fitMarkers}
             interactive={false}
-            // A raster map on this screen on purpose: the phone this demo runs
-            // on would not show the vector map's canvas here, and the driver
-            // needs the route and the two points whether or not it does.
-            raster
+            // The same vector map the customer sees. This screen used to force
+            // the raster fallback, which made the driver's map a pale grey sheet
+            // next to the customer's dark one; the component still falls back on
+            // its own if a phone's WebView will not draw the canvas.
             center={{ lat: ride.pickup_lat, lng: ride.pickup_lng }}
             zoom={15}
             style={styles.map}
           />
         ) : null}
-        {routeInfo.points.length > 1 ? (
+        {shownInfo.points.length > 1 ? (
           <View style={styles.routePill}>
             <Txt variant="micro" color={COLORS.ink}>
-              {[formatDistance(routeInfo.distanceM), formatDuration(routeInfo.durationS)]
+              {[formatDistance(shownInfo.distanceM), formatDuration(shownInfo.durationS)]
                 .filter(Boolean)
                 .join(' · ')}
             </Txt>

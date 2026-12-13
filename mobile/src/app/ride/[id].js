@@ -10,7 +10,7 @@
 // The platform never puts a fare of its own on this screen.
 
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -53,6 +53,10 @@ import { fetchRoute, formatDistance, formatDuration } from '../../lib/route';
 // `short` is what fits under the rail; `label` is the full sentence the status
 // block uses. Five anonymous dashes told the rider nothing about which step he
 // was on.
+// The two legs of a ride are two different lines. Blue is him coming to the
+// customer; red is the trip itself.
+const APPROACH_BLUE = '#2F7DF6';
+
 const STEPS = [
   { key: 'requested', label: 'بندور على سواق', short: 'بندور' },
   { key: 'accepted', label: 'السواق جاي', short: 'جاي' },
@@ -78,6 +82,9 @@ export default function RideScreen() {
   const [nearbyCount, setNearbyCount] = useState(null);
   const [captainPoint, setCaptainPoint] = useState(null);
   const [routeInfo, setRouteInfo] = useState({ points: [], distanceM: 0, durationS: 0 });
+  // The captain's own road to the customer while he is on his way.
+  const [approach, setApproach] = useState({ points: [], distanceM: 0, durationS: 0 });
+  const approachFrom = useRef(null);
   const [error, setError] = useState('');
   const [rating, setRating] = useState(null);
   const [stars, setStars] = useState(0);
@@ -135,6 +142,33 @@ export default function RideScreen() {
       supabase.removeChannel(channel);
     };
   }, [load, id]);
+
+  // Where the captain actually is, every few seconds while the ride is live.
+  // Twenty-second polling drew a car that stood still and then jumped; the
+  // marker has to follow him along the road for the map to mean anything.
+  useEffect(() => {
+    if (!ride?.driver_id) return undefined;
+    if (!['accepted', 'arriving', 'started'].includes(ride.status)) return undefined;
+    let alive = true;
+    const tick = () => {
+      getDriverLocation(ride.driver_id)
+        .then((location) => {
+          if (!alive || !location) return;
+          setCaptainPoint((prev) =>
+            prev && prev.lat === location.lat && prev.lng === location.lng
+              ? prev
+              : { lat: location.lat, lng: location.lng, heading: location.heading },
+          );
+        })
+        .catch(() => {});
+    };
+    tick();
+    const timer = setInterval(tick, 3000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [ride?.driver_id, ride?.status]);
 
   // While the ride is open, the drivers' answers come in. Three seconds is
   // enough for a demo and costs one small query.
@@ -208,6 +242,34 @@ export default function RideScreen() {
     };
   }, [ride?.pickup_lat, ride?.pickup_lng, ride?.drop_lat, ride?.drop_lng]);
 
+  // The approach leg: him to the customer. Redrawn only once he has moved far
+  // enough for the old line to be wrong, so the map is not re-routed on every
+  // position ping.
+  const enRoute = ride?.status === 'accepted' || ride?.status === 'arriving';
+  useEffect(() => {
+    if (!enRoute) {
+      approachFrom.current = null;
+      setApproach({ points: [], distanceM: 0, durationS: 0 });
+      return undefined;
+    }
+    if (!captainPoint || !ride?.pickup_lat) return undefined;
+    const last = approachFrom.current;
+    if (last && haversineKm(last, captainPoint) < 0.08) return undefined;
+    approachFrom.current = captainPoint;
+    let cancelled = false;
+    fetchRoute(
+      { lat: captainPoint.lat, lng: captainPoint.lng },
+      { lat: ride.pickup_lat, lng: ride.pickup_lng },
+    )
+      .then((result) => {
+        if (!cancelled) setApproach(result);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [enRoute, captainPoint, ride?.pickup_lat, ride?.pickup_lng]);
+
   const pingCaptain = async () => {
     try {
       await pingRide(ride.id, 'customer');
@@ -263,6 +325,16 @@ export default function RideScreen() {
     }
     return list;
   }, [ride, captainPoint]);
+
+  // While he is coming, the line on the map is his road to the customer and it
+  // is blue; once the trip starts the line is the trip itself and it is red.
+  const approachShown = enRoute && approach.points.length > 1;
+  const shownRoute = approachShown ? approach.points : routeInfo.points;
+  const shownInfo = approachShown ? approach : routeInfo;
+  const fitMarkers = useMemo(
+    () => (enRoute ? markers.filter((marker) => marker.id !== 'drop') : markers),
+    [markers, enRoute],
+  );
 
   // The line under the status: the answer to "when". It comes from the car's
   // own distance while the captain is on his way, and from the road route once
@@ -416,19 +488,20 @@ export default function RideScreen() {
         <LiveMap
           height={mapHeight}
           markers={markers}
-          route={routeInfo.points}
+          route={shownRoute}
+          routeColor={enRoute ? APPROACH_BLUE : '#E8232B'}
           routeEnds={false}
-          fit={markers}
+          fit={fitMarkers}
           center={{ lat: ride.pickup_lat, lng: ride.pickup_lng }}
           zoom={15}
           interactive={false}
           style={styles.map}
         />
-        {routeInfo.points.length > 1 ? (
+        {shownInfo.points.length > 1 ? (
           <View style={styles.routePill}>
             <Icon name="navigate" size={12} color={COLORS.ink} />
             <Txt variant="micro" color={COLORS.ink}>
-              {[formatDistance(routeInfo.distanceM), formatDuration(routeInfo.durationS)]
+              {[formatDistance(shownInfo.distanceM), formatDuration(shownInfo.durationS)]
                 .filter(Boolean)
                 .join(' · ')}
             </Txt>
