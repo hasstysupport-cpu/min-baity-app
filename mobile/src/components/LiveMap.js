@@ -380,7 +380,7 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId, pad }) {
     '      id: "area-labels", type: "symbol", source: "openmaptiles", "source-layer": "place", minzoom: 8,',
     '      filter: ["match", ["get", "class"], ["suburb", "neighbourhood", "quarter", "village", "town"], true, false],',
     '      layout: {"text-field": ["coalesce", ["get", "name:ar"], ["get", "name:nonlatin"], ["get", "name"]],',
-    '        "text-font": ["Noto Sans Regular"], "text-max-width": 7, "text-padding": 4, "text-line-height": 1.1},',
+    '        "text-font": ["Noto Sans Regular"], "text-max-width": 7, "text-padding": 4, "text-line-height": 1.1,',
     '        "text-size": ["interpolate", ["linear"], ["zoom"], 8, 11, 12, 12, 14, 13.5, 17, 15]},',
     '      paint: {"text-color": "rgba(255,255,255,0.94)", "text-halo-color": "#0C0C0C", "text-halo-width": 1.7, "text-halo-blur": 0.6}',
     '    });',
