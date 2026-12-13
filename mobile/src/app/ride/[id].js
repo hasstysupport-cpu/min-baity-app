@@ -335,6 +335,12 @@ export default function RideScreen() {
     () => (enRoute ? markers.filter((marker) => marker.id !== 'drop') : markers),
     [markers, enRoute],
   );
+  // A frame every kilometre or so: close enough that the car stays in the
+  // picture as it comes, far enough that the camera is not chasing it.
+  const fitSignature = useMemo(() => {
+    if (!enRoute || !captainPoint) return '';
+    return `${Math.round(captainPoint.lat * 100)}:${Math.round(captainPoint.lng * 100)}`;
+  }, [enRoute, captainPoint]);
 
   // The line under the status: the answer to "when". It comes from the car's
   // own distance while the captain is on his way, and from the road route once
@@ -492,6 +498,7 @@ export default function RideScreen() {
           routeColor={enRoute ? APPROACH_BLUE : '#E8232B'}
           routeEnds={false}
           fit={fitMarkers}
+          fitSignature={fitSignature}
           center={{ lat: ride.pickup_lat, lng: ride.pickup_lng }}
           zoom={15}
           interactive={false}
