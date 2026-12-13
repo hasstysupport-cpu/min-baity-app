@@ -1610,10 +1610,12 @@ function driverPhotosPass() {
   deepLink('ride/30000000-0000-4000-8000-000000000001', 'ride-with-driver-photos');
   if (!waitForText('السواق جاي', 22000)) note('the fixture ride did not open for the rider');
   sleep(4500);
+  const sawCaptain = scrollTo('01000000672');
+  sleep(1200);
   shot('dp03-rider-sees-driver');
-  note(target('01000000672') ? 'the driver number is on the captain card' : 'the driver number is NOT on the captain card');
-  adb(['shell', 'input', 'swipe', '195', '700', '195', '330', '300'], { allowFail: true });
-  sleep(2000);
+  note(sawCaptain ? 'the driver number is on the captain card' : 'the driver number is NOT on the captain card');
+  scrollTo('نمرة');
+  sleep(1500);
   shot('dp04-rider-sees-tuktuk');
   // Back to home, because the pass that follows starts from there.
   adb(['shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', 'flashqa://']);
@@ -1623,6 +1625,17 @@ function driverPhotosPass() {
 // The rest of the driver-side batch, one screen at a time: the driver page with
 // his badge and rating, the chat, the support report, and the rating screen of a
 // finished ride.
+// Screens scroll: the card a frame is meant to prove is often below the fold, so
+// scroll until the label is actually on screen instead of capturing the map.
+function scrollTo(substring, tries = 4) {
+  for (let attempt = 1; attempt <= tries; attempt += 1) {
+    if (target(substring)) return true;
+    adb(['shell', 'input', 'swipe', '195', '700', '195', '320', '300'], { allowFail: true });
+    sleep(1200);
+  }
+  return Boolean(target(substring));
+}
+
 function driverSidePass() {
   note('--- driver page, chat, support, rating ---');
   const ride = '30000000-0000-4000-8000-000000000001';
@@ -1662,10 +1675,20 @@ function driverSidePass() {
   if (waitForText('الدعم والبلاغات', 15000)) {
     sleep(1500);
     shot('ds03-support');
-    tapText('مشكلة مع السواق', { label: 'support-category', optional: true });
+    const chip = target('مشكلة مع السواق');
+    if (chip) {
+      adb(['shell', 'input', 'tap', String(chip.x), String(chip.y)]);
+      note('tapped the category مشكلة مع السواق');
+      sleep(800);
+    } else {
+      note('the category chip was not on the support screen');
+    }
     typeInto(0, 'السواق طلب فلوس زيادة على الأجرة');
     sleep(800);
     hideKeyboard();
+    sleep(600);
+    scrollTo('ابعت البلاغ');
+    shot('ds03b-support-filled');
     if (tapText('ابعت البلاغ', { label: 'support-send' })) {
       if (waitForText('وصلنا بلاغك', 20000)) {
         shot('ds04-support-sent');
@@ -1684,10 +1707,16 @@ function driverSidePass() {
   deepLink(`ride/${done}`, 'finished-ride-rating');
   if (waitForText('قيّم', 20000) || waitForText('السواق', 12000)) {
     sleep(3000);
+    const sawRating = scrollTo('قيّم');
+    sleep(1200);
     shot('ds05-rating');
+    note(sawRating ? 'the rating card is on screen' : 'the rating card was not found');
   } else {
     note('the finished ride did not open');
   }
+
+  adb(['shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', 'flashqa://'], { allowFail: true });
+  sleep(3000);
 }
 
 function fixturePass() {
