@@ -2066,10 +2066,19 @@ function e2ePass() {
     note('e2e: pressed the online control');
   } else note('e2e: the driver was already online, or the control was not found');
   show('e2e08-driver-online');
-  for (let i = 0; i < 8; i += 1) {
+  // «طلبات جديدة» sits below the earnings and the active trip, so a driver who
+  // is idle still has to scroll before the list is on screen. The earlier walk
+  // read only the visible nodes and called that "no request".
+  const scrollDriver = () => {
+    adb(['shell', 'input', 'swipe', '195', '720', '195', '320', '300'], { allowFail: true });
+    sleep(1200);
+  };
+  for (let i = 0; i < 10; i += 1) {
     sleep(5000);
+    scrollDriver();
+    scrollDriver();
     const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
-    if (texts.some((t) => /طلب جديد|مشوار جديد|وافق|اقبل|عرض/.test(t))) {
+    if (texts.some((t) => /اقبل سعر الزبون|طلب جديد|مشوار جديد|اقبل سعره|وافق/.test(t)) && !texts.some((t) => t === 'مفيش طلبات دلوقتي')) {
       note(`e2e: a request appeared: ${texts.slice(0, 8).join(' | ')}`);
       show('e2e09-driver-request');
       if (tapText('وافق', { label: 'accept', optional: true }) || tapText('اقبل', { label: 'accept-2', optional: true })) {
