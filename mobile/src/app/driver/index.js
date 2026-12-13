@@ -415,56 +415,6 @@ export default function DriverHome() {
           </View>
         ) : null}
 
-        {/* today. Two numbers, and each one says what it is: a count of trips,
-            and the money they made. The label used to leave it open whether the
-            number was a count or a fare. */}
-        <View style={styles.earningsRow}>
-          <View style={[styles.card, styles.earnCard]}>
-            <Txt variant="micro" color={COLORS.muted}>
-              مشاوير خلصتها النهاردة
-            </Txt>
-            <Txt variant="title" style={{ marginTop: SPACE.xs }}>
-              {today.count}
-            </Txt>
-          </View>
-          <View style={[styles.card, styles.earnCard]}>
-            <Txt variant="micro" color={COLORS.muted}>
-              أرباحك النهاردة
-            </Txt>
-            <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4, marginTop: SPACE.xs }}>
-              <Txt variant="price" color={COLORS.orange}>
-                {Math.round(today.total)}
-              </Txt>
-              <Txt variant="caption" color={COLORS.muted} style={{ paddingBottom: 3 }}>
-                ج.م
-              </Txt>
-            </View>
-          </View>
-        </View>
-
-        {/* the trip he is on */}
-        {activeRide && ['accepted', 'arriving', 'started'].includes(activeRide.status) ? (
-          <Pressable
-            onPress={() => router.push(`/driver/trip/${activeRide.id}`)}
-            style={[styles.card, styles.activeCard]}
-          >
-            <View style={styles.activeHead}>
-              <View style={styles.liveDot} />
-              <Txt variant="micro" color={COLORS.ok}>
-                {TRIP_LABEL[activeRide.status] || 'مشوار شغال'}
-              </Txt>
-              <View style={{ flex: 1 }} />
-              <Icon name="arrow-back" size={16} color={COLORS.ink} />
-            </View>
-            <Txt variant="bodyStrong" numberOfLines={1} style={{ marginTop: SPACE.sm }}>
-              {activeRide.pickup_text || 'الاستلام'} ← {activeRide.drop_text || 'الوصول'}
-            </Txt>
-            <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 3 }}>
-              {activeRide.final_price} ج.م
-            </Txt>
-          </Pressable>
-        ) : null}
-
         {/* incoming */}
         <SectionHead
           title="طلبات جديدة"
@@ -575,6 +525,56 @@ export default function DriverHome() {
             })}
           </View>
         )}
+        {/* today. Two numbers, and each one says what it is: a count of trips,
+            and the money they made. The label used to leave it open whether the
+            number was a count or a fare. */}
+        <View style={styles.earningsRow}>
+          <View style={[styles.card, styles.earnCard]}>
+            <Txt variant="micro" color={COLORS.muted}>
+              مشاوير خلصتها النهاردة
+            </Txt>
+            <Txt variant="title" style={{ marginTop: SPACE.xs }}>
+              {today.count}
+            </Txt>
+          </View>
+          <View style={[styles.card, styles.earnCard]}>
+            <Txt variant="micro" color={COLORS.muted}>
+              أرباحك النهاردة
+            </Txt>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4, marginTop: SPACE.xs }}>
+              <Txt variant="price" color={COLORS.orange}>
+                {Math.round(today.total)}
+              </Txt>
+              <Txt variant="caption" color={COLORS.muted} style={{ paddingBottom: 3 }}>
+                ج.م
+              </Txt>
+            </View>
+          </View>
+        </View>
+
+        {/* the trip he is on */}
+        {activeRide && ['accepted', 'arriving', 'started'].includes(activeRide.status) ? (
+          <Pressable
+            onPress={() => router.push(`/driver/trip/${activeRide.id}`)}
+            style={[styles.card, styles.activeCard]}
+          >
+            <View style={styles.activeHead}>
+              <View style={styles.liveDot} />
+              <Txt variant="micro" color={COLORS.ok}>
+                {TRIP_LABEL[activeRide.status] || 'مشوار شغال'}
+              </Txt>
+              <View style={{ flex: 1 }} />
+              <Icon name="arrow-back" size={16} color={COLORS.ink} />
+            </View>
+            <Txt variant="bodyStrong" numberOfLines={1} style={{ marginTop: SPACE.sm }}>
+              {activeRide.pickup_text || 'الاستلام'} ← {activeRide.drop_text || 'الوصول'}
+            </Txt>
+            <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 3 }}>
+              {activeRide.final_price} ج.م
+            </Txt>
+          </Pressable>
+        ) : null}
+
       </ScrollView>
     </View>
   );
