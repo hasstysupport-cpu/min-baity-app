@@ -489,6 +489,9 @@ export default function DriverHome() {
                     </View>
                   ) : null}
 
+                  <Txt variant="micro" color={COLORS.muted} style={{ marginTop: SPACE.sm, marginBottom: 4 }}>
+                    سعرك انت (ج.م)
+                  </Txt>
                   <View style={styles.offerRow}>
                     <Pressable
                       onPress={() => offer(ride)}
@@ -513,11 +516,12 @@ export default function DriverHome() {
                         }))
                       }
                       keyboardType="number-pad"
-                      placeholder="سعرك"
+                      placeholder="0"
                       placeholderTextColor={COLORS.faint}
                       style={styles.offerInput}
-                      accessibilityLabel="سعرك"
+                      accessibilityLabel="سعرك انت بالجنيه"
                     />
+                    <Txt variant="caption" color={COLORS.muted}>ج.م</Txt>
                   </View>
 
                   {mine ? (

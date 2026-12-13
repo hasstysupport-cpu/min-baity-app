@@ -27,12 +27,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../../components/Icon';
 import LiveMap from '../../components/LiveMap';
 import { ErrorNote, Txt } from '../../components/ui';
+import PriceField from '../../components/PriceField';
 import { isTopDriver } from '../../lib/badges';
 import {
   acceptRideOffer,
   cancelRide,
   driverPhotoUrl,
   getDriverLocation,
+  getNearbyOnlineDriversCount,
   getRide,
   getRideMessages,
   getRideOffers,
@@ -73,6 +75,7 @@ export default function RideScreen() {
   const { height: windowHeight } = useWindowDimensions();
 
   const [ride, setRide] = useState(null);
+  const [nearbyCount, setNearbyCount] = useState(null);
   const [captainPoint, setCaptainPoint] = useState(null);
   const [routeInfo, setRouteInfo] = useState({ points: [], distanceM: 0, durationS: 0 });
   const [error, setError] = useState('');
@@ -225,6 +228,21 @@ export default function RideScreen() {
       setBusy(false);
     }
   };
+
+  // The request goes to every online driver nearby, not to one of them, so the
+  // rider is told how many it reached and that the first to accept wins.
+  useEffect(() => {
+    if (ride?.status !== 'requested' || !ride?.pickup_lat) return undefined;
+    let cancelled = false;
+    getNearbyOnlineDriversCount(ride.pickup_lat, ride.pickup_lng)
+      .then((count) => {
+        if (!cancelled) setNearbyCount(count);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [ride?.status, ride?.pickup_lat, ride?.pickup_lng]);
 
   const markers = useMemo(() => {
     if (!ride) return [];
@@ -454,27 +472,30 @@ export default function RideScreen() {
           {ride.status === 'requested' ? (
             <>
               <View style={styles.card}>
-                <Txt variant="bodyStrong">سعر تقترحه</Txt>
-                <View style={styles.suggestRow}>
-                  <Pressable onPress={saveSuggestion} style={styles.suggestBtn} accessibilityRole="button">
-                    <Txt variant="micro" color={COLORS.onPrimary}>
-                      حدّث
-                    </Txt>
-                  </Pressable>
-                  <TextInput
-                    value={suggestDraft}
-                    onChangeText={(text) => setSuggestDraft(text.replace(/[^0-9]/g, '').slice(0, 4))}
-                    onSubmitEditing={saveSuggestion}
-                    keyboardType="number-pad"
-                    placeholder="من غير سعر"
-                    placeholderTextColor={COLORS.faint}
-                    style={styles.suggestInput}
-                    accessibilityLabel="سعر تقترحه"
-                  />
-                </View>
-                <Txt variant="caption" color={COLORS.muted} style={{ marginTop: SPACE.sm }}>
-                  السواق بيرد بسعره، وانت تقبل اللي يعجبك. الدفع كاش بره التطبيق.
+                <Txt variant="bodyStrong">
+                  {nearbyCount == null
+                    ? 'بندوّر على السواقين القريبين منك'
+                    : nearbyCount > 0
+                      ? `طلبك اتبعت لـ ${nearbyCount} سواق قريبين منك`
+                      : 'مفيش سواق قريب متاح دلوقتي'}
                 </Txt>
+                <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 4 }}>
+                  الطلب بيوصل لكل السواقين الشغالين حواليك، وأول واحد يقبل بيكسب. بعدها تتفقوا على السعر.
+                </Txt>
+              </View>
+              <View style={{ gap: SPACE.sm }}>
+                <PriceField
+                  label="سعرك اللي تقترحه (ج.م)"
+                  value={suggestDraft}
+                  onChangeText={setSuggestDraft}
+                  current={ride.offered_price ? Number(ride.offered_price) : null}
+                  hint="السواق بيرد بسعره، وانت تقبل اللي يعجبك. الدفع كاش بره التطبيق."
+                />
+                <Pressable onPress={saveSuggestion} style={styles.suggestBtnWide} accessibilityRole="button">
+                  <Txt variant="bodyStrong" color={COLORS.onPrimary}>
+                    ابعت السعر للسواق
+                  </Txt>
+                </Pressable>
               </View>
 
               {driverWords ? (
@@ -505,8 +526,13 @@ export default function RideScreen() {
               ) : null}
 
               {offers.length > 0 ? (
-                <View style={styles.card}>
-                  <Txt variant="bodyStrong">عروض السواقين</Txt>
+                <View style={{ gap: SPACE.sm }}>
+                  <View style={styles.offersHead}>
+                    <Txt variant="bodyStrong">عروض السواقين</Txt>
+                    <Txt variant="caption" color={COLORS.muted}>
+                      {offers.length === 1 ? 'عرض واحد' : `${offers.length} عروض — قارن واختار`}
+                    </Txt>
+                  </View>
                   {[...offers]
                     .sort((a, b) => {
                       const rated = Number(b.providers?.rating || 0) - Number(a.providers?.rating || 0);
@@ -514,36 +540,65 @@ export default function RideScreen() {
                       return Number(a.price || 0) - Number(b.price || 0);
                     })
                     .map((offer) => (
-                    <View key={offer.id} style={styles.offerRow}>
-                      <Pressable
-                        onPress={() => takeOffer(offer)}
-                        disabled={busy}
-                        style={[styles.offerBtn, busy && { opacity: 0.6 }]}
-                        accessibilityRole="button"
-                        accessibilityLabel={`اقبل عرض ${offer.providers?.name || ''}`}
-                      >
-                        <Txt variant="micro" color={COLORS.onPrimary}>
-                          قبول
-                        </Txt>
-                      </Pressable>
-                      <View style={{ flex: 1, alignItems: 'flex-end', marginRight: SPACE.sm }}>
-                        <Txt variant="bodyStrong" numberOfLines={1}>
-                          {offer.providers?.name || 'سواق'}
-                        </Txt>
-                        <Txt variant="caption" color={COLORS.muted}>
-                          {vehicleLabel(offer.providers?.vehicle_type)}
-                          {offer.eta_min ? ` · ${offer.eta_min} دقيقة` : ''}
-                          {offer.providers?.rating
-                            ? ` · ${Number(offer.providers.rating).toFixed(1)} نجمة`
-                            : ''}
-                        </Txt>
+                      <View key={offer.id} style={styles.offerCard}>
+                        <View style={styles.offerTop}>
+                          <View style={styles.offerPriceBox}>
+                            <Txt variant="price" color={COLORS.orange}>
+                              {offer.price}
+                            </Txt>
+                            <Txt variant="micro" color={COLORS.muted}>
+                              ج.م
+                            </Txt>
+                          </View>
+                          <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                            <Txt variant="bodyStrong" numberOfLines={1}>
+                              {offer.providers?.name || 'سواق'}
+                            </Txt>
+                            <Txt variant="caption" color={COLORS.muted} numberOfLines={1}>
+                              {vehicleLabel(offer.providers?.vehicle_type)}
+                              {offer.eta_min ? ` · ${offer.eta_min} دقيقة` : ''}
+                              {offer.providers?.rating
+                                ? ` · ${Number(offer.providers.rating).toFixed(1)} نجمة`
+                                : ''}
+                            </Txt>
+                          </View>
+                        </View>
+                        <View style={styles.offerActions}>
+                          <Pressable
+                            onPress={() =>
+                              router.push({
+                                pathname: '/chat/[rideId]',
+                                params: {
+                                  rideId: id,
+                                  role: 'customer',
+                                  peer: offer.providers?.owner_id || '',
+                                  title: offer.providers?.name || 'السواق',
+                                },
+                              })
+                            }
+                            accessibilityRole="button"
+                            accessibilityLabel={`كلّم ${offer.providers?.name || 'السواق'}`}
+                            style={styles.offerChatBtn}
+                          >
+                            <Icon name="chatbubble-outline" size={15} color={COLORS.accent} />
+                            <Txt variant="caption" color={COLORS.accent}>
+                              كلّم
+                            </Txt>
+                          </Pressable>
+                          <Pressable
+                            onPress={() => takeOffer(offer)}
+                            disabled={busy}
+                            style={[styles.offerAcceptBtn, busy && { opacity: 0.6 }]}
+                            accessibilityRole="button"
+                            accessibilityLabel={`اقبل عرض ${offer.providers?.name || ''} بـ ${offer.price} جنيه`}
+                          >
+                            <Txt variant="bodyStrong" color={COLORS.onPrimary}>
+                              اقبل {offer.price} ج.م
+                            </Txt>
+                          </Pressable>
+                        </View>
                       </View>
-                      <Txt variant="price">{offer.price}</Txt>
-                      <Txt variant="caption" color={COLORS.muted} style={{ marginRight: 3 }}>
-                        ج.م
-                      </Txt>
-                    </View>
-                  ))}
+                    ))}
                 </View>
               ) : (
                 <View style={styles.card}>
@@ -571,7 +626,7 @@ export default function RideScreen() {
                 />
               ) : (
                 <View style={styles.avatar}>
-                  <Icon name="car-sport" size={20} color={COLORS.accent} />
+                  <Icon name="person" size={22} color={COLORS.muted} />
                 </View>
               )}
               <View style={{ flex: 1, alignItems: 'flex-end' }}>
@@ -988,6 +1043,66 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontSize: 15,
     fontWeight: '700',
+  },
+  offersHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: SPACE.xs,
+  },
+  offerCard: {
+    backgroundColor: COLORS.card,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    borderRadius: RADIUS.md,
+    padding: SPACE.md,
+    gap: SPACE.md,
+  },
+  offerTop: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md },
+  offerPriceBox: {
+    minWidth: 78,
+    alignItems: 'center',
+    backgroundColor: COLORS.bg,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    borderRadius: RADIUS.sm,
+    paddingVertical: SPACE.sm,
+    paddingHorizontal: SPACE.sm,
+  },
+  offerActions: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm },
+  offerChatBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderColor: COLORS.accent,
+    borderRadius: RADIUS.sm,
+    paddingVertical: SPACE.sm,
+    paddingHorizontal: SPACE.md,
+  },
+  offerAcceptBtn: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.accent,
+    borderRadius: RADIUS.sm,
+    paddingVertical: SPACE.sm,
+  },
+  offerChat: {
+    width: 34,
+    height: 34,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  suggestBtnWide: {
+    backgroundColor: COLORS.accent,
+    borderRadius: RADIUS.sm,
+    paddingVertical: SPACE.md,
+    alignItems: 'center',
   },
   suggestBtn: {
     paddingHorizontal: SPACE.md,

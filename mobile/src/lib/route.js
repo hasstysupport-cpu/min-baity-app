@@ -17,6 +17,23 @@ const OSRM_ENDPOINTS = [
 const cache = new Map();
 const MAX_CACHE = 60;
 
+// Under this, the two ends are the same place: the router has nothing to draw
+// and reports zero, which used to reach the screens as an empty line and an
+// empty number. The screens say «نفس المكان» instead.
+const SAME_PLACE_M = 15;
+
+function metresBetween(a, b) {
+  const R = 6371000;
+  const rad = (deg) => (deg * Math.PI) / 180;
+  const dLat = rad(b.lat - a.lat);
+  const dLng = rad(b.lng - a.lng);
+  const lat = rad((a.lat + b.lat) / 2);
+  const x = dLng * Math.cos(lat);
+  return Math.sqrt(dLat * dLat + x * x) * R;
+}
+
+const samePlace = { points: [], distanceM: 0, durationS: 0, source: 'same-place' };
+
 function keyFor(from, to) {
   return `${from.lat.toFixed(5)},${from.lng.toFixed(5)}>${to.lat.toFixed(5)},${to.lng.toFixed(5)}`;
 }
@@ -33,6 +50,9 @@ async function ask(endpoint, from, to, timeoutMs) {
     const route = data?.routes?.[0];
     const coordinates = route?.geometry?.coordinates;
     if (!Array.isArray(coordinates) || coordinates.length < 2) throw new Error('مش لاقيين الطريق دلوقتي، بنحاول تاني');
+    // A router asked for a trip that starts where it ends answers with a zero
+    // length line. That is not a route, it is the same place.
+    if (!(Number(route.distance) >= 1)) return { ...samePlace };
 
     return {
       // GeoJSON is [lng, lat]; the map wants {lat, lng}.
@@ -52,6 +72,8 @@ export async function fetchRoute(from, to, { timeoutMs = 7000 } = {}) {
   if (!from?.lat || !from?.lng || !to?.lat || !to?.lng) {
     return { points: [], distanceM: 0, durationS: 0, source: 'none' };
   }
+
+  if (metresBetween(from, to) < SAME_PLACE_M) return { ...samePlace };
 
   const key = keyFor(from, to);
   const cached = cache.get(key);

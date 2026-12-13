@@ -14,19 +14,19 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../../../components/Icon';
 import LiveMap from '../../../components/LiveMap';
 import { ErrorNote, Txt } from '../../../components/ui';
+import PriceField from '../../../components/PriceField';
 import {
   acceptRideAsDriver,
   getDriverLocation,
   getMyDriverProvider,
   getRide,
-  getRideCustomerName,
+  getRideCustomerContact,
   sendRideOffer,
 } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth';
 import { COLORS, RADIUS, SPACE } from '../../../lib/constants';
 import { haversineKm } from '../../../lib/format';
 import { fetchRoute, formatDistance, formatDuration } from '../../../lib/route';
-import { supabase } from '../../../lib/supabase';
 
 export default function DriverRequestScreen() {
   const { id } = useLocalSearchParams();
@@ -38,7 +38,7 @@ export default function DriverRequestScreen() {
   const [customer, setCustomer] = useState({ name: '', phone: '' });
   const [provider, setProvider] = useState(null);
   const [myPoint, setMyPoint] = useState(null);
-  const [routeInfo, setRouteInfo] = useState({ points: [], distanceM: 0, durationS: 0 });
+  const [routeInfo, setRouteInfo] = useState({ points: [], distanceM: 0, durationS: 0, source: 'none' });
   const [price, setPrice] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -58,21 +58,12 @@ export default function DriverRequestScreen() {
           setMyPoint(point || null);
         }
       }
-      // The name comes from the ride itself; the number is the customer's own
-      // profile row, which the database may or may not hand to a driver before
-      // the ride is his. When it does not, the screen simply has no number to
-      // show instead of an error.
-      const name = await getRideCustomerName(id).catch(() => null);
-      let phone = '';
-      if (row?.customer_id) {
-        const profile = await supabase
-          .from('profiles')
-          .select('full_name, phone')
-          .eq('id', row.customer_id)
-          .maybeSingle();
-        phone = profile?.data?.phone || '';
-      }
-      setCustomer({ name: name || 'الزبون', phone });
+      // Who he is picking up: one call, the customer's name and number, for a
+      // ride the database agrees this driver may see (an open request, or his
+      // own). Reading the profile row directly only ever came back empty,
+      // because the profiles table belongs to the customer alone.
+      const contact = await getRideCustomerContact(id).catch(() => null);
+      setCustomer({ name: contact?.full_name || 'الزبون', phone: contact?.phone || '' });
     } catch (caught) {
       setError(caught.message);
     } finally {
@@ -188,12 +179,14 @@ export default function DriverRequestScreen() {
             zoom={15}
             interactive={false}
           />
-          {routeInfo.points.length > 1 ? (
+          {routeInfo.points.length > 1 || routeInfo.source === 'same-place' ? (
             <View style={styles.routePill}>
               <Txt variant="micro" color={COLORS.muted}>
-                {[formatDistance(routeInfo.distanceM), formatDuration(routeInfo.durationS)]
-                  .filter(Boolean)
-                  .join(' · ')}
+                {routeInfo.source === 'same-place'
+                  ? 'الانطلاق والوصول نفس المكان'
+                  : [formatDistance(routeInfo.distanceM), formatDuration(routeInfo.durationS)]
+                      .filter(Boolean)
+                      .join(' · ')}
               </Txt>
             </View>
           ) : null}
@@ -234,7 +227,11 @@ export default function DriverRequestScreen() {
                   طول المشوار
                 </Txt>
                 <Txt variant="bodyStrong">
-                  {routeInfo.points.length > 1 ? formatDistance(routeInfo.distanceM) : '—'}
+                  {routeInfo.points.length > 1
+                    ? formatDistance(routeInfo.distanceM)
+                    : routeInfo.source === 'same-place'
+                      ? 'نفس المكان'
+                      : '—'}
                 </Txt>
               </View>
               <View style={[styles.row, { marginTop: SPACE.sm }]}>
@@ -242,7 +239,11 @@ export default function DriverRequestScreen() {
                   الوقت المتوقع
                 </Txt>
                 <Txt variant="bodyStrong">
-                  {routeInfo.points.length > 1 ? formatDuration(routeInfo.durationS) : '—'}
+                  {routeInfo.points.length > 1
+                    ? formatDuration(routeInfo.durationS)
+                    : routeInfo.source === 'same-place'
+                      ? 'أقل من دقيقة'
+                      : '—'}
                 </Txt>
               </View>
             </View>
@@ -290,15 +291,13 @@ export default function DriverRequestScreen() {
                 </>
               ) : null}
 
-              <View style={[styles.row, { marginTop: Number(ride.offered_price) > 0 ? SPACE.md : 0 }]}>
-                <TextInput
+              <View style={{ marginTop: Number(ride.offered_price) > 0 ? SPACE.md : 0, gap: SPACE.sm }}>
+                <PriceField
+                  label="سعرك انت (ج.م)"
                   value={price}
-                  onChangeText={(text) => setPrice(text.replace(/[^0-9]/g, '').slice(0, 4))}
-                  keyboardType="number-pad"
-                  placeholder="سعرك"
-                  placeholderTextColor={COLORS.faint}
-                  style={styles.input}
-                  accessibilityLabel="سعرك"
+                  onChangeText={setPrice}
+                  current={Number(ride.offered_price) || null}
+                  hint="اكتب السعر اللي يرضيك، والزبون يرد عليك في المحادثة."
                 />
                 <Pressable
                   onPress={offer}

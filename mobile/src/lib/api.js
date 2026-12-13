@@ -5,6 +5,7 @@
 // put it straight into their error state.
 
 import { supabase } from './supabase';
+import { haversineKm } from './format';
 import { DELIVERY_FEES } from './constants';
 
 // The database answers in English, and its words used to land on the screen as
@@ -348,7 +349,7 @@ export function getRideOffers(rideId) {
   return run(
     supabase
       .from('ride_offers')
-      .select('id, price, eta_min, driver_id, created_at, providers(name, rating, rating_count, vehicle_type, plate, photo_path, vehicle_photo_path)')
+      .select('id, price, eta_min, driver_id, created_at, providers(name, rating, rating_count, vehicle_type, plate, photo_path, vehicle_photo_path, owner_id)')
       .eq('ride_id', rideId)
       .order('price'),
   );
@@ -393,6 +394,20 @@ export function pingRide(rideId, side) {
 
 export function cancelRide(id) {
   return run(supabase.from('rides').update({ status: 'cancelled' }).eq('id', id).select().maybeSingle());
+}
+
+// How many drivers are online and close enough to see this request. The request
+// is not assigned to anyone: every online driver within range sees it in his
+// own list and the first to take it wins, so the rider is shown that number
+// instead of a single name.
+export async function getNearbyOnlineDriversCount(lat, lng, radiusKm = 8) {
+  if (!lat || !lng) return 0;
+  const rows = await run(
+    supabase.from('driver_locations').select('driver_id, lat, lng').eq('is_online', true),
+  );
+  return (rows || []).filter(
+    (row) => row.lat && row.lng && haversineKm({ lat, lng }, { lat: row.lat, lng: row.lng }) <= radiusKm,
+  ).length;
 }
 
 export function getDriverLocation(driverId) {
@@ -996,6 +1011,14 @@ export function putDriverLocation(providerId, { lat, lng, heading, online }) {
 // caller's own driver row. Drop this call and the provider stays pending.
 export function approveMyDriverProfile() {
   return run(supabase.rpc('approve_my_driver_profile'));
+}
+
+// The customer's name and number for a ride the driver may see: the database
+// decides who may see it (an open request, or his own ride) and returns nothing
+// else. The screen never reads a profile row directly.
+export async function getRideCustomerContact(rideId) {
+  const rows = await run(supabase.rpc('ride_customer_contact', { p_ride_id: rideId }));
+  return Array.isArray(rows) ? rows[0] || null : rows || null;
 }
 
 export function getRideCustomerName(rideId) {
