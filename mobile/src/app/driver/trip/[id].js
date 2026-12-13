@@ -32,6 +32,7 @@ import {
   getMyDriverProvider,
   getRide,
   getRideCustomerName,
+  getRideCustomerContact,
   pingRide,
   putDriverLocation,
   setRideStatus,
@@ -90,8 +91,16 @@ export default function DriverTrip() {
       const row = await getRide(id);
       setRide(row || null);
       if (row?.id) {
-        const name = await getRideCustomerName(row.id).catch(() => null);
-        setCustomer(name ? { full_name: name } : null);
+        // The number the database allows him to see for his own ride. It used
+        // to be replaced by «رقمه مش ظاهر لحسابك» on this screen, which told
+        // the driver he could not reach the man waiting for him.
+        const contact = await getRideCustomerContact(row.id).catch(() => null);
+        if (contact) {
+          setCustomer({ full_name: contact.full_name, phone: contact.phone });
+        } else {
+          const name = await getRideCustomerName(row.id).catch(() => null);
+          setCustomer(name ? { full_name: name } : null);
+        }
       }
     } catch (caught) {
       setError(caught.message);
@@ -351,8 +360,8 @@ export default function DriverTrip() {
           </View>
           <View style={{ flex: 1, alignItems: 'flex-end' }}>
             <Txt variant="bodyStrong">{customer?.full_name || 'العميل'}</Txt>
-            <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 2 }}>
-              رقمه مش ظاهر لحسابك
+            <Txt variant="caption" color={customer?.phone ? COLORS.orange : COLORS.muted} style={{ marginTop: 2 }}>
+              {customer?.phone || 'رقمه مش ظاهر لحسابك'}
             </Txt>
           </View>
           <Pressable

@@ -362,7 +362,13 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId, pad }) {
     '        map.setLayoutProperty(layer.id, "text-field", ["coalesce", ["get", "name:ar"], ["get", "name:nonlatin"], ["get", "name:latin"], ["get", "name"]]);',
     '        return;',
     '      }',
-    '      if (layer.type === "line" && ROAD_TWEAKS[layer.id]) map.setPaintProperty(layer.id, "line-color", ROAD_TWEAKS[layer.id]);',
+    '      if (layer.type === "line" && ROAD_TWEAKS[layer.id]) map.setPaintProperty(layer.id, "line-color", ROAD_TWEAKS[layer.id]);
+      // At street zoom the basemap names every alley, and on a card this size
+      // they pile up on each other. More padding between them keeps the few
+      // that matter readable.
+      if (layer.type === "symbol" && /highway_name|street|road/.test(layer.id)) {
+        map.setLayoutProperty(layer.id, "text-padding", 7);
+      }',
     '      if (layer.type === "symbol" && LABEL_TWEAKS[layer.id]) {',
     '        map.setPaintProperty(layer.id, "text-color", LABEL_TWEAKS[layer.id]);',
     '        map.setPaintProperty(layer.id, "text-halo-color", "#0C0C0C");',
@@ -575,6 +581,10 @@ export default function LiveMap({
   // screens already have labelled pickup/drop markers, so they turn this off.
   routeEnds = true,
   fit = [],
+  // The camera normally holds still once it has framed the ride, so a car
+  // moving around never yanks the view. A tracking screen can hand in a value
+  // that changes as the car travels, and the camera re-frames when it does.
+  fitSignature = '',
   onTap,
   onMarkerTap,
   height = 240,
@@ -658,8 +668,8 @@ export default function LiveMap({
   // The fit is keyed on which markers exist, not on where they are, so drivers
   // moving around never yank the view while the customer is looking at it.
   const fitKey = useMemo(
-    () => (fit || []).map((marker) => marker.id).sort().join(','),
-    [JSON.stringify((fit || []).map((marker) => marker.id))],
+    () => `${(fit || []).map((marker) => marker.id).sort().join(',')}|${fitSignature}`,
+    [JSON.stringify((fit || []).map((marker) => marker.id)), fitSignature],
   );
 
   useEffect(() => {
