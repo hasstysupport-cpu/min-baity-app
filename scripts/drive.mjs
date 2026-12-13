@@ -21,10 +21,10 @@ const STAGE = process.env.DRIVE_STAGE || 'all';
 // parameters instead of constants.
 const PKG = process.env.DRIVE_PKG || 'app.minbaity.qa';
 const SCHEME = process.env.DRIVE_SCHEME || 'flashqa';
-const PHONE = '01000000671';
-const PASSWORD = 'Demo@1234';
-const DRIVER_PHONE = '01000000672';
-const DRIVER_PASSWORD = 'Driver@1234';
+const PHONE = '01223456789';
+const PASSWORD = 'flash123';
+const DRIVER_PHONE = '01098765432';
+const DRIVER_PASSWORD = 'flash123';
 
 mkdirSync(OUT, { recursive: true });
 
@@ -2194,6 +2194,107 @@ function fixturePass() {
   note(`driver raster map after a device fix with course 180: ${overlayLine() || 'no overlay line'}`);
 }
 
+
+// The one loop the demo is about, on the real transport and the live database:
+// a customer orders a tuk-tuk, a real driver sees the request and takes it, and
+// the customer's screen shows him on the way. No fixture rows, no deep links
+// into synthetic ids: every frame here comes from a row the app just wrote.
+function rideWalkPass() {
+  const show = (name, expect) => {
+    const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
+    shot(name);
+    const hit = expect ? texts.some((t) => t.includes(expect)) : texts.length > 0;
+    note(`${name}: ${hit ? 'up' : 'NOT CONFIRMED'}${expect ? ` (expected "${expect}")` : ''} :: ${texts.slice(0, 6).join(' | ')}`);
+    if (!alive()) note(`${name}: APP PROCESS GONE`);
+    return texts;
+  };
+
+  note('--- ride walk: the customer orders ---');
+  freshLogin(PHONE, PASSWORD, 'customer places the order');
+  if (!waitForText('رايح فين النهاردة', 30000)) throw new Error('customer home did not open');
+  show('w01-customer-home', 'رايح فين النهاردة');
+
+  deepLink('ride/new', 'order screen');
+  if (!waitForText('رايح فين؟', 25000)) throw new Error('the order screen did not open');
+  sleep(9000);
+  show('w02-order-screen', 'رايح فين؟');
+  adb(['shell', 'input', 'tap', '120', '300']);
+  sleep(8000);
+  show('w03-destination-set', 'رايح فين؟');
+
+  const price = uiNodes().find((n) => n.desc === 'سعر تقترحه');
+  if (price) {
+    adb(['shell', 'input', 'tap', String(price.x), String(price.y)]);
+    sleep(900);
+    adb(['shell', 'input', 'text', '20']);
+    sleep(900);
+    hideKeyboard();
+  } else note('price field: not found, ordering without a suggested price');
+  sleep(1500);
+  show('w04-order-ready', 'اطلب');
+  const ordered = tapText('اطلب توك', { label: 'place-order', optional: true })
+    || tapText('اطلب عربية', { label: 'place-order-car', optional: true });
+  note(ordered ? 'tapped the order button' : 'ORDER BUTTON NOT FOUND');
+  sleep(10000);
+  const waiting = show('w05-customer-waiting', 'بندور');
+  note(`customer waiting: ${waiting.some((t) => t.includes('بندور')) ? 'the ride is live and looking for a driver' : 'NOT on the waiting state'}`);
+
+  note('--- ride walk: a real driver takes it ---');
+  freshLogin(DRIVER_PHONE, DRIVER_PASSWORD, 'driver takes the ride');
+  adb(['shell', 'cmd', 'location', 'set-location-enabled', 'true'], { allowFail: true });
+  adb(['shell', 'settings', 'put', 'secure', 'location_mode', '3'], { allowFail: true });
+  adb(['emu', 'geo', 'fix', '30.5488', '31.2049'], { allowFail: true });
+  sleep(5000);
+  if (!waitForText('طلبات جديدة', 20000)) note('driver home: the requests section did not appear');
+  show('w06-driver-home', 'طلبات جديدة');
+  if (target('افتح الاستقبال')) {
+    tapText('افتح الاستقبال', { label: 'go-online', optional: true });
+    for (let i = 0; i < 8 && !isOnline(); i += 1) {
+      adb(['emu', 'geo', 'fix', '30.5488', '31.2049'], { allowFail: true });
+      sleep(1500);
+    }
+    note(isOnline() ? 'driver went online' : 'driver did NOT go online');
+    show('w07-driver-online', 'طلبات جديدة');
+  } else note('the driver screen is already online');
+
+  if (!waitForText('اقبل سعره', 30000)) {
+    note('the incoming request did NOT reach the driver screen');
+    show('w08-driver-no-request', 'طلبات جديدة');
+  } else {
+    show('w08-driver-request', 'اقبل سعره');
+    const took = tapText('اقبل سعره', { label: 'accept-the-price' });
+    note(took ? 'tapped the accept button' : 'the accept button did not tap');
+    sleep(9000);
+    const trip = show('w09-driver-accepted', 'جاي للعميل');
+    note(`driver side after accepting: ${trip.some((t) => t.includes('جاي للعميل') || t.includes('مشوار شغال')) ? 'the trip is on his screen' : 'NO trip on the driver screen'}`);
+  }
+
+  note('--- ride walk: the customer sees him coming ---');
+  freshLogin(PHONE, PASSWORD, 'customer sees the driver');
+  if (!waitForText('رايح فين النهاردة', 30000)) note('customer home did not open the second time');
+  sleep(4000);
+  show('w10-customer-home-active-ride', 'مدينة فوه');
+  let opened = false;
+  if (target('مدينة فوه')) opened = tapText('مدينة فوه', { label: 'open-active-ride', optional: true });
+  if (!opened) {
+    deepLink('orders', 'orders');
+    sleep(4500);
+    const card = target('مدينة فوه');
+    if (card) {
+      adb(['shell', 'input', 'tap', String(card.x), String(card.y)]);
+      opened = true;
+    }
+  }
+  note(opened ? 'opened the active ride' : 'could not open the active ride from the customer side');
+  sleep(7000);
+  const seen = show('w11-customer-sees-driver', 'السواق جاي');
+  note(`customer side: ${seen.some((t) => t.includes('السواق جاي')) ? 'the ride shows the driver on the way' : 'NOT on the driver-on-the-way state'}`);
+  const captain = scrollTo('محمد فتحي');
+  sleep(1200);
+  show('w12-customer-driver-card', 'محمد فتحي');
+  note(captain ? 'the driver name is on the customer card' : 'the driver name is NOT on the customer card');
+}
+
 function main() {
   const apk = execFileSync(
     'bash',
@@ -2251,6 +2352,8 @@ function main() {
       deliverySweep();
     } else if (STAGE === 'smoke') {
       smokePass();
+    } else if (STAGE === 'ride') {
+      rideWalkPass();
     } else {
       mapPickerPass();
       driverPhotosPass();
