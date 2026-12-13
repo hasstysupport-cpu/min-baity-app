@@ -67,6 +67,10 @@ const PIN_CSS = [
   '.leaflet-control-attribution{font-size:8px!important;background:transparent!important;',
   'color:rgba(20,20,24,.42)!important;box-shadow:none!important}',
   '.leaflet-control-attribution a{color:rgba(20,20,24,.48)!important}',
+  // The arrow ring is the sprite's half-size plus 14 px, which puts the
+  // triangle's base about 4 px clear of the artwork at both marker sizes, so the
+  // direction reads at every heading. At 1.24x the base sat on the vehicle body
+  // and a sideways heading looked like no arrow at all.
   // A driver with the drawn vehicle sits on a zero-size anchor, so the sprite and
   // its direction arrow stay centred on the point whatever size the zoom gives
   // them. The 3/4 artwork is never rotated: tipping it over made the tuk-tuk look
@@ -80,7 +84,7 @@ const PIN_CSS = [
   '.vehpin .ring{position:absolute;left:0;top:0;transform:translate(-50%,-50%);transform-origin:50% 50%;',
   'z-index:5;transition:transform .4s linear;pointer-events:none}',
   '.vehpin .ring i{position:absolute;left:50%;top:0;width:0;height:0;border-style:solid;',
-  'border-color:transparent;border-bottom-color:#0F6F63;filter:drop-shadow(0 0 1px rgba(255,255,255,.9))}',
+  'border-color:transparent;border-bottom-color:#0F6F63;filter:drop-shadow(0 0 1.5px rgba(255,255,255,.95))}',
 ].join('');
 
 function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
@@ -171,7 +175,7 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
     '    var img = el.querySelector("img.veh"); var ring = el.querySelector(".ring");',
     '    if (img) { img.style.width = size + "px"; img.style.height = size + "px"; }',
     '    if (ring) {',
-    '      var r = Math.round(size * 1.24);',
+    '      var r = Math.round(size / 2 + 14);',
     '      ring.style.width = r + "px"; ring.style.height = r + "px";',
     '      var a = Math.max(5, Math.round(size / 6));',
     '      var tri = ring.querySelector("i");',
@@ -449,7 +453,7 @@ function buildLeafletHtml({ lat, lng, zoom, interactive }) {
     '  var arrow = (typeof heading === "number" && isFinite(heading) && heading >= 0 && heading <= 360);',
     '  var root = document.createElement("div"); root.className="vehpin";',
     '  var ring = root.appendChild(document.createElement("div")); ring.className="ring";',
-    '  ring.style.cssText="width:"+Math.round(size*1.24)+"px;height:"+Math.round(size*1.24)+"px;display:"+(arrow?"block":"none")+";transform:translate(-50%,-50%) rotate("+(arrow?heading:0)+"deg)";',
+    '  ring.style.cssText="width:"+Math.round(size/2+14)+"px;height:"+Math.round(size/2+14)+"px;display:"+(arrow?"block":"none")+";transform:translate(-50%,-50%) rotate("+(arrow?heading:0)+"deg)";',
     '  var triangle = ring.appendChild(document.createElement("i")); var edge=Math.round(size/6);',
     '  triangle.style.cssText="border-width:0 "+edge+"px "+(edge*2)+"px;margin-left:"+(-edge)+"px";',
     '  var img=root.appendChild(document.createElement("img")); img.className="veh"; img.alt=""; img.src=VEHICLE_IMG[vehicle] || VEHICLE_IMG.tuktuk;',
