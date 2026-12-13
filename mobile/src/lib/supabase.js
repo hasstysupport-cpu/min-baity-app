@@ -17,6 +17,9 @@ const ratingRows=[
   {id:'50000000-0000-4000-8000-000000000003',ride_id:'30000000-0000-4000-8000-000000000001',customer_id:riderId,driver_id:providerId,stars:4,comment:'كويس بس اتأخر شوية',created_at:now()},
 ];
 const reports=[];
+// A second synthetic ride, already finished, so the rating screen has a trip to
+// rate and the driver page has a completed one behind it.
+const doneRide={id:'30000000-0000-4000-8000-000000000002',customer_id:riderId,driver_id:providerId,status:'completed',vehicle:'tuktuk',pickup_lat:31.2049412,pickup_lng:30.5487811,drop_lat:31.1847,drop_lng:30.5686,pickup_text:'فوه · نقطة تجريبية',drop_text:'أبو دراز · نقطة تجريبية',final_price:40,offered_price:40,created_at:now(),providers:provider};
 const areas=[
   {id:'40000000-0000-4000-8000-000000000001',name:'فوه · نقطة تجريبية',zone:1,lat:31.2049,lng:30.5488,active:true},
   {id:'40000000-0000-4000-8000-000000000002',name:'أبو دراز · نقطة تجريبية',zone:1,lat:31.1847,lng:30.5686,active:true},
@@ -47,7 +50,7 @@ function query(table){
       if (write && table==='ride_ratings'){ ratingRows.push({id:`rating-${ratingRows.length+1}`,...write,created_at:now()}); }
       if (table==='rides' && single) await delay(1750);
       if (table==='driver_locations' && single && session?.user?.id===riderId){ trackingReads++; }
-      let rows=({profiles:[rider,driver],providers:[provider],rides:[ride],driver_locations:[point],areas,ride_ratings:ratingRows,support_reports:reports})[table]||[];
+      let rows=({profiles:[rider,driver],providers:[provider],rides:[ride,doneRide],driver_locations:[point],areas,ride_ratings:ratingRows,support_reports:reports})[table]||[];
       rows=rows.filter(r=>filters.every(fn=>fn(r)));
       return reply(single?rows[0]||null:rows);
     })().then(resolve,reject);}};

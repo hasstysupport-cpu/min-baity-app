@@ -1620,6 +1620,76 @@ function driverPhotosPass() {
   sleep(2500);
 }
 
+// The rest of the driver-side batch, one screen at a time: the driver page with
+// his badge and rating, the chat, the support report, and the rating screen of a
+// finished ride.
+function driverSidePass() {
+  note('--- driver page, chat, support, rating ---');
+  const ride = '30000000-0000-4000-8000-000000000001';
+  const done = '30000000-0000-4000-8000-000000000002';
+
+  deepLink(`ride/${ride}`, 'ride-for-driver-page');
+  if (waitForText('السواق جاي', 20000)) {
+    sleep(3000);
+    if (tapText('بيانات السواق', { label: 'open-driver-page' })) {
+      if (waitForText('مشوار خلصه', 15000)) {
+        sleep(1500);
+        shot('ds01-driver-page');
+        note(target('سواق مميز') ? 'the best-driver badge is on the driver page' : 'the best-driver badge is NOT on the driver page');
+        note(target('من أحسن السواقين') ? 'the best-driver banner is on the driver page' : 'the best-driver banner is missing');
+      } else {
+        note('the driver page never opened');
+        shot('ds01-driver-page-missing');
+      }
+      adb(['shell', 'input', 'keyevent', '4'], { allowFail: true });
+      sleep(2000);
+    } else {
+      note('the captain card was not tappable');
+    }
+  } else {
+    note('the ride screen did not open for the driver page');
+  }
+
+  deepLink(`chat/${ride}?role=customer&title=${encodeURIComponent('السواق')}`, 'chat-with-driver');
+  if (waitForText('السواق', 15000)) {
+    sleep(2000);
+    shot('ds02-chat');
+  } else {
+    note('the chat screen did not open');
+  }
+
+  deepLink(`support?rideId=${ride}&role=customer`, 'support-report');
+  if (waitForText('الدعم والبلاغات', 15000)) {
+    sleep(1500);
+    shot('ds03-support');
+    tapText('مشكلة مع السواق', { label: 'support-category', optional: true });
+    typeInto(0, 'السواق طلب فلوس زيادة على الأجرة');
+    sleep(800);
+    hideKeyboard();
+    if (tapText('ابعت البلاغ', { label: 'support-send' })) {
+      if (waitForText('وصلنا بلاغك', 20000)) {
+        shot('ds04-support-sent');
+        note('the support report was accepted by the app');
+      } else {
+        shot('ds04-support-failed');
+        note('the support report did not reach the sent state');
+      }
+    } else {
+      note('the send button was not found on the support screen');
+    }
+  } else {
+    note('the support screen did not open');
+  }
+
+  deepLink(`ride/${done}`, 'finished-ride-rating');
+  if (waitForText('قيّم', 20000) || waitForText('السواق', 12000)) {
+    sleep(3000);
+    shot('ds05-rating');
+  } else {
+    note('the finished ride did not open');
+  }
+}
+
 function fixturePass() {
   const ride = '30000000-0000-4000-8000-000000000001';
   const absent = '30000000-0000-4000-8000-000000000099';
@@ -1807,6 +1877,7 @@ function main() {
   try {
     mapPickerPass();
     driverPhotosPass();
+    driverSidePass();
     fixturePass();
   } finally {
     const logcat=adb(['shell','logcat','-d','-v','time'],{allowFail:true});
