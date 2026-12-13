@@ -2095,13 +2095,21 @@ function e2ePass() {
     if (texts.some((t) => /اقبل سعره|ابعت سعرك|عدّل سعرك|طلب جديد|مشوار جديد/.test(t)) && !texts.some((t) => t === 'مفيش طلبات دلوقتي')) {
       note(`e2e: a request appeared: ${texts.slice(0, 8).join(' | ')}`);
       show('e2e09-driver-request');
-      if (tapText('اقبل سعره', { label: 'accept-customer-price', optional: true })) {
-        sleep(4000);
-        show('e2e10-driver-accepted');
-      } else if (tapText('ابعت سعرك', { label: 'send-my-price', optional: true })) {
-        sleep(2500);
-        show('e2e10-driver-offered');
-      }
+      // The row opens its own screen now, so the walk taps the card first and
+      // then acts on the detail screen, the way a driver does.
+      const card = uiNodes().find((n) => (n.desc || '').includes('افتح الطلب'));
+      if (card) {
+        adb(['shell', 'input', 'tap', String(card.x), String(card.y)]);
+        sleep(4500);
+        show('e2e10-request-detail');
+        if (tapText('اقبل سعره', { label: 'accept-customer-price', optional: true })) {
+          sleep(5000);
+          show('e2e11-driver-accepted');
+        } else if (tapText('ابعت سعرك', { label: 'send-my-price', optional: true })) {
+          sleep(3000);
+          show('e2e11-driver-offered');
+        }
+      } else note('e2e: the request card was not tappable by its label');
       break;
     }
     if (i === 7) {
