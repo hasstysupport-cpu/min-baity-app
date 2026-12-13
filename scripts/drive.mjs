@@ -294,6 +294,23 @@ function typeInto(index, value) {
   return true;
 }
 
+// Typing field by field without closing the keyboard: the register form is
+// taller than the screen and re-reading the nodes before each tap keeps the
+// coordinates honest.
+function fillField(index, value) {
+  const fields = uiNodes().filter((node) => node.cls.includes('EditText'));
+  const field = fields[index];
+  if (!field) {
+    note(`fillField: no input at index ${index} (found ${fields.length})`);
+    return false;
+  }
+  adb(['shell', 'input', 'tap', String(field.x), String(field.y)]);
+  sleep(500);
+  adb(['shell', 'input', 'text', String(value).replace(/ /g, '%s')]);
+  sleep(500);
+  return true;
+}
+
 function back() {
   adb(['shell', 'input', 'keyevent', '4']);
   sleep(1800);
@@ -2009,13 +2026,15 @@ function smokePass() {
       const fields = waitForFields(4, 15000);
       note(`smoke: register form fields found: ${fields.length}`);
       if (fields.length >= 4) {
-        typeInto(0, 'محمود تجريبي');
-        typeInto(1, PHONE);
-        typeInto(2, PASSWORD);
-        typeInto(3, PASSWORD);
+        fillField(0, 'Mahmoud Test');
+        fillField(1, PHONE);
+        fillField(2, PASSWORD);
+        fillField(3, PASSWORD);
         hideKeyboard();
         sleep(800);
         shot('sm03-register-filled');
+        const filled = uiNodes().map((n) => n.text || '').join('|');
+        note(`smoke: after typing, the form reads ${filled.slice(0, 200)}`);
         if (tapText('سجّل', { label: 'register-submit', optional: true }) || tapText('سجل', { label: 'register-submit-2', optional: true })) {
           sleep(9000);
           signedIn = waitForText('الرئيسية', 20000) || Boolean(target('رايح فين النهاردة'));
