@@ -18,7 +18,18 @@ export function useNearbyDrivers() {
 
     getNearbyDrivers()
       .then((data) => {
-        if (active) setRows((data || []).filter((row) => row.lat && row.lng));
+        if (!active) return;
+        // A driver people rate well comes first: that is what "good drivers get
+        // lifted" means on this screen, and it is the same list the map draws.
+        const rows = (data || [])
+          .filter((row) => row.lat && row.lng)
+          .map((row) => ({
+            ...row,
+            rating: row.providers?.rating ?? null,
+            ratingCount: row.providers?.rating_count ?? 0,
+          }))
+          .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || (b.ratingCount ?? 0) - (a.ratingCount ?? 0));
+        setRows(rows);
       })
       .catch(() => {
         if (active) setRows([]);

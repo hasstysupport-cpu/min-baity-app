@@ -357,6 +357,22 @@ export default function DriverAccount() {
           )}
         </View>
 
+        <Pressable
+          onPress={() => router.push({ pathname: '/support', params: { role: 'driver' } })}
+          style={[styles.card, { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }]}
+          testID="driver-support"
+        >
+          <Icon name="help-circle-outline" size={18} color={COLORS.muted} />
+          <View style={{ flex: 1, alignItems: 'flex-end' }}>
+            <Txt size={13} weight="semi">
+              الدعم والبلاغات
+            </Txt>
+            <Txt size={11} color={COLORS.muted} style={{ marginTop: 2 }}>
+              لو حصلت مشكلة في مشوار أو مع راكب
+            </Txt>
+          </View>
+        </Pressable>
+
         {/* 4. his rides */}
         <View style={styles.card}>
           <View style={styles.cardHead}>

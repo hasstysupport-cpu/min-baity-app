@@ -11,6 +11,7 @@ import Icon from '../../components/Icon';
 import { ErrorNote, Txt } from '../../components/ui';
 import { driverPhotoUrl, getDriverProfile, getDriverRatings } from '../../lib/api';
 import { COLORS, RADIUS, SPACE, vehicleLabel } from '../../lib/constants';
+import { isTopDriver } from '../../lib/badges';
 
 function Stars({ value, size = 16 }) {
   return (
@@ -95,6 +96,20 @@ export default function DriverPage() {
               </View>
             </View>
           </View>
+
+          {isTopDriver({ rating: driver.rating, ratingCount: driver.rating_count, trips: driver.trips }) ? (
+            <View style={[styles.card, styles.topBanner]} testID="top-driver-banner">
+              <Icon name="ribbon" size={18} color={COLORS.onAccent} />
+              <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                <Txt variant="bodyStrong" color={COLORS.onAccent}>
+                  سواق مميز
+                </Txt>
+                <Txt variant="caption" color={COLORS.onAccent} style={{ marginTop: 2 }}>
+                  من أحسن السواقين تقييماً في فوه
+                </Txt>
+              </View>
+            </View>
+          ) : null}
 
           <View style={styles.statsRow}>
             <View style={[styles.card, styles.stat]}>
@@ -197,4 +212,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   vehicle: { width: '100%', height: 160, borderRadius: RADIUS.md },
+
+  topBanner: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, backgroundColor: COLORS.orange, borderColor: COLORS.orange },
 });

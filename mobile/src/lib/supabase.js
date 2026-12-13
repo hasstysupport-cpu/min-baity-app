@@ -8,8 +8,15 @@ const now=()=>new Date().toISOString();
 const profile=(id,full_name,phone)=>({id,full_name,phone,role:'customer',is_bot:false});
 const rider=profile(riderId,'راكب تجريبي','01000000671');
 const driver=profile(driverId,'سواق تجريبي','01000000672');
-const provider={id:providerId,owner_id:driverId,type:'driver',status:'approved',name:'سواق تجريبي',full_name:'سواق تجريبي',phone:driver.phone,plate:'QA 672',vehicle_type:'tuktuk',submitted_at:now()};
+const provider={id:providerId,owner_id:driverId,type:'driver',status:'approved',name:'سواق تجريبي',full_name:'سواق تجريبي',phone:driver.phone,plate:'QA 672',vehicle_type:'tuktuk',rating:4.8,rating_count:24,submitted_at:now()};
 const ride={id:rideId,customer_id:riderId,driver_id:providerId,status:'accepted',vehicle:'tuktuk',pickup_lat:31.2049412,pickup_lng:30.5487811,drop_lat:31.1847,drop_lng:30.5686,pickup_text:'فوه · نقطة تجريبية',drop_text:'أبو دراز · نقطة تجريبية',final_price:35,offered_price:35,created_at:now(),providers:provider};
+// Ratings the driver page reads, so the average and the quotes are real rows.
+const ratingRows=[
+  {id:'50000000-0000-4000-8000-000000000001',ride_id:'30000000-0000-4000-8000-000000000001',customer_id:riderId,driver_id:providerId,stars:5,comment:'سواق محترم ووصل بسرعة',created_at:now()},
+  {id:'50000000-0000-4000-8000-000000000002',ride_id:'30000000-0000-4000-8000-000000000001',customer_id:riderId,driver_id:providerId,stars:5,comment:'العربية نضيفة والسواق مؤدب',created_at:now()},
+  {id:'50000000-0000-4000-8000-000000000003',ride_id:'30000000-0000-4000-8000-000000000001',customer_id:riderId,driver_id:providerId,stars:4,comment:'كويس بس اتأخر شوية',created_at:now()},
+];
+const reports=[];
 const areas=[
   {id:'40000000-0000-4000-8000-000000000001',name:'فوه · نقطة تجريبية',zone:1,lat:31.2049,lng:30.5488,active:true},
   {id:'40000000-0000-4000-8000-000000000002',name:'أبو دراز · نقطة تجريبية',zone:1,lat:31.1847,lng:30.5686,active:true},
@@ -27,18 +34,20 @@ const TRACK_SAMPLES=[{lat:31.20546,lng:30.54831,heading:0},{lat:31.20375,lng:30.
 let sampleIndex=0;
 setInterval(()=>{sampleIndex=(sampleIndex+1)%TRACK_SAMPLES.length;point={...point,...TRACK_SAMPLES[sampleIndex]};emit('driver_locations',point);console.log('[fixture] tracking sample:',sampleIndex+1,'heading:',TRACK_SAMPLES[sampleIndex].heading);},40000);
 const subscribers=new Set(), channels=new Set();
-const reply=data=>({data,error:null});
+const reply=data=>({data,error:null,count:Array.isArray(data)?data.length:null});
 const delay=(ms)=>new Promise(resolve=>setTimeout(resolve,ms));
 function emit(table,row){for(const ch of channels){for(const item of ch.handlers){if(item.filter.table===table)item.cb({new:row});}}}
 function query(table){
   let filters=[], single=false, write=null;
-  const q={select(){return q;},eq(k,v){filters.push(r=>r[k]===v);return q;},in(k,v){filters.push(r=>v.includes(r[k]));return q;},gte(){return q;},order(){return q;},limit(){return q;},maybeSingle(){single=true;return q;},single(){single=true;return q;},upsert(x){write=x;return q;},update(x){write=x;return q;},
+  const q={select(){return q;},eq(k,v){filters.push(r=>r[k]===v);return q;},in(k,v){filters.push(r=>v.includes(r[k]));return q;},gte(){return q;},order(){return q;},limit(){return q;},maybeSingle(){single=true;return q;},single(){single=true;return q;},upsert(x){write=x;return q;},update(x){write=x;return q;},insert(x){write=x;return q;},
     then(resolve,reject){return (async()=>{
       if (write && table==='driver_locations' && session?.user?.id===driverId && write.driver_id===providerId){point={...point,...write};updates++;console.log('[fixture] driver location writes:',updates,'online:',point.is_online);emit(table,point);}
       if (write && table==='providers'){ Object.assign(provider, write); emit(table, provider); }
+      if (write && table==='support_reports'){ reports.push({id:`report-${reports.length+1}`,...write,created_at:now()}); console.log('[fixture] support report:',write.category); }
+      if (write && table==='ride_ratings'){ ratingRows.push({id:`rating-${ratingRows.length+1}`,...write,created_at:now()}); }
       if (table==='rides' && single) await delay(1750);
       if (table==='driver_locations' && single && session?.user?.id===riderId){ trackingReads++; }
-      let rows=({profiles:[rider,driver],providers:[provider],rides:[ride],driver_locations:[point],areas})[table]||[];
+      let rows=({profiles:[rider,driver],providers:[provider],rides:[ride],driver_locations:[point],areas,ride_ratings:ratingRows,support_reports:reports})[table]||[];
       rows=rows.filter(r=>filters.every(fn=>fn(r)));
       return reply(single?rows[0]||null:rows);
     })().then(resolve,reject);}};

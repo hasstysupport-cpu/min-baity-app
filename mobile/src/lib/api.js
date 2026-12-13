@@ -121,7 +121,7 @@ export function getNearbyDrivers() {
   return run(
     supabase
       .from('driver_locations')
-      .select('driver_id, lat, lng, heading, is_online, providers!inner(name, vehicle_type, status)')
+      .select('driver_id, lat, lng, heading, is_online, providers!inner(name, vehicle_type, status, rating, rating_count)')
       .eq('is_online', true)
       .limit(40),
   );
@@ -277,6 +277,27 @@ export function getMyRatingForRide(rideId) {
       .eq('ride_id', rideId)
       .maybeSingle(),
   );
+}
+
+// One place for "something went wrong": the rider and the driver both write here,
+// and the ride id travels with the report so the office opens it with the trip
+// in front of it instead of asking which trip the person means.
+export async function submitSupportReport({ rideId, category, message, role }) {
+  const { data: session } = await supabase.auth.getUser();
+  const userId = session?.user?.id;
+  if (!userId) throw new Error('لازم تسجل دخول الأول');
+  const text = String(message || '').trim();
+  if (!category) throw new Error('اختار نوع المشكلة الأول');
+  if (text.length < 10) throw new Error('اكتب المشكلة في سطرين علشان نفهمها');
+  const { error } = await supabase.from('support_reports').insert({
+    user_id: userId,
+    ride_id: rideId || null,
+    role: role || 'customer',
+    category,
+    message: text,
+  });
+  if (error) throw new Error(error.message);
+  return true;
 }
 
 export async function rateRide({ rideId, driverId, stars, comment }) {

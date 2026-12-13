@@ -27,6 +27,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../../components/Icon';
 import LiveMap from '../../components/LiveMap';
 import { ErrorNote, Txt } from '../../components/ui';
+import { isTopDriver } from '../../lib/badges';
 import {
   acceptRideOffer,
   cancelRide,
@@ -531,6 +532,17 @@ export default function RideScreen() {
               )}
               <View style={{ flex: 1, alignItems: 'flex-end' }}>
                 <Txt variant="bodyStrong">{ride.providers?.name || 'السواق'}</Txt>
+                {isTopDriver({
+                  rating: ride.providers?.rating,
+                  ratingCount: ride.providers?.rating_count,
+                }) ? (
+                  <View style={styles.topBadge} testID="top-driver-badge">
+                    <Icon name="ribbon" size={12} color={COLORS.onAccent} />
+                    <Txt variant="caption" color={COLORS.onAccent} style={{ marginLeft: 4 }}>
+                      سواق مميز
+                    </Txt>
+                  </View>
+                ) : null}
                 <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 2 }}>
                   {vehicleLabel(ride.providers?.vehicle_type)}
                   {ride.providers?.plate ? ` · ${ride.providers.plate}` : ''}
@@ -594,6 +606,21 @@ export default function RideScreen() {
                 {ride.providers?.plate ? ` · نمرة ${ride.providers.plate}` : ''}
               </Txt>
             </View>
+          ) : null}
+
+          {ride.driver_id ? (
+            <Pressable
+              onPress={() =>
+                router.push({ pathname: '/support', params: { rideId: ride.id, role: 'customer' } })
+              }
+              style={styles.supportLink}
+              testID="ride-support"
+            >
+              <Icon name="help-circle-outline" size={16} color={COLORS.muted} />
+              <Txt variant="caption" color={COLORS.muted} style={{ marginLeft: 6 }}>
+                في مشكلة؟ كلمنا
+              </Txt>
+            </Pressable>
           ) : null}
 
           {/* While he is on the way, the customer can ask him to bring something. */}
@@ -1007,4 +1034,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+
+  topBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.orange, paddingHorizontal: 8, paddingVertical: 3, borderRadius: RADIUS.pill, marginTop: 4 },
+  supportLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 10 },
 });
