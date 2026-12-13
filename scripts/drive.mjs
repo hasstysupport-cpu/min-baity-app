@@ -9,6 +9,7 @@
 //      dumps logcat. A crash is then evidence in the artifact, not a guess.
 
 import { execFileSync } from 'node:child_process';
+import zlib from 'node:zlib';
 import { mkdirSync, writeFileSync, readdirSync, appendFileSync } from 'node:fs';
 
 const OUT = 'screens';
@@ -679,6 +680,57 @@ function prepareGallery() {
 // The system photo picker is a grid with no labels we can tap by text, so the
 // first tile is a coordinate. If the picker does not come back, the note says
 // so instead of the run pretending the picture was attached.
+// Two pictures that are impossible to mix up in a screenshot: the driver's own
+// photo is blue, his tuk-tuk is red. A solid PNG is written by hand because the
+// harness has no image library, and one colour per slot is what lets the frames
+// prove the right picture landed in the right place.
+function solidPng(width, height, [r, g, b]) {
+  const raw = Buffer.alloc((width * 3 + 1) * height);
+  for (let y = 0; y < height; y += 1) {
+    const row = y * (width * 3 + 1);
+    raw[row] = 0;
+    for (let x = 0; x < width; x += 1) {
+      const at = row + 1 + x * 3;
+      raw[at] = r;
+      raw[at + 1] = g;
+      raw[at + 2] = b;
+    }
+  }
+  const chunk = (type, data) => {
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE(data.length);
+    const name = Buffer.from(type, 'ascii');
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(zlib.crc32(Buffer.concat([name, data])) >>> 0);
+    return Buffer.concat([length, name, data, crc]);
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header[8] = 8;
+  header[9] = 2;
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk('IHDR', header),
+    chunk('IDAT', zlib.deflateSync(raw)),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+// Pushed one at a time so the gallery's newest-first order makes the intended
+// picture the first tile the picker offers.
+function pushPhoto(file, colour) {
+  const local = `/tmp/${file}`;
+  writeFileSync(local, solidPng(240, 240, colour));
+  adb(['push', local, `/sdcard/Pictures/${file}`], { allowFail: true });
+  adb(
+    ['shell', 'am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE',
+      '-d', `file:///sdcard/Pictures/${file}`],
+    { allowFail: true },
+  );
+  note(`pushed ${file} to the gallery`);
+}
+
 function pickFirstPhoto() {
   // The picker takes a moment to draw its grid, and it did not draw at all on
   // one of the three taps in the previous run. So: look for a tile, wait, look
@@ -1522,6 +1574,49 @@ function mapPickerPass() {
   sleep(4000);
 }
 
+// The driver's own two pictures, and the customer seeing them. One pass because
+// the proof is the pair: what he uploaded on his account screen is what the
+// rider's ride screen shows.
+function driverPhotosPass() {
+  note('--- driver own photos ---');
+  freshLogin(DRIVER_PHONE, DRIVER_PASSWORD, 'driver-own-photos');
+  deepLink('driver/account', 'driver-account-photos');
+  if (!waitForText('الصور اللي الراكب بيشوفها', 20000)) {
+    note('the driver photos card is missing from the account screen');
+    shot('dp00-missing-card');
+    return;
+  }
+  shot('dp01-account-photos-empty');
+
+  for (const [kind, colour, label] of [
+    ['photo', [40, 90, 200], 'صورتك'],
+    ['tuktuk', [200, 60, 40], 'صورة التوك توك'],
+  ]) {
+    pushPhoto(`qa-${kind}.png`, colour);
+    if (!tapText('ارفع صورة', { label: `open-picker-${kind}` })) {
+      note(`${label}: no upload button on the card`);
+      break;
+    }
+    pickFirstPhoto();
+    const saved = waitForText('تغيير', 25000);
+    note(`${label}: ${saved ? 'saved, the tile now offers تغيير' : 'did NOT save'}`);
+    sleep(1500);
+  }
+  shot('dp02-account-with-photos');
+
+  // The customer's side of the same two pictures: the fixture ride's driver is
+  // this account, so his uploads are what the rider's screen should show.
+  freshLogin(PHONE, PASSWORD, 'rider-sees-driver-photos');
+  deepLink('ride/30000000-0000-4000-8000-000000000001', 'ride-with-driver-photos');
+  if (!waitForText('السواق جاي', 22000)) note('the fixture ride did not open for the rider');
+  sleep(4500);
+  shot('dp03-rider-sees-driver');
+  note(target('01000000672') ? 'the driver number is on the captain card' : 'the driver number is NOT on the captain card');
+  adb(['shell', 'input', 'swipe', '195', '700', '195', '330', '300'], { allowFail: true });
+  sleep(2000);
+  shot('dp04-rider-sees-tuktuk');
+}
+
 function fixturePass() {
   const ride = '30000000-0000-4000-8000-000000000001';
   const absent = '30000000-0000-4000-8000-000000000099';
@@ -1708,6 +1803,7 @@ function main() {
 
   try {
     mapPickerPass();
+    driverPhotosPass();
     fixturePass();
   } finally {
     const logcat=adb(['shell','logcat','-d','-v','time'],{allowFail:true});
