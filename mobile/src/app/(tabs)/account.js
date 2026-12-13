@@ -127,6 +127,15 @@ export default function AccountScreen() {
             hint="كل مشوار وحالته"
             onPress={() => router.push('/orders')}
           />
+          <View style={styles.divider} />
+          {/* Support used to be reachable only from a ride that is running, so a
+              rider with a complaint about a finished trip had nowhere to go. */}
+          <LinkRow
+            icon="headset-outline"
+            label="الدعم والبلاغات"
+            hint="قول لنا اللي حصل وهنرجعلك"
+            onPress={() => router.push('/support')}
+          />
         </View>
 
         <SectionHead title="الشغل" style={styles.sectionHead} />

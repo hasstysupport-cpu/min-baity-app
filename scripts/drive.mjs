@@ -1792,6 +1792,114 @@ function sweepPass() {
   }
 }
 
+// The rider's screens, one frame each, plus the three actions that write: a
+// support report, a chat message and a rating. Those three threw "undefined is
+// not a function" on the device, so each one is checked for that exact error
+// after it is pressed.
+function riderPass() {
+  note('--- rider screens ---');
+  const open = (path) => adb(['shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', `flashqa://${path}`]);
+  const home = () => {
+    adb(['shell', 'am', 'start', '-n', `${PKG}/.MainActivity`]);
+    sleep(4000);
+  };
+  const show = (name) => {
+    const visible = uiNodes().map((n) => n.text).filter(Boolean).slice(0, 5).join(' | ');
+    shot(name);
+    note(`${name}: ${visible || 'no text nodes'}`);
+    return visible;
+  };
+  const noTypeError = (where) => {
+    const broken = uiNodes().some((n) => (n.text || '').includes('undefined is not a function'));
+    note(`${where}: ${broken ? 'FAILED with "undefined is not a function"' : 'no function error on screen'}`);
+    return !broken;
+  };
+
+  freshLogin(PHONE, PASSWORD, 'rider screens');
+  home();
+  if (waitForText('رايح فين النهاردة', 25000)) note('home: the search row is up');
+  else note('home: MISSING رايح فين النهاردة');
+  sleep(2000);
+  show('r01-home');
+
+  const menu = target('القائمة');
+  if (menu) {
+    adb(['shell', 'input', 'tap', String(menu.x), String(menu.y)]);
+    sleep(1800);
+    show('r02-drawer');
+    adb(['shell', 'input', 'keyevent', '4'], { allowFail: true });
+    sleep(1200);
+  } else note('drawer: trigger not found on home');
+
+  open('orders');
+  sleep(3000);
+  if (waitForText('مشاويري', 15000)) note('orders: list header up');
+  else note('orders: MISSING مشاويري');
+  show('r03-orders');
+
+  open('account');
+  sleep(3000);
+  if (waitForText('حسابي', 15000)) note('account: header up');
+  else note('account: MISSING حسابي');
+  show('r04-account');
+
+  if (tapText('الدعم والبلاغات', { label: 'account-support-row', optional: true })) {
+    sleep(3000);
+    if (waitForText('الدعم والبلاغات', 12000)) note('support: opened from the account screen');
+    else note('support: the account row did not open it');
+    show('r05-support-from-account');
+    const chip = target('مشكلة في المشوار');
+    if (chip) {
+      adb(['shell', 'input', 'tap', String(chip.x), String(chip.y)]);
+      sleep(700);
+    }
+    typeInto(0, 'المشوار اتأخر عن الميعاد');
+    const title = target('التفاصيل');
+    if (title) adb(['shell', 'input', 'tap', String(title.x), String(title.y)], { allowFail: true });
+    sleep(700);
+    scrollTo('ابعت البلاغ');
+    if (tapText('ابعت البلاغ', { label: 'support-send-no-ride', optional: true })) {
+      const sent = waitForText('وصلنا بلاغك', 20000);
+      note(`support without a ride: ${sent ? 'accepted' : 'did not reach the sent state'}`);
+      show(sent ? 'r06-support-sent' : 'r06-support-failed');
+      noTypeError('support send');
+    } else note('support without a ride: the send button was not found');
+  } else note('support row: NOT on the account screen');
+
+  open('chat/30000000-0000-4000-8000-000000000001?role=customer');
+  sleep(3500);
+  if (waitForText('محادثة المشوار', 15000)) note('chat: open');
+  else note('chat: MISSING محادثة المشوار');
+  show('r07-chat');
+  typeInto(0, 'انا عند البوابة');
+  sleep(600);
+  const send = target('ابعت');
+  if (send) {
+    adb(['shell', 'input', 'tap', String(send.x), String(send.y)]);
+    sleep(3000);
+    noTypeError('chat send');
+    show('r08-chat-after-send');
+  } else note('chat: the send control was not found');
+
+  open('ride/30000000-0000-4000-8000-000000000002');
+  sleep(5000);
+  if (waitForText('قيّم السواق', 20000)) note('rating: card is up');
+  else note('rating: MISSING قيّم السواق');
+  show('r09-rating');
+  const star = target('5 نجوم');
+  if (star) {
+    adb(['shell', 'input', 'tap', String(star.x), String(star.y)]);
+    sleep(900);
+  } else note('rating: the fifth star was not found');
+  scrollTo('ابعت التقييم');
+  if (tapText('ابعت التقييم', { label: 'rating-send', optional: true })) {
+    const done = waitForText('شكراً، قيّمت السواق', 20000);
+    note(`rating submit: ${done ? 'accepted' : 'did not reach the thanks state'}`);
+    show(done ? 'r10-rating-sent' : 'r10-rating-failed');
+    noTypeError('rating submit');
+  } else note('rating: the submit control was not found');
+}
+
 function fixturePass() {
   const ride = '30000000-0000-4000-8000-000000000001';
   const absent = '30000000-0000-4000-8000-000000000099';
@@ -1980,6 +2088,7 @@ function main() {
     mapPickerPass();
     driverPhotosPass();
     driverSidePass();
+    riderPass();
     sweepPass();
     fixturePass();
   } finally {
