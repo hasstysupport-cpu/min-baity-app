@@ -38,9 +38,12 @@ async function readJson(url) {
 export async function searchPlaces(query, { limit = 6 } = {}) {
   const text = String(query || '').trim();
   if (text.length < 2) return [];
+  // No lang parameter: Photon only supports default/de/en/fr and answers 400 to
+  // anything else. Its default returns the local names, which in Egypt is the
+  // Arabic name we want anyway.
   const url =
-    `${PHOTON}/api?q=${encodeURIComponent(text)}&limit=${limit}&lang=ar` +
-    `&lat=${BIAS.lat}&lon=${BIAS.lng}&osm_tag=place&osm_tag=highway`;
+    `${PHOTON}/api?q=${encodeURIComponent(text)}&limit=${limit}` +
+    `&lat=${BIAS.lat}&lon=${BIAS.lng}`;
   const body = await readJson(url);
   return (body.features || [])
     .filter((feature) => feature && feature.geometry && Array.isArray(feature.geometry.coordinates))
@@ -55,7 +58,7 @@ export async function searchPlaces(query, { limit = 6 } = {}) {
 
 // The name of a point the rider tapped or dragged the pin to.
 export async function describePoint(lat, lng) {
-  const url = `${PHOTON}/reverse?lat=${lat}&lon=${lng}&lang=ar&limit=1`;
+  const url = `${PHOTON}/reverse?lat=${lat}&lon=${lng}&limit=1`;
   const body = await readJson(url);
   const feature = (body.features || [])[0];
   if (!feature) return null;
