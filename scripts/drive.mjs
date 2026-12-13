@@ -2004,6 +2004,87 @@ function deliverySweep() {
   note('--- delivery sweep done ---');
 }
 
+// The real end-to-end: the seeded customer asks for a tuk-tuk, then the seeded
+// driver goes online and is shown the request. Nothing here is fixture data, so
+// a frame from this stage is the live database talking.
+const E2E_CUSTOMER = process.env.DRIVE_PHONE || '01223456789';
+const E2E_CUSTOMER_PW = process.env.DRIVE_PASSWORD || 'flash123';
+const E2E_DRIVER = process.env.DRIVE_DRIVER_PHONE || '01098765432';
+const E2E_DRIVER_PW = process.env.DRIVE_DRIVER_PASSWORD || 'flash123';
+
+function e2ePass() {
+  note('--- real end-to-end: customer requests, driver receives ---');
+  const show = (name) => {
+    const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
+    shot(name);
+    note(`${name}: ${texts.slice(0, 6).join(' | ') || 'no text nodes'}`);
+    if (!alive()) note(`${name}: APP PROCESS GONE`);
+    return texts;
+  };
+
+  freshLogin(E2E_CUSTOMER, E2E_CUSTOMER_PW, 'seeded customer');
+  const customerIn = waitForText('الرئيسية', 20000) || Boolean(target('رايح فين النهاردة'));
+  note(`e2e: customer signed in: ${customerIn}`);
+  show('e2e01-customer-home');
+  if (!customerIn) {
+    note('e2e: the seeded customer did not sign in, stopping before the request');
+    return;
+  }
+
+  goHome();
+  if (!tapText('اطلب', { label: 'open-ride' })) deepLink('ride/new', 'e2e-ride');
+  sleep(2500);
+  if (!waitForText('رايح فين', 15000)) note('e2e: the ride screen did not show its destination field');
+  show('e2e02-order-map');
+
+  tapText('رايح فين', { label: 'pick-drop' });
+  waitForText('دوّر على المنطقة', 8000);
+  sleep(1200);
+  show('e2e03-destination-list');
+  const firstArea = uiNodes().map((n) => n.text).filter((t) => t && t.length > 3 && !/دوّر على المنطقة|رجوع|الاطناب|فوه ·/.test(t))[0];
+  note(`e2e: first area row reads ${firstArea || 'nothing'}`);
+  if (firstArea && tapText(firstArea, { label: 'pick-area', optional: true })) sleep(2500);
+  else note('e2e: no area row could be tapped');
+  show('e2e04-fare');
+
+  if (!tapText('اطلب توك توك', { label: 'request-ride', optional: true })) note('e2e: request button not found');
+  const tracking = waitForText('بندور على سواق', 20000) || waitForText('عروض السواقين', 20000) || waitForText('السواق جاي', 20000);
+  note(`e2e: customer ride screen after the request: ${tracking}`);
+  show('e2e05-customer-requested');
+
+  note('--- e2e: the seeded driver side ---');
+  freshLogin(E2E_DRIVER, E2E_DRIVER_PW, 'seeded driver');
+  const driverIn = waitForText('الرئيسية', 20000) || Boolean(target('رايح فين النهاردة'));
+  note(`e2e: driver signed in: ${driverIn}`);
+  show('e2e06-driver-home');
+  deepLink('driver', 'e2e-driver-mode');
+  sleep(4000);
+  show('e2e07-driver-mode');
+  if (tapText('افتح الاستقبال', { label: 'go-online', optional: true })) {
+    sleep(6000);
+    note('e2e: pressed the online control');
+  } else note('e2e: the driver was already online, or the control was not found');
+  show('e2e08-driver-online');
+  for (let i = 0; i < 8; i += 1) {
+    sleep(5000);
+    const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
+    if (texts.some((t) => /طلب جديد|مشوار جديد|وافق|اقبل|عرض/.test(t))) {
+      note(`e2e: a request appeared: ${texts.slice(0, 8).join(' | ')}`);
+      show('e2e09-driver-request');
+      if (tapText('وافق', { label: 'accept', optional: true }) || tapText('اقبل', { label: 'accept-2', optional: true })) {
+        sleep(4000);
+        show('e2e10-driver-accepted');
+      }
+      break;
+    }
+    if (i === 7) {
+      note(`e2e: no request reached the driver in 40s; screen reads ${texts.slice(0, 6).join(' | ')}`);
+      show('e2e09-driver-waiting');
+    }
+  }
+  note('--- real end-to-end done ---');
+}
+
 // The real-transport build: sign in with a real test account and open the
 // screens that read the live database. No fixture ids, so nothing here depends
 // on the QA transport.
@@ -2249,6 +2330,8 @@ function main() {
   try {
     if (STAGE === 'sweep') {
       deliverySweep();
+    } else if (STAGE === 'e2e') {
+      e2ePass();
     } else if (STAGE === 'smoke') {
       smokePass();
     } else {
