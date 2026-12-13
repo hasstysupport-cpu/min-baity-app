@@ -1497,11 +1497,20 @@ function mapPickerPass() {
   if (!typeInto(0, 'Fuwwah')) note('could not type into the search field');
   sleep(9000);
   shot('mp05-search-results');
-  note(`search results on screen: ${target('من الخريطة') ? 'map results listed' : 'no map results'}`);
-  tapText('من الخريطة', { label: 'pick-first-result', optional: true });
+  const rows = uiNodes().filter((node) => (node.text || '').includes('من الخريطة') || (node.text || '').includes('منطقة في الخدمة'));
+  note(`search result rows on screen: ${rows.length}`);
+  // The first result row sits under the search field, not at the bottom button.
+  if (rows.length) {
+    adb(['shell','input','tap',String(rows[0].x),String(rows[0].y)]);
+  } else {
+    note('no result row to tap');
+  }
   sleep(8000);
   shot('mp06-search-picked');
   note(`after picking a search result: ${overlayLine() || 'no map overlay'}`);
+  // Leave the app on the home screen so the next pass starts from a known place.
+  adb(['shell','am','start','-a','android.intent.action.VIEW','-d','flashqa://']);
+  sleep(4000);
 }
 
 function fixturePass() {

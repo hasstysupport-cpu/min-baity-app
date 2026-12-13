@@ -6,12 +6,19 @@
 // as the village next door and not one in another governorate.
 
 const PHOTON = 'https://photon.komoot.io';
+// Open-Meteo's geocoder is the fallback: it is keyless, tolerant of any client,
+// and returns Arabic names. It only knows towns, which is why Photon stays first.
+const OPEN_METEO = 'https://geocoding-api.open-meteo.com/v1/search';
 const BIAS = { lat: 31.2049, lng: 30.5487 };
+// React Native's networking sends okhttp's own User-Agent, and Photon answers
+// that one with 403. Naming the client fixes it, and it is the polite thing to
+// send to a free service anyway.
+const HEADERS = { Accept: 'application/json', 'User-Agent': 'FlashRides/1.0 (+https://flash-eg.app)' };
 
 function timedFetch(url, ms) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), ms);
-  return fetch(url, { signal: controller.signal, headers: { Accept: 'application/json' } })
+  return fetch(url, { signal: controller.signal, headers: HEADERS })
     .finally(() => clearTimeout(timer));
 }
 
@@ -44,16 +51,35 @@ export async function searchPlaces(query, { limit = 6 } = {}) {
   const url =
     `${PHOTON}/api?q=${encodeURIComponent(text)}&limit=${limit}` +
     `&lat=${BIAS.lat}&lon=${BIAS.lng}`;
+  let rows = [];
+  try {
+    const body = await readJson(url);
+    rows = (body.features || [])
+      .filter((feature) => feature && feature.geometry && Array.isArray(feature.geometry.coordinates))
+      .map((feature) => ({
+        id: `geo-${feature.properties?.osm_id ?? `${feature.geometry.coordinates.join(',')}`}`,
+        name: labelOf(feature, { preferStreet: true }) || 'نقطة على الخريطة',
+        lat: feature.geometry.coordinates[1],
+        lng: feature.geometry.coordinates[0],
+        source: 'geo',
+      }));
+  } catch (caught) {
+    if (!(await fallbackSearch(text, limit)).length) throw caught;
+  }
+  if (rows.length) return rows;
+  return fallbackSearch(text, limit);
+}
+
+async function fallbackSearch(text, limit) {
+  const url = `${OPEN_METEO}?name=${encodeURIComponent(text)}&count=${limit}&language=ar&format=json`;
   const body = await readJson(url);
-  return (body.features || [])
-    .filter((feature) => feature && feature.geometry && Array.isArray(feature.geometry.coordinates))
-    .map((feature) => ({
-      id: `geo-${feature.properties?.osm_id ?? `${feature.geometry.coordinates.join(',')}`}`,
-      name: labelOf(feature, { preferStreet: true }) || 'نقطة على الخريطة',
-      lat: feature.geometry.coordinates[1],
-      lng: feature.geometry.coordinates[0],
-      source: 'geo',
-    }));
+  return (body.results || []).map((row) => ({
+    id: `om-${row.id ?? `${row.latitude},${row.longitude}`}`,
+    name: [row.name, row.admin1, row.country].filter(Boolean).join(' · '),
+    lat: row.latitude,
+    lng: row.longitude,
+    source: 'geo',
+  }));
 }
 
 // The name of a point the rider tapped or dragged the pin to.

@@ -85,6 +85,11 @@ export default function NewRideScreen() {
   const [geoResults, setGeoResults] = useState([]);
   const [searchBusy, setSearchBusy] = useState(false);
   const [naming, setNaming] = useState(false);
+  // A destination that came from a tap stays put: refitting the camera under the
+  // person's finger moves the pin away from where he pressed and makes the pin
+  // impossible to drag.
+  const [dropPinned, setDropPinned] = useState(false);
+  const [searchError, setSearchError] = useState('');
 
   useEffect(() => {
     getAreas()
@@ -127,6 +132,7 @@ export default function NewRideScreen() {
     if (!point || typeof point.lat !== 'number' || typeof point.lng !== 'number') return;
     const chosen = { id: 'map', name: 'نقطة على الخريطة', lat: point.lat, lng: point.lng };
     setDrop(chosen);
+    setDropPinned(true);
     setNaming(true);
     try {
       const described = await describePoint(point.lat, point.lng);
@@ -150,8 +156,10 @@ export default function NewRideScreen() {
     if (!searchOpen || text.length < 2) {
       setGeoResults([]);
       setSearchBusy(false);
+      setSearchError('');
       return undefined;
     }
+    setSearchError('');
     let cancelled = false;
     setSearchBusy(true);
     const timer = setTimeout(() => {
@@ -159,8 +167,10 @@ export default function NewRideScreen() {
         .then((rows) => {
           if (!cancelled) setGeoResults(rows);
         })
-        .catch(() => {
-          if (!cancelled) setGeoResults([]);
+        .catch((caught) => {
+          if (cancelled) return;
+          setGeoResults([]);
+          setSearchError(String((caught && caught.message) || caught || 'search failed'));
         })
         .finally(() => {
           if (!cancelled) setSearchBusy(false);
@@ -180,6 +190,7 @@ export default function NewRideScreen() {
 
   const pickPlace = (place) => {
     setDrop(place);
+    setDropPinned(false);
     setSearchOpen(false);
     setQuery('');
     setGeoResults([]);
@@ -311,7 +322,7 @@ export default function NewRideScreen() {
           routeEnds={false}
           // Wide while the destination is still open, so the real area names are
           // readable; once there is a destination the map fits both ends.
-          fit={drop?.lat ? [...driverMarkers, ...(pickup?.lat ? [pickup] : []), drop] : []}
+          fit={drop?.lat && !dropPinned ? [...driverMarkers, ...(pickup?.lat ? [pickup] : []), drop] : []}
           center={pickup?.lat ? { lat: pickup.lat, lng: pickup.lng } : FUWWAH}
           zoom={drop?.lat ? 15 : 13}
           interactive
@@ -542,11 +553,18 @@ export default function NewRideScreen() {
             keyboardShouldPersistTaps="handled"
             style={{ marginTop: SPACE.sm }}
             ListEmptyComponent={
-              <Txt variant="caption" color={COLORS.muted} style={{ marginTop: SPACE.md, textAlign: 'right' }}>
-                {query.trim().length < 2
-                  ? 'اكتب حرفين على الأقل، أو دوس على الخريطة وحدد المكان بالدبوس'
-                  : 'مفيش نتايج بالاسم ده، جرّب اسم تاني أو دوس على الخريطة'}
-              </Txt>
+              <View style={{ marginTop: SPACE.md }}>
+                <Txt variant="caption" color={COLORS.muted} style={{ textAlign: 'right' }}>
+                  {query.trim().length < 2
+                    ? 'اكتب حرفين على الأقل، أو دوس على الخريطة وحدد المكان بالدبوس'
+                    : 'مفيش نتايج بالاسم ده، جرّب اسم تاني أو دوس على الخريطة'}
+                </Txt>
+                {searchError ? (
+                  <Txt variant="micro" color={COLORS.orangeDeep} style={{ textAlign: 'right', marginTop: 4 }}>
+                    {`البحث مش رادّ: ${searchError}`}
+                  </Txt>
+                ) : null}
+              </View>
             }
             renderItem={({ item }) => (
               <Pressable onPress={() => pickPlace(item)} style={styles.searchRow}>
