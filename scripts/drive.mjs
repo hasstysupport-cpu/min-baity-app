@@ -2610,9 +2610,20 @@ function mapPass() {
     adb(['shell', 'input', 'tap', String(openRide.x), String(openRide.y)]);
     sleep(4000);
   }
-  note(`map: accepted an offer: ${tapBelow('اقبل', { label: 'map-accept' })}`);
+  // Take THIS driver's offer by name. The list also carries the demo driver's
+  // own offer, and accepting the first button in the list put a driver on the
+  // ride who was never signed in anywhere, which made the frames below prove
+  // nothing about the driver they were meant to show.
+  const accepted = tapBelow('اقبل عرض محمد فتحي', { label: 'map-accept' })
+    || tapBelow('اقبل', { label: 'map-accept-first' });
+  note(`map: accepted an offer: ${accepted}`);
   sleep(7000);
   show('map03-rider-accepted');
+
+  // Who actually took the ride, from the row itself.
+  const after = rest(`/rest/v1/rides?select=id,status,driver_id&id=eq.${ride.id}`, { token: rider.token });
+  const afterRow = Array.isArray(after) ? after[0] : null;
+  note(`map: ride is now ${afterRow && afterRow.status} with driver ${afterRow && afterRow.driver_id}`);
 
   // the driver's own screen on the way to the customer: his road, in blue
   freshLogin(NEG_DRIVER_A, 'flash123', 'map driver trip');
@@ -2632,6 +2643,9 @@ function mapPass() {
   const provider = Array.isArray(providers) ? providers[0] : null;
   note(`map: driver provider ${provider && provider.id}`);
   if (!provider) return;
+  if (afterRow && afterRow.driver_id && afterRow.driver_id !== provider.id) {
+    note('map: the ride went to a different driver than the one whose phone this walk plays');
+  }
 
   const child = spawn(process.execPath, ['scripts/publish-driver.mjs'], {
     detached: true,
