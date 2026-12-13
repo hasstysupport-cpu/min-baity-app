@@ -2311,6 +2311,146 @@ function loginsPass() {
   note('--- every demo account done ---');
 }
 
+// Two drivers answer the same request, the rider holds both offers, opens each
+// driver's own thread, then settles with one and the other's offer closes.
+const NEG_CUSTOMER = '01223456789';
+const NEG_DRIVER_A = '01098765432';
+const NEG_DRIVER_B = '01122334455';
+
+function negotiatePass() {
+  note('--- parallel negotiation ---');
+  const show = (name) => {
+    const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
+    shot(name);
+    note(`${name}: ${texts.slice(0, 8).join(' | ') || 'no text nodes'}`);
+    if (!alive()) note(`${name}: APP PROCESS GONE`);
+    return texts;
+  };
+  const openRequest = (phone, price, tag) => {
+    freshLogin(phone, 'flash123', `driver ${phone}`);
+    deepLink('driver', `driver-${tag}`);
+    sleep(5000);
+    let card = null;
+    for (let i = 0; i < 8 && !card; i += 1) {
+      sleep(5000);
+      adb(['shell', 'input', 'swipe', '195', '700', '195', '330', '300'], { allowFail: true });
+      sleep(1200);
+      card = uiNodes().find((n) => (n.desc || '').includes('افتح الطلب'));
+    }
+    if (!card) {
+      note(`${tag}: no request card reached this driver`);
+      show(`neg-${tag}-empty`);
+      return false;
+    }
+    adb(['shell', 'input', 'tap', String(card.x), String(card.y)]);
+    sleep(4500);
+    show(`neg-${tag}-detail`);
+    const field = uiNodes().find((n) => n.cls.includes('EditText'));
+    if (!field) {
+      note(`${tag}: no price field on the detail screen`);
+      return false;
+    }
+    adb(['shell', 'input', 'tap', String(field.x), String(field.y)]);
+    sleep(500);
+    adb(['shell', 'input', 'text', String(price)]);
+    sleep(500);
+    hideKeyboard();
+    sleep(600);
+    const sent = tapText('ابعت سعرك', { label: `${tag}-send-price`, optional: true });
+    note(`${tag}: price ${price} sent: ${sent}`);
+    sleep(3500);
+    show(`neg-${tag}-offered`);
+    return sent;
+  };
+
+  // the rider asks
+  freshLogin(NEG_CUSTOMER, 'flash123', 'negotiating rider');
+  note(`negotiate: rider signed in: ${waitForText('الرئيسية', 20000) || Boolean(target('رايح فين النهاردة'))}`);
+  goHome();
+  if (!tapText('اطلب', { label: 'open-ride' })) deepLink('ride/new', 'neg-ride');
+  sleep(2500);
+  tapText('رايح فين', { label: 'pick-drop' });
+  waitForText('دوّر على المنطقة', 8000);
+  sleep(1200);
+  const area = uiNodes().map((n) => n.text).find((t) => t === 'أبو دراز')
+    || uiNodes().map((n) => n.text).find((t) => t === 'مدينة فوه');
+  if (area) tapText(area, { label: 'pick-area', optional: true });
+  sleep(2500);
+  const priceField = uiNodes().find((n) => n.cls.includes('EditText'));
+  if (priceField) {
+    adb(['shell', 'input', 'tap', String(priceField.x), String(priceField.y)]);
+    sleep(500);
+    adb(['shell', 'input', 'text', '15']);
+    sleep(500);
+    hideKeyboard();
+    sleep(500);
+    tapText('حدد', { label: 'set-price', optional: true });
+    sleep(2000);
+  }
+  show('neg01-rider-fare');
+  tapText('اطلب توك توك', { label: 'request-ride', optional: true });
+  note(`negotiate: request sent: ${waitForText('بندور على سواق', 20000)}`);
+  show('neg02-rider-requested');
+
+  // both drivers answer
+  const a = openRequest(NEG_DRIVER_A, 18, 'driverA');
+  const b = openRequest(NEG_DRIVER_B, 20, 'driverB');
+  note(`negotiate: driver A offered: ${a}; driver B offered: ${b}`);
+
+  // the rider sees both
+  freshLogin(NEG_CUSTOMER, 'flash123', 'rider back');
+  sleep(2000);
+  deepLink('', 'rider-home');
+  sleep(3000);
+  deepLink('orders', 'rider-orders');
+  sleep(3000);
+  const openRide = uiNodes().find((n) => (n.text || '').includes('بندور') || (n.desc || '').includes('افتح المشوار'));
+  if (openRide) {
+    adb(['shell', 'input', 'tap', String(openRide.x), String(openRide.y)]);
+    sleep(4000);
+  }
+  show('neg03-rider-offers');
+
+  // a thread per driver
+  for (const [tag, label] of [['A', 'كلّم محمد فتحي'], ['B', 'كلّم سيد أبو المجد']]) {
+    const btn = uiNodes().find((n) => (n.desc || '').includes(`كلّم`));
+    if (!btn) {
+      note(`neg: no chat button for driver ${tag}`);
+      continue;
+    }
+    adb(['shell', 'input', 'tap', String(btn.x), String(btn.y)]);
+    sleep(4000);
+    show(`neg04-chat-${tag}`);
+    typeInto(0, 'ينفع 12؟');
+    sleep(600);
+    const send = target('ابعت');
+    if (send) adb(['shell', 'input', 'tap', String(send.x), String(send.y)]);
+    sleep(2500);
+    show(`neg05-chat-${tag}-sent`);
+    back();
+    sleep(2500);
+  }
+
+  // settle with one
+  const accept = uiNodes().find((n) => (n.desc || '').includes('اقبل عرض'));
+  if (accept) {
+    adb(['shell', 'input', 'tap', String(accept.x), String(accept.y)]);
+    sleep(6000);
+    show('neg06-rider-accepted');
+  } else note('neg: no accept button on the offers list');
+
+  // the other driver no longer sees it
+  freshLogin(NEG_DRIVER_A, 'flash123', 'driver A after');
+  deepLink('driver', 'driver-a-after');
+  sleep(6000);
+  adb(['shell', 'input', 'swipe', '195', '700', '195', '330', '300'], { allowFail: true });
+  sleep(1500);
+  const stillThere = uiNodes().find((n) => (n.desc || '').includes('افتح الطلب'));
+  note(`negotiate: after the deal, driver A still sees a request: ${Boolean(stillThere)}`);
+  show('neg07-driver-a-after');
+  note('--- parallel negotiation done ---');
+}
+
 // The real-transport build: sign in with a real test account and open the
 // screens that read the live database. No fixture ids, so nothing here depends
 // on the QA transport.
@@ -2560,6 +2700,8 @@ function main() {
       demoPass();
     } else if (STAGE === 'logins') {
       loginsPass();
+    } else if (STAGE === 'negotiate') {
+      negotiatePass();
     } else if (STAGE === 'e2e') {
       e2ePass();
     } else if (STAGE === 'smoke') {
