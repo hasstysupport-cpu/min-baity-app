@@ -1,0 +1,373 @@
+// One incoming request, opened on its own screen.
+//
+// The list row is a summary. A driver deciding whether to take a job needs the
+// same map the customer is looking at: both pins and the drawn road route, how
+// far he is from the pickup, how long the trip is, and who he is going to pick
+// up. The price controls stay here, so the row no longer has to be both a card
+// and a set of buttons.
+
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import Icon from '../../../components/Icon';
+import LiveMap from '../../../components/LiveMap';
+import { ErrorNote, Txt } from '../../../components/ui';
+import {
+  acceptRideAsDriver,
+  getDriverLocation,
+  getMyDriverProvider,
+  getRide,
+  getRideCustomerName,
+  sendRideOffer,
+} from '../../../lib/api';
+import { useAuth } from '../../../lib/auth';
+import { COLORS, RADIUS, SPACE } from '../../../lib/constants';
+import { haversineKm } from '../../../lib/format';
+import { fetchRoute, formatDistance, formatDuration } from '../../../lib/route';
+import { supabase } from '../../../lib/supabase';
+
+export default function DriverRequestScreen() {
+  const { id } = useLocalSearchParams();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { user } = useAuth();
+
+  const [ride, setRide] = useState(null);
+  const [customer, setCustomer] = useState({ name: '', phone: '' });
+  const [provider, setProvider] = useState(null);
+  const [myPoint, setMyPoint] = useState(null);
+  const [routeInfo, setRouteInfo] = useState({ points: [], distanceM: 0, durationS: 0 });
+  const [price, setPrice] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const load = useCallback(async () => {
+    if (!id) return;
+    try {
+      const row = await getRide(id);
+      setRide(row || null);
+      if (row?.offered_price) setPrice(String(row.offered_price));
+      if (user?.id) {
+        const mine = await getMyDriverProvider(user.id).catch(() => null);
+        setProvider(mine || null);
+        if (mine?.id) {
+          const point = await getDriverLocation(mine.id).catch(() => null);
+          setMyPoint(point || null);
+        }
+      }
+      // The name comes from the ride itself; the number is the customer's own
+      // profile row, which the database may or may not hand to a driver before
+      // the ride is his. When it does not, the screen simply has no number to
+      // show instead of an error.
+      const name = await getRideCustomerName(id).catch(() => null);
+      let phone = '';
+      if (row?.customer_id) {
+        const profile = await supabase
+          .from('profiles')
+          .select('full_name, phone')
+          .eq('id', row.customer_id)
+          .maybeSingle();
+        phone = profile?.data?.phone || '';
+      }
+      setCustomer({ name: name || 'الزبون', phone });
+    } catch (caught) {
+      setError(caught.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [id, user?.id]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  // The same road route the customer's screen draws, from the same helper.
+  useEffect(() => {
+    if (!ride?.pickup_lat || !ride?.drop_lat) return undefined;
+    let cancelled = false;
+    fetchRoute(
+      { lat: ride.pickup_lat, lng: ride.pickup_lng },
+      { lat: ride.drop_lat, lng: ride.drop_lng },
+    ).then((result) => {
+      if (!cancelled) setRouteInfo(result);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [ride?.pickup_lat, ride?.pickup_lng, ride?.drop_lat, ride?.drop_lng]);
+
+  const markers = useMemo(() => {
+    if (!ride) return [];
+    const list = [
+      { id: 'pickup', lat: ride.pickup_lat, lng: ride.pickup_lng, type: 'pickup', label: ride.pickup_text || 'الاستلام' },
+      { id: 'drop', lat: ride.drop_lat, lng: ride.drop_lng, type: 'drop', label: ride.drop_text || 'الوصول' },
+    ];
+    if (myPoint?.lat) {
+      list.push({ id: 'me', lat: myPoint.lat, lng: myPoint.lng, type: 'driver', label: 'مكانك' });
+    }
+    return list;
+  }, [ride, myPoint]);
+
+  const toPickupM = useMemo(() => {
+    if (!myPoint?.lat || !ride?.pickup_lat) return null;
+    return haversineKm(
+      { lat: myPoint.lat, lng: myPoint.lng },
+      { lat: ride.pickup_lat, lng: ride.pickup_lng },
+    ) * 1000;
+  }, [myPoint, ride?.pickup_lat, ride?.pickup_lng]);
+
+  const accept = async () => {
+    if (!provider?.id || !ride) return;
+    setBusy(true);
+    setError('');
+    try {
+      const accepted = await acceptRideAsDriver(ride.id, provider.id, Number(price) || ride.offered_price);
+      if (!accepted) {
+        setError('حد تاني سبقك على المشوار ده');
+        await load();
+        return;
+      }
+      router.replace(`/driver/trip/${ride.id}`);
+    } catch (caught) {
+      setError(caught.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const offer = async () => {
+    if (!provider?.id || !ride) return;
+    const value = Number(price);
+    if (!value || value <= 0) {
+      setError('اكتب السعر اللي عايزه الأول');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      await sendRideOffer(ride.id, provider.id, value);
+      router.back();
+    } catch (caught) {
+      setError(caught.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const mapHeight = 300;
+
+  return (
+    <View style={[styles.root, { paddingTop: insets.top }]}>
+      <View style={styles.header}>
+        <Pressable onPress={() => router.back()} style={styles.back} accessibilityLabel="رجوع">
+          <Icon name="arrow-back" size={20} color={COLORS.ink} />
+        </Pressable>
+        <Txt variant="title">طلب جديد</Txt>
+      </View>
+
+      {loading ? (
+        <View style={styles.center}>
+          <ActivityIndicator color={COLORS.accent} />
+        </View>
+      ) : !ride ? (
+        <View style={{ padding: SPACE.lg }}>
+          <ErrorNote message="الطلب ده مش موجود" />
+        </View>
+      ) : (
+        <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + SPACE.xl }}>
+          <LiveMap
+            height={mapHeight}
+            markers={markers}
+            route={routeInfo.points}
+            routeEnds={false}
+            fit={markers}
+            center={{ lat: ride.pickup_lat, lng: ride.pickup_lng }}
+            zoom={15}
+            interactive={false}
+          />
+          {routeInfo.points.length > 1 ? (
+            <View style={styles.routePill}>
+              <Txt variant="micro" color={COLORS.muted}>
+                {[formatDistance(routeInfo.distanceM), formatDuration(routeInfo.durationS)]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </Txt>
+            </View>
+          ) : null}
+
+          <View style={{ paddingHorizontal: SPACE.lg, gap: SPACE.md, marginTop: SPACE.md }}>
+            {error ? <ErrorNote message={error} onRetry={load} /> : null}
+
+            <View style={styles.card}>
+              <Txt variant="micro" color={COLORS.muted}>
+                الزبون
+              </Txt>
+              <Txt variant="bodyStrong" style={{ marginTop: 4 }}>
+                {customer.name}
+              </Txt>
+              {customer.phone ? (
+                <Pressable
+                  onPress={() => Linking.openURL(`tel:${customer.phone}`)}
+                  style={styles.callRow}
+                  accessibilityLabel={`اتصل بالزبون ${customer.phone}`}
+                >
+                  <Icon name="call" size={14} color={COLORS.accent} />
+                  <Txt variant="caption" color={COLORS.accent} style={{ writingDirection: 'ltr' }}>
+                    {customer.phone}
+                  </Txt>
+                </Pressable>
+              ) : null}
+            </View>
+
+            <View style={styles.card}>
+              <View style={styles.row}>
+                <Txt variant="caption" color={COLORS.muted}>
+                  المسافة لمكان الاستلام
+                </Txt>
+                <Txt variant="bodyStrong">{toPickupM == null ? '—' : formatDistance(toPickupM)}</Txt>
+              </View>
+              <View style={[styles.row, { marginTop: SPACE.sm }]}>
+                <Txt variant="caption" color={COLORS.muted}>
+                  طول المشوار
+                </Txt>
+                <Txt variant="bodyStrong">
+                  {routeInfo.points.length > 1 ? formatDistance(routeInfo.distanceM) : '—'}
+                </Txt>
+              </View>
+              <View style={[styles.row, { marginTop: SPACE.sm }]}>
+                <Txt variant="caption" color={COLORS.muted}>
+                  الوقت المتوقع
+                </Txt>
+                <Txt variant="bodyStrong">
+                  {routeInfo.points.length > 1 ? formatDuration(routeInfo.durationS) : '—'}
+                </Txt>
+              </View>
+            </View>
+
+            <View style={styles.card}>
+              <View style={styles.row}>
+                <Txt variant="caption" color={COLORS.muted}>
+                  الاستلام
+                </Txt>
+                <Txt variant="bodyStrong" numberOfLines={1} style={{ flex: 1, textAlign: 'left' }}>
+                  {ride.pickup_text || '—'}
+                </Txt>
+              </View>
+              <View style={[styles.row, { marginTop: SPACE.sm }]}>
+                <Txt variant="caption" color={COLORS.muted}>
+                  الوصول
+                </Txt>
+                <Txt variant="bodyStrong" numberOfLines={1} style={{ flex: 1, textAlign: 'left' }}>
+                  {ride.drop_text || '—'}
+                </Txt>
+              </View>
+            </View>
+
+            <View style={styles.card}>
+              {Number(ride.offered_price) > 0 ? (
+                <>
+                  <Txt variant="micro" color={COLORS.muted}>
+                    الزبون عارض
+                  </Txt>
+                  <View style={[styles.row, { marginTop: 6 }]}>
+                    <Txt variant="price" color={COLORS.orange}>
+                      {ride.offered_price} ج.م
+                    </Txt>
+                    <Pressable
+                      onPress={accept}
+                      disabled={busy}
+                      style={[styles.primaryBtn, busy && { opacity: 0.6 }]}
+                      accessibilityLabel="اقبل سعره"
+                    >
+                      <Txt variant="bodyStrong" color={COLORS.onPrimary}>
+                        اقبل سعره
+                      </Txt>
+                    </Pressable>
+                  </View>
+                </>
+              ) : null}
+
+              <View style={[styles.row, { marginTop: Number(ride.offered_price) > 0 ? SPACE.md : 0 }]}>
+                <TextInput
+                  value={price}
+                  onChangeText={(text) => setPrice(text.replace(/[^0-9]/g, '').slice(0, 4))}
+                  keyboardType="number-pad"
+                  placeholder="سعرك"
+                  placeholderTextColor={COLORS.faint}
+                  style={styles.input}
+                  accessibilityLabel="سعرك"
+                />
+                <Pressable
+                  onPress={offer}
+                  disabled={busy}
+                  style={[styles.primaryBtn, busy && { opacity: 0.6 }]}
+                  accessibilityLabel="ابعت سعرك"
+                >
+                  <Txt variant="bodyStrong" color={COLORS.onPrimary}>
+                    ابعت سعرك
+                  </Txt>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+        </ScrollView>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: COLORS.bg },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.md,
+    paddingHorizontal: SPACE.lg,
+    paddingBottom: SPACE.md,
+  },
+  back: { padding: 4 },
+  routePill: {
+    position: 'absolute',
+    top: 268,
+    right: SPACE.lg,
+    backgroundColor: COLORS.card,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    borderRadius: RADIUS.pill,
+    paddingHorizontal: SPACE.md,
+    paddingVertical: 4,
+  },
+  card: {
+    backgroundColor: COLORS.card,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    borderRadius: RADIUS.md,
+    padding: SPACE.md,
+  },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACE.md },
+  callRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: SPACE.sm },
+  primaryBtn: {
+    backgroundColor: COLORS.accent,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: SPACE.lg,
+    paddingVertical: SPACE.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  input: {
+    flex: 1,
+    color: COLORS.ink,
+    backgroundColor: COLORS.bg,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: SPACE.md,
+    paddingVertical: SPACE.sm,
+    textAlign: 'center',
+    fontSize: 16,
+  },
+});
