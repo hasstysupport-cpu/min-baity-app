@@ -2554,7 +2554,7 @@ function mapPass() {
   const rider = apiSignIn(NEG_CUSTOMER);
   if (!rider) return;
   const rows = rest(
-    `/rest/v1/rides?select=id,status,pickup_lat,pickup_lng&customer_id=eq.${rider.userId}&order=created_at.desc&limit=1`,
+    `/rest/v1/rides?select=id,status,pickup_lat,pickup_lng,offered_price,final_price&customer_id=eq.${rider.userId}&order=created_at.desc&limit=1`,
     { token: rider.token },
   );
   const ride = Array.isArray(rows) ? rows[0] : null;
@@ -2621,9 +2621,13 @@ function mapPass() {
   show('map03-rider-accepted');
 
   // Who actually took the ride, from the row itself.
-  const after = rest(`/rest/v1/rides?select=id,status,driver_id&id=eq.${ride.id}`, { token: rider.token });
+  const after = rest(`/rest/v1/rides?select=id,status,driver_id,offered_price,final_price&id=eq.${ride.id}`, { token: rider.token });
   const afterRow = Array.isArray(after) ? after[0] : null;
-  note(`map: ride is now ${afterRow && afterRow.status} with driver ${afterRow && afterRow.driver_id}`);
+  note(`map: ride is now ${afterRow && afterRow.status} with driver ${afterRow && afterRow.driver_id}, customer said ${afterRow && afterRow.offered_price}, agreed ${afterRow && afterRow.final_price}`);
+  // Who named what: the fare on the screen has to be a number one of these
+  // people typed, and a demo answer must not land on a real driver's row.
+  const offerRows = rest(`/rest/v1/ride_offers?select=driver_id,price,eta_min,created_at&ride_id=eq.${ride.id}`, { token: rider.token });
+  note(`map: offers ${Array.isArray(offerRows) ? offerRows.map((row) => `${row.driver_id.slice(0, 8)}=${row.price}`).join(' ') : JSON.stringify(offerRows).slice(0, 200)}`);
 
   // the driver's own screen on the way to the customer: his road, in blue
   freshLogin(NEG_DRIVER_A, 'flash123', 'map driver trip');
