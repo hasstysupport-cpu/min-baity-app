@@ -1,15 +1,18 @@
 name: emulator
-# Runs after every successful android build and reuses that build's APK, so a UI
-# change costs one emulator boot instead of a whole gradle build.
+# Real-transport ride walk. Installs the delivery APK built from delivery/rides
+# (run 49138098427) and drives the two seeded demo accounts through one ride on
+# the live database: the customer orders from the order screen, the driver sees
+# the request on his home and takes it, and the customer sees him on the way.
 on:
   workflow_dispatch:
     inputs:
       stage:
-        description: 'Must be fixture-only'
-        required: true
+        description: 'ride'
+        required: false
+        default: 'ride'
 jobs:
   run:
-    if: ${{ github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/qa/') && inputs.stage == 'fixture-only' }}
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
@@ -20,8 +23,8 @@ jobs:
       - name: fetch the built apk
         uses: actions/download-artifact@v4
         with:
-          name: isolated-fixture-apk
-          run-id: '49133910003'
+          name: min-baity-apk
+          run-id: '49138098427'
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: apk
       - uses: actions/setup-node@v4
@@ -32,9 +35,11 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: run the app on an emulator and screenshot every screen
+      - name: run the app on an emulator and walk one real ride
         env:
-          DRIVE_STAGE: fixture-only
+          DRIVE_STAGE: ride
+          DRIVE_PKG: app.minbaity.demo
+          DRIVE_SCHEME: minbaity
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 33
@@ -46,6 +51,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: emulator-screens
+          name: ride-walk-screens
           path: screens/
           if-no-files-found: warn
