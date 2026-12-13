@@ -45,7 +45,8 @@ function query(table){
   const q={select(){return q;},eq(k,v){filters.push(r=>r[k]===v);return q;},in(k,v){filters.push(r=>v.includes(r[k]));return q;},gte(){return q;},order(){return q;},limit(){return q;},maybeSingle(){single=true;return q;},single(){single=true;return q;},upsert(x){write=x;return q;},update(x){write=x;return q;},insert(x){write=x;return q;},
     then(resolve,reject){return (async()=>{
       if (write && table==='driver_locations' && session?.user?.id===driverId && write.driver_id===providerId){point={...point,...write};updates++;console.log('[fixture] driver location writes:',updates,'online:',point.is_online);emit(table,point);}
-      if (write && table==='providers'){ Object.assign(provider, write); emit(table, provider); }
+      if (write && table==='providers'){ Object.assign(provider, write); console.log('[fixture] provider write:', JSON.stringify(write)); emit(table, provider); }
+      if (table==='providers') console.log('[fixture] provider read, photo:', provider.photo_path||'none', 'vehicle:', provider.vehicle_photo_path||'none');
       if (write && table==='support_reports'){ reports.push({id:`report-${reports.length+1}`,...write,created_at:now()}); console.log('[fixture] support report:',write.category); }
       if (write && table==='ride_ratings'){ ratingRows.push({id:`rating-${ratingRows.length+1}`,...write,created_at:now()}); }
       if (table==='rides' && single) await delay(1750);

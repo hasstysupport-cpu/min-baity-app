@@ -1604,6 +1604,17 @@ function driverPhotosPass() {
   }
   shot('dp02-account-with-photos');
 
+  // Come back to the screen from somewhere else: a tile that is still filled
+  // after a reload came from the provider row, not from the upload's return value.
+  deepLink('', 'home-between-photo-captures');
+  sleep(2500);
+  deepLink('driver/account', 'driver-account-reload');
+  if (waitForText('الصور اللي الراكب بيشوفها', 15000)) {
+    sleep(3000);
+    shot('dp02b-account-after-reload');
+    note('reloaded the account screen to see whether the photos came from the row');
+  }
+
   // The customer's side of the same two pictures: the fixture ride's driver is
   // this account, so his uploads are what the rider's screen should show.
   freshLogin(PHONE, PASSWORD, 'rider-sees-driver-photos');
@@ -1663,14 +1674,8 @@ function driverSidePass() {
     note('the ride screen did not open for the driver page');
   }
 
-  deepLink(`chat/${ride}?role=customer&title=${encodeURIComponent('السواق')}`, 'chat-with-driver');
-  if (waitForText('السواق', 15000)) {
-    sleep(2000);
-    shot('ds02-chat');
-  } else {
-    note('the chat screen did not open');
-  }
-
+  // The support screen first: a deep link that follows the chat screen can land
+  // on the chat instead, and then the report is typed into the wrong screen.
   deepLink(`support?rideId=${ride}&role=customer`, 'support-report');
   if (waitForText('الدعم والبلاغات', 15000)) {
     sleep(1500);
@@ -1704,6 +1709,14 @@ function driverSidePass() {
     note('the support screen did not open');
   }
 
+  deepLink(`chat/${ride}?role=customer&title=${encodeURIComponent('السواق')}`, 'chat-with-driver');
+  if (waitForText('محادثة المشوار', 15000)) {
+    sleep(2000);
+    shot('ds02-chat');
+  } else {
+    note('the chat screen did not open');
+  }
+
   deepLink(`ride/${done}`, 'finished-ride-rating');
   if (waitForText('قيّم', 20000) || waitForText('السواق', 12000)) {
     sleep(3000);
@@ -1716,7 +1729,7 @@ function driverSidePass() {
   }
 
   adb(['shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', 'flashqa://'], { allowFail: true });
-  sleep(3000);
+  sleep(5000);
 }
 
 function fixturePass() {
