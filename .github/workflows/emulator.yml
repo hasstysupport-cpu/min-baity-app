@@ -21,7 +21,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: isolated-fixture-apk
-          run-id: '49070716147'
+          run-id: '49074900404'
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: apk
       - uses: actions/setup-node@v4
