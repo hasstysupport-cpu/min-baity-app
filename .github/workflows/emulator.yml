@@ -53,6 +53,11 @@ jobs:
           DRIVE_STAGE: ${{ inputs.stage }}
           DRIVE_PKG: ${{ inputs.pkg }}
           DRIVE_SCHEME: ${{ inputs.scheme }}
+          # The map walk plays the driver's phone while the customer's screen is
+          # open, so it needs the same public Supabase values the app is built
+          # with. They are the anon key, the one that ships inside the APK.
+          EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 33

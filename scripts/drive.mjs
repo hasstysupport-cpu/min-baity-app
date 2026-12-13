@@ -8,7 +8,7 @@
 //   2. It checks the process after every action and, the moment the app is gone,
 //      dumps logcat. A crash is then evidence in the artifact, not a guess.
 
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import zlib from 'node:zlib';
 import { mkdirSync, writeFileSync, readdirSync, appendFileSync } from 'node:fs';
 
@@ -2451,6 +2451,203 @@ function negotiatePass() {
   note('--- parallel negotiation done ---');
 }
 
+// --- the map: the way to the customer, and the car moving along it ---------
+// The driver's own phone is what publishes his position, and one emulator holds
+// one signed-in account at a time. So while the customer's screen is open this
+// stage plays the driver's phone over the API: the same driver_locations row
+// his app writes, walked along a real road route toward the pickup. The
+// customer's screen is not touched - it reads the table the app reads.
+const SB_URL = process.env.EXPO_PUBLIC_SUPABASE_URL || '';
+const SB_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || '';
+
+function rest(path, { method = 'GET', token, body } = {}) {
+  const args = [
+    '-s', '-X', method, `${SB_URL}${path}`,
+    '-H', `apikey: ${SB_KEY}`,
+    '-H', `Authorization: Bearer ${token || SB_KEY}`,
+  ];
+  if (body) args.push('-H', 'Content-Type: application/json', '--data-binary', JSON.stringify(body));
+  const out = execFileSync('curl', args, { encoding: 'utf8' });
+  try {
+    return JSON.parse(out || 'null');
+  } catch {
+    return out;
+  }
+}
+
+function apiSignIn(phone, password = 'flash123') {
+  const row = rest('/auth/v1/token?grant_type=password', {
+    method: 'POST',
+    body: { email: `${phone}@minbaity.app`, password },
+  });
+  if (!row || !row.access_token) {
+    note(`api sign-in for ${phone} failed: ${typeof row === 'object' ? JSON.stringify(row).slice(0, 120) : row}`);
+    return null;
+  }
+  return { token: row.access_token, userId: row.user && row.user.id };
+}
+
+function mapPass() {
+  note('--- the map: blue way to the customer, car moving, red trip ---');
+  const show = (name) => {
+    const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
+    shot(name);
+    note(`${name}: ${texts.slice(0, 10).join(' | ') || 'no text nodes'}`);
+    if (!alive()) note(`${name}: APP PROCESS GONE`);
+    return texts;
+  };
+  if (!SB_URL || !SB_KEY) {
+    note('map: no Supabase credentials in this job, so the driver phone cannot be played');
+    return;
+  }
+
+  // the rider asks
+  freshLogin(NEG_CUSTOMER, 'flash123', 'map rider');
+  goHome();
+  if (!tapText('اطلب', { label: 'open-ride' })) deepLink('ride/new', 'map-ride');
+  sleep(2500);
+  tapText('رايح فين', { label: 'pick-drop' });
+  waitForText('دوّر على المنطقة', 8000);
+  sleep(1200);
+  const area = uiNodes().map((n) => n.text).find((t) => t === 'أبو دراز')
+    || uiNodes().map((n) => n.text).find((t) => t === 'مدينة فوه');
+  if (area) tapText(area, { label: 'pick-area', optional: true });
+  sleep(2500);
+  const priceField = uiNodes().find((n) => n.cls.includes('EditText'));
+  if (priceField) {
+    adb(['shell', 'input', 'tap', String(priceField.x), String(priceField.y)]);
+    sleep(500);
+    adb(['shell', 'input', 'text', '15']);
+    sleep(500);
+    hideKeyboard();
+    sleep(500);
+    tapText('حدد', { label: 'set-price', optional: true });
+    sleep(2000);
+  }
+  show('map00-rider-fare');
+  tapText('اطلب توك توك', { label: 'request-ride', optional: true });
+  note(`map: request sent: ${waitForText('بندور على سواق', 20000)}`);
+  show('map01-rider-requested');
+
+  // where the ride starts, so the driver's phone can set off from a distance
+  const rider = apiSignIn(NEG_CUSTOMER);
+  if (!rider) return;
+  const rows = rest(
+    `/rest/v1/rides?select=id,status,pickup_lat,pickup_lng&customer_id=eq.${rider.userId}&order=created_at.desc&limit=1`,
+    { token: rider.token },
+  );
+  const ride = Array.isArray(rows) ? rows[0] : null;
+  if (!ride) {
+    note('map: the ride row never appeared over the API');
+    return;
+  }
+  note(`map: ride ${ride.id} pickup ${ride.pickup_lat},${ride.pickup_lng}`);
+  const start = { lat: Number(ride.pickup_lat) + 0.0062, lng: Number(ride.pickup_lng) - 0.0048 };
+  adb(['emu', 'geo', 'fix', String(start.lng), String(start.lat)], { allowFail: true });
+  note(`map: emulator position set to the driver's start ${start.lat.toFixed(5)},${start.lng.toFixed(5)}`);
+
+  // the driver answers with his price
+  freshLogin(NEG_DRIVER_A, 'flash123', 'map driver');
+  adb(['emu', 'geo', 'fix', String(start.lng), String(start.lat)], { allowFail: true });
+  deepLink('driver', 'map-driver');
+  sleep(5000);
+  let card = null;
+  for (let i = 0; i < 8 && !card; i += 1) {
+    sleep(5000);
+    adb(['shell', 'input', 'swipe', '195', '700', '195', '330', '300'], { allowFail: true });
+    sleep(1200);
+    card = uiNodes().find((n) => (n.desc || '').includes('افتح الطلب'));
+  }
+  if (card) {
+    adb(['shell', 'input', 'tap', String(card.x), String(card.y)]);
+    sleep(4500);
+    const field = uiNodes().find((n) => n.cls.includes('EditText'));
+    if (field) {
+      adb(['shell', 'input', 'tap', String(field.x), String(field.y)]);
+      sleep(500);
+      adb(['shell', 'input', 'text', '18']);
+      sleep(500);
+      hideKeyboard();
+      sleep(600);
+      note(`map: driver price sent: ${tapText('ابعت سعرك', { label: 'map-send-price', optional: true })}`);
+      sleep(3500);
+    } else note('map: no price field on the driver request screen');
+    show('map02-driver-offered');
+  } else note('map: the request never reached the driver');
+
+  // the rider takes his price
+  freshLogin(NEG_CUSTOMER, 'flash123', 'map rider again');
+  sleep(2000);
+  deepLink('', 'map-rider-home');
+  sleep(3000);
+  deepLink('orders', 'map-rider-orders');
+  sleep(3000);
+  const openRide = uiNodes().find((n) => (n.text || '').includes('بندور') || (n.desc || '').includes('افتح المشوار'));
+  if (openRide) {
+    adb(['shell', 'input', 'tap', String(openRide.x), String(openRide.y)]);
+    sleep(4000);
+  }
+  const accept = uiNodes().find((n) => (n.desc || '').includes('اقبل عرض'));
+  if (accept) {
+    adb(['shell', 'input', 'tap', String(accept.x), String(accept.y)]);
+    sleep(6000);
+  } else note('map: no accept button, so no driver is on the ride');
+  show('map03-rider-accepted');
+
+  // the driver's own screen on the way to the customer: his road, in blue
+  freshLogin(NEG_DRIVER_A, 'flash123', 'map driver trip');
+  deepLink(`driver/trip/${ride.id}`, 'map-driver-trip');
+  sleep(10000);
+  show('map04-driver-approach');
+
+  // the customer watches the car come down that road
+  freshLogin(NEG_CUSTOMER, 'flash123', 'map rider watching');
+  deepLink(`ride/${ride.id}`, 'map-rider-ride');
+  sleep(9000);
+  show('map05-approach-t0');
+
+  const driver = apiSignIn(NEG_DRIVER_A);
+  if (!driver) return;
+  const providers = rest(`/rest/v1/providers?select=id,name&owner_id=eq.${driver.userId}`, { token: driver.token });
+  const provider = Array.isArray(providers) ? providers[0] : null;
+  note(`map: driver provider ${provider && provider.id}`);
+  if (!provider) return;
+
+  const child = spawn(process.execPath, ['scripts/publish-driver.mjs'], {
+    detached: true,
+    stdio: ['ignore', 'ignore', 'ignore'],
+    env: {
+      ...process.env,
+      SB_URL,
+      SB_KEY,
+      SB_TOKEN: driver.token,
+      DRIVER_ID: provider.id,
+      FROM_LAT: String(start.lat),
+      FROM_LNG: String(start.lng),
+      TO_LAT: String(ride.pickup_lat),
+      TO_LNG: String(ride.pickup_lng),
+      INTERVAL_MS: '3000',
+      DURATION_MS: '72000',
+    },
+  });
+  child.unref();
+  note('map: the driver phone is moving down the road now');
+
+  sleep(12000);
+  show('map06-approach-t12');
+  sleep(12000);
+  show('map07-approach-t24');
+  sleep(12000);
+  show('map08-approach-t36');
+
+  // the customer gets in: the line becomes the trip itself, and it is red
+  rest(`/rest/v1/rides?id=eq.${ride.id}`, { method: 'PATCH', token: driver.token, body: { status: 'started' } });
+  note('map: ride set to started');
+  sleep(11000);
+  show('map09-trip-red');
+  note('--- map done ---');
+}
+
 // The real-transport build: sign in with a real test account and open the
 // screens that read the live database. No fixture ids, so nothing here depends
 // on the QA transport.
@@ -2702,6 +2899,8 @@ function main() {
       loginsPass();
     } else if (STAGE === 'negotiate') {
       negotiatePass();
+    } else if (STAGE === 'map') {
+      mapPass();
     } else if (STAGE === 'e2e') {
       e2ePass();
     } else if (STAGE === 'smoke') {
