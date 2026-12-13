@@ -2048,6 +2048,20 @@ function e2ePass() {
   else note('e2e: no area row could be tapped');
   show('e2e04-fare');
 
+  // Name a price, so the driver's card carries «اقبل سعره» as well as his own
+  // price box, and the customer's own number is what he is accepting.
+  const priceField = uiNodes().find((n) => n.cls.includes('EditText'));
+  if (priceField) {
+    adb(['shell', 'input', 'tap', String(priceField.x), String(priceField.y)]);
+    sleep(500);
+    adb(['shell', 'input', 'text', '12']);
+    sleep(500);
+    hideKeyboard();
+    sleep(500);
+    if (tapText('حدد', { label: 'set-price', optional: true })) sleep(2000);
+    else note('e2e: the price confirm button was not found');
+    show('e2e04b-price-named');
+  } else note('e2e: no price field on the fare screen');
   if (!tapText('اطلب توك توك', { label: 'request-ride', optional: true })) note('e2e: request button not found');
   const tracking = waitForText('بندور على سواق', 20000) || waitForText('عروض السواقين', 20000) || waitForText('السواق جاي', 20000);
   note(`e2e: customer ride screen after the request: ${tracking}`);
