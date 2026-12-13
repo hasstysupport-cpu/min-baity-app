@@ -67,10 +67,10 @@ const PIN_CSS = [
   '.leaflet-control-attribution{font-size:8px!important;background:transparent!important;',
   'color:rgba(20,20,24,.42)!important;box-shadow:none!important}',
   '.leaflet-control-attribution a{color:rgba(20,20,24,.48)!important}',
-  // The arrow ring is the sprite's half-size plus 14 px, which puts the
-  // triangle's base about 4 px clear of the artwork at both marker sizes, so the
-  // direction reads at every heading. At 1.24x the base sat on the vehicle body
-  // and a sideways heading looked like no arrow at all.
+  // The arrow ring is the sprite size plus 28 px across, so its half is the
+  // sprite's half plus 14: the triangle's base then clears the artwork by about
+  // 4 px at both marker sizes and the direction reads at every heading. At 1.24x
+  // the base sat on the vehicle body and a sideways heading read as no arrow.
   // A driver with the drawn vehicle sits on a zero-size anchor, so the sprite and
   // its direction arrow stay centred on the point whatever size the zoom gives
   // them. The 3/4 artwork is never rotated: tipping it over made the tuk-tuk look
@@ -175,7 +175,7 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
     '    var img = el.querySelector("img.veh"); var ring = el.querySelector(".ring");',
     '    if (img) { img.style.width = size + "px"; img.style.height = size + "px"; }',
     '    if (ring) {',
-    '      var r = Math.round(size / 2 + 14);',
+    '      var r = Math.round(size + 28);',
     '      ring.style.width = r + "px"; ring.style.height = r + "px";',
     '      var a = Math.max(5, Math.round(size / 6));',
     '      var tri = ring.querySelector("i");',
@@ -453,7 +453,7 @@ function buildLeafletHtml({ lat, lng, zoom, interactive }) {
     '  var arrow = (typeof heading === "number" && isFinite(heading) && heading >= 0 && heading <= 360);',
     '  var root = document.createElement("div"); root.className="vehpin";',
     '  var ring = root.appendChild(document.createElement("div")); ring.className="ring";',
-    '  ring.style.cssText="width:"+Math.round(size/2+14)+"px;height:"+Math.round(size/2+14)+"px;display:"+(arrow?"block":"none")+";transform:translate(-50%,-50%) rotate("+(arrow?heading:0)+"deg)";',
+    '  ring.style.cssText="width:"+Math.round(size+28)+"px;height:"+Math.round(size+28)+"px;display:"+(arrow?"block":"none")+";transform:translate(-50%,-50%) rotate("+(arrow?heading:0)+"deg)";',
     '  var triangle = ring.appendChild(document.createElement("i")); var edge=Math.round(size/6);',
     '  triangle.style.cssText="border-width:0 "+edge+"px "+(edge*2)+"px;margin-left:"+(-edge)+"px";',
     '  var img=root.appendChild(document.createElement("img")); img.className="veh"; img.alt=""; img.src=VEHICLE_IMG[vehicle] || VEHICLE_IMG.tuktuk;',
