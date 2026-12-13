@@ -18,6 +18,8 @@ import {
   getMyDriverDocuments,
   getMyDriverProvider,
   reuploadDriverDocument,
+  setDriverPublicPhoto,
+  signedDriverPhoto,
 } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { COLORS, RADIUS, SPACE } from '../../lib/constants';
@@ -51,6 +53,8 @@ export default function DriverAccount() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busyKind, setBusyKind] = useState(null);
+  // The two shots the customer sees on the ride screen, signed for this reader.
+  const [publicPhotos, setPublicPhotos] = useState({ photo: null, tuktuk: null });
 
   const load = useCallback(async () => {
     // No session is not a reason to spin forever: the screen has a real state
@@ -64,6 +68,11 @@ export default function DriverAccount() {
     try {
       const row = await getMyDriverProvider(user.id);
       setProvider(row || null);
+      const [ownPhoto, ownTuktuk] = await Promise.all([
+        signedDriverPhoto(row?.photo_path).catch(() => null),
+        signedDriverPhoto(row?.vehicle_photo_path).catch(() => null),
+      ]);
+      setPublicPhotos({ photo: ownPhoto, tuktuk: ownTuktuk });
       if (row?.id) {
         const [docs, money_, rides_] = await Promise.all([
           getMyDriverDocuments(row.id).catch(() => []),
@@ -103,6 +112,37 @@ export default function DriverAccount() {
     try {
       await reuploadDriverDocument({ userId: user.id, providerId: provider.id, kind, uri: result.assets[0].uri });
       await load();
+    } catch (caught) {
+      setError(caught.message);
+    } finally {
+      setBusyKind(null);
+    }
+  };
+
+  // Changing either picture the customer sees. Same picker as the documents, but
+  // this one writes the public copy the ride screen reads.
+  const changePublicPhoto = async (kind) => {
+    if (!provider?.id || busyKind) return;
+    setError('');
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      setError('محتاجين إذن الصور علشان ترفع صورتك وصورة التوك توك');
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      quality: 0.6,
+    });
+    if (result.canceled || !result.assets?.[0]?.uri) return;
+    setBusyKind(kind);
+    try {
+      const saved = await setDriverPublicPhoto({
+        userId: user.id,
+        providerId: provider.id,
+        kind,
+        uri: result.assets[0].uri,
+      });
+      setPublicPhotos((current) => ({ ...current, [kind]: saved.url }));
     } catch (caught) {
       setError(caught.message);
     } finally {
@@ -217,6 +257,50 @@ export default function DriverAccount() {
             </View>
           </View>
         </View>
+
+        {/* 2b. the two pictures the customer sees when the ride is accepted */}
+        {provider?.id ? (
+          <View style={styles.card} testID="driver-public-photos">
+            <Txt size={13} weight="semi">
+              الصور اللي الراكب بيشوفها
+            </Txt>
+            <Txt size={11} color={COLORS.muted} style={{ marginTop: 2, lineHeight: 18 }}>
+              أول ما تقبل مشوار، الراكب بيشوف صورتك وصورة التوك توك مع اسمك ورقمك
+            </Txt>
+            <View style={styles.publicRow}>
+              {[
+                { kind: 'photo', label: 'صورتك', uri: publicPhotos.photo, icon: 'person-outline' },
+                { kind: 'tuktuk', label: 'صورة التوك توك', uri: publicPhotos.tuktuk, icon: 'car-sport-outline' },
+              ].map((item) => (
+                <View key={item.kind} style={styles.publicTile} testID={`public-${item.kind}`}>
+                  {item.uri ? (
+                    <Image source={{ uri: item.uri }} style={styles.publicImg} />
+                  ) : (
+                    <View style={[styles.publicImg, styles.publicEmpty]}>
+                      <Icon name={item.icon} size={22} color={COLORS.faint} />
+                    </View>
+                  )}
+                  <Txt size={11} color={COLORS.muted} style={{ marginTop: 6 }}>
+                    {item.label}
+                  </Txt>
+                  <Pressable
+                    onPress={() => changePublicPhoto(item.kind)}
+                    style={styles.publicBtn}
+                    testID={`change-${item.kind}`}
+                  >
+                    {busyKind === item.kind ? (
+                      <ActivityIndicator size="small" color={COLORS.orange} />
+                    ) : (
+                      <Txt size={11} weight="semi" color={COLORS.orange}>
+                        {item.uri ? 'تغيير' : 'ارفع صورة'}
+                      </Txt>
+                    )}
+                  </Pressable>
+                </View>
+              ))}
+            </View>
+          </View>
+        ) : null}
 
         {/* 3. the documents, each with its own state */}
         <View style={styles.card}>
@@ -391,4 +475,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   signOut: { alignItems: 'center', marginTop: SPACE.md, paddingVertical: SPACE.md },
+
+  publicRow: { flexDirection: 'row', gap: SPACE.md, marginTop: SPACE.md },
+  publicTile: { flex: 1, alignItems: 'center' },
+  publicImg: { width: '100%', height: 96, borderRadius: RADIUS.md, backgroundColor: COLORS.bg },
+  publicEmpty: { alignItems: 'center', justifyContent: 'center' },
+  publicBtn: { marginTop: 6, paddingVertical: 4, paddingHorizontal: 10, borderRadius: RADIUS.sm, borderWidth: 1, borderColor: COLORS.orange },
 });

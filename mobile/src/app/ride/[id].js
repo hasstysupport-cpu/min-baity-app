@@ -580,12 +580,14 @@ export default function RideScreen() {
             <View style={[styles.card, styles.vehicleCard]}>
               <Image
                 source={
-                  ride.providers?.vehicle_type === 'car'
-                    ? require('../../../assets/vehicles/car-512.png')
-                    : require('../../../assets/vehicles/tuktuk-512.png')
+                  ride.providers?.vehiclePhotoUrl
+                    ? { uri: ride.providers.vehiclePhotoUrl }
+                    : ride.providers?.vehicle_type === 'car'
+                      ? require('../../../assets/vehicles/car-512.png')
+                      : require('../../../assets/vehicles/tuktuk-512.png')
                 }
                 style={styles.vehiclePhoto}
-                resizeMode="contain"
+                resizeMode={ride.providers?.vehiclePhotoUrl ? 'cover' : 'contain'}
               />
               <Txt variant="caption" color={COLORS.muted} style={{ marginTop: SPACE.xs }}>
                 {vehicleLabel(ride.providers?.vehicle_type)}

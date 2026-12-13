@@ -773,6 +773,21 @@ export async function reuploadDriverDocument({ userId, providerId, kind, uri }) 
   return true;
 }
 
+// The two pictures the customer is meant to see when the ride is accepted: his
+// own face and his own tuk-tuk. They go to the public driver bucket and every
+// reader gets a signed link, so the driver's own screen and the customer's ride
+// screen show the same shot instead of a drawing of a tuk-tuk.
+export async function setDriverPublicPhoto({ userId, providerId, kind, uri }) {
+  if (!userId) throw new Error('لازم تسجل دخول الأول');
+  if (!providerId) throw new Error('لسه مفيش ملف سواق، ابعت الطلب الأول');
+  if (kind !== 'photo' && kind !== 'tuktuk') throw new Error('نوع الصورة مش معروف');
+  const path = await uploadPublicPhoto(userId, uri, kind);
+  const column = kind === 'photo' ? 'photo_path' : 'vehicle_photo_path';
+  const { error } = await supabase.from('providers').update({ [column]: path }).eq('id', providerId);
+  if (error) throw new Error(error.message);
+  return { path, url: await signedDriverPhoto(path) };
+}
+
 // The driver's own rides, newest first, and what he made on each.
 export function getDriverRides(providerId) {
   return run(
@@ -818,7 +833,7 @@ export function getMyDriverProvider(userId) {
       .from('providers')
       // plate and submitted_at are what the driver's own account screen shows;
       // without them the screen said 'من غير نمرة' on a row that had one.
-      .select('id, owner_id, name, full_name, type, status, vehicle_type, plate, phone, submitted_at, is_bot')
+      .select('id, owner_id, name, full_name, type, status, vehicle_type, plate, phone, submitted_at, is_bot, photo_path, vehicle_photo_path')
       .eq('owner_id', userId)
       .eq('type', 'driver')
       .maybeSingle(),
