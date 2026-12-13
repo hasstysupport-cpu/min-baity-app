@@ -255,8 +255,8 @@ export function getRideMessages(rideId) {
 }
 
 export async function sendRideMessage({ rideId, role, body }) {
-  const { data: session } = await supabase.auth.getSession();
-  const senderId = session?.user?.id;
+  const { data } = await supabase.auth.getSession();
+  const senderId = data?.session?.user?.id;
   if (!senderId) throw new Error('لازم تسجل دخول الأول');
   const text = String(body || '').trim();
   if (!text) return null;
@@ -283,8 +283,8 @@ export function getMyRatingForRide(rideId) {
 // and the ride id travels with the report so the office opens it with the trip
 // in front of it instead of asking which trip the person means.
 export async function submitSupportReport({ rideId, category, message, role }) {
-  const { data: session } = await supabase.auth.getSession();
-  const userId = session?.user?.id;
+  const { data } = await supabase.auth.getSession();
+  const userId = data?.session?.user?.id;
   if (!userId) throw new Error('لازم تسجل دخول الأول');
   const text = String(message || '').trim();
   if (!category) throw new Error('اختار نوع المشكلة الأول');
@@ -301,8 +301,8 @@ export async function submitSupportReport({ rideId, category, message, role }) {
 }
 
 export async function rateRide({ rideId, driverId, stars, comment }) {
-  const { data: session } = await supabase.auth.getSession();
-  const customerId = session?.user?.id;
+  const { data } = await supabase.auth.getSession();
+  const customerId = data?.session?.user?.id;
   if (!customerId) throw new Error('لازم تسجل دخول الأول');
   const { error } = await supabase
     .from('ride_ratings')
