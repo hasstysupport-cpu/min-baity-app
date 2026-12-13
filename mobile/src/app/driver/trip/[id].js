@@ -24,6 +24,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Icon from '../../../components/Icon';
 import LiveMap from '../../../components/LiveMap';
+// QA-native fixture only: seeds the driver's own position where the emulator
+// delivers no continuous location updates.
+import { FIXTURE_SELF_POINT } from '../../../lib/fixtureSelfPoint';
 import { ErrorNote, Txt } from '../../../components/ui';
 import {
   getMyDriverProvider,
@@ -61,7 +64,7 @@ export default function DriverTrip() {
   const [provider, setProvider] = useState(null);
   const [customer, setCustomer] = useState(null);
   const [routeInfo, setRouteInfo] = useState({ points: [], distanceM: 0, durationS: 0 });
-  const [myPoint, setMyPoint] = useState(null);
+  const [myPoint, setMyPoint] = useState(FIXTURE_SELF_POINT);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);

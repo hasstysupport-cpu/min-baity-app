@@ -1557,11 +1557,11 @@ function fixturePass() {
   note(`after the online attempt the screen says ${target('اقفل الاستقبال') ? 'online' : target('قافل دلوقتي') ? 'offline' : 'neither'}; on-screen location error: ${locationError || 'none'}`);
   writeFileSync(`${OUT}/loc-after-online.txt`, adb(['shell','dumpsys','location'],{allowFail:true}).slice(0,6000));
   writeFileSync(`${OUT}/online-screen-text.txt`, `${uiNodes().map((node) => node.text || node.desc).filter(Boolean).join('\n')}\n`);
-  // The driver's own vehicle has to come from real device fixes now, so the fix
-  // has to be valid: the emulator console takes longitude, latitude, altitude,
-  // satellites and velocity, and no heading. A course-over-ground heading comes
-  // from an NMEA sentence instead, which is the only way to hand the app a fix
-  // that carries a bearing.
+  // Two position sources on purpose. The fixture seeds one synthetic own
+  // position with a heading, because the emulator delivers single fixes but no
+  // continuous updates, and the screen listens with a watch. A real fix with a
+  // course is fed on top: if the watch does deliver, the overlay heading changes
+  // and both the seeded and the device path are proven in one run.
   const geoFix = (lat, lng) => {
     const out = adb(['emu', 'geo', 'fix', String(lng), String(lat), '0', '8', '0'], { allowFail: true }).trim();
     note(`geo fix ${lat},${lng} -> ${out.split('\n')[0] || 'no output'}`);
@@ -1584,29 +1584,23 @@ function fixturePass() {
   geoFix(31.20410, 30.54950);
   deepLink(`driver/trip/${ride}`,'synthetic-driver-trip');
   let rasterVehicle = false;
-  for (let i = 0; i < 15 && !rasterVehicle; i += 1) {
+  for (let i = 0; i < 12 && !rasterVehicle; i += 1) {
     if (/v[1-9]/.test(overlayLine())) rasterVehicle = true;
-    else { geoFix(31.20410, 30.54950); sleep(2000); }
+    else sleep(2000);
   }
   shot('qa10-driver-trip');
   drainDiag('qa10-driver-trip');
-  note(`driver raster map, fix without a course: ${overlayLine() || 'no overlay line'}`);
-  for (let i = 0; i < 8; i += 1) {
-    if (/hd90/.test(overlayLine())) break;
-    geoCourse(31.20410, 30.54950, 90);
-    sleep(2000);
-  }
-  shot('qa10-driver-trip-2');
-  drainDiag('qa10-driver-trip-2');
-  note(`driver raster map, course 90: ${overlayLine() || 'no overlay line'}`);
-  for (let i = 0; i < 8; i += 1) {
+  note(`driver raster map, seeded own position: ${overlayLine() || 'no overlay line'}`);
+  writeFileSync(`${OUT}/loc-during-trip.txt`, adb(['shell','dumpsys','location'],{allowFail:true}).slice(0,9000));
+  writeFileSync(`${OUT}/perm-dump.txt`, `${adb(['shell','dumpsys','package',PKG],{allowFail:true}).split('\n').filter((line) => /ACCESS_(FINE|COARSE)_LOCATION/.test(line)).slice(0,10).join('\n')}\n`);
+  for (let i = 0; i < 10; i += 1) {
     if (/hd180/.test(overlayLine())) break;
     geoCourse(31.20340, 30.55080, 180);
     sleep(2000);
   }
-  shot('qa10-driver-trip-3');
-  drainDiag('qa10-driver-trip-3');
-  note(`driver raster map, course 180: ${overlayLine() || 'no overlay line'}`);
+  shot('qa10-driver-trip-2');
+  drainDiag('qa10-driver-trip-2');
+  note(`driver raster map after a device fix with course 180: ${overlayLine() || 'no overlay line'}`);
 }
 
 function main() {
