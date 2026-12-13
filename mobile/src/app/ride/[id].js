@@ -571,7 +571,7 @@ export default function RideScreen() {
                 />
               ) : (
                 <View style={styles.avatar}>
-                  <Icon name="car-sport" size={20} color={COLORS.accent} />
+                  <Icon name="person" size={22} color={COLORS.muted} />
                 </View>
               )}
               <View style={{ flex: 1, alignItems: 'flex-end' }}>
