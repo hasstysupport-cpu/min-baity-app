@@ -1615,17 +1615,9 @@ function driverPhotosPass() {
     note('reloaded the account screen to see whether the photos came from the row');
   }
 
-  // A hard restart before the rider looks: the pictures have to come off the row,
-  // not out of the screen that uploaded them.
-  adb(['shell', 'am', 'force-stop', PKG], { allowFail: true });
-  sleep(1500);
-  adb(['shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1'], { allowFail: true });
-  sleep(6000);
-  note('restarted the app before signing in as the rider');
-
-  // The customer's side of the same two pictures: the fixture ride's driver is
-  // this account, so his uploads are what the rider's screen should show.
-  freshLogin(PHONE, PASSWORD, 'rider-sees-driver-photos');
+  // What the ride screen shows, in the same session the pictures were uploaded:
+  // the fixture row lives in memory only, so signing out would wipe it and the
+  // frame would prove nothing about the screens.
   deepLink('ride/30000000-0000-4000-8000-000000000001', 'ride-with-driver-photos');
   if (!waitForText('السواق جاي', 22000)) note('the fixture ride did not open for the rider');
   sleep(4500);

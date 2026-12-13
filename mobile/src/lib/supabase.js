@@ -66,6 +66,6 @@ function query(table){
 }
 export const isConfigured=true;
 export const supabase={from:query,rpc:async(name)=>reply(name==='ride_counterpart_name'?'راكب تجريبي':null),
-  auth:{getSession:async()=>reply({session}),onAuthStateChange(fn){subscribers.add(fn);return{data:{subscription:{unsubscribe:()=>subscribers.delete(fn)}}};},async signInWithPassword({email}){const p=[rider,driver].find(x=>email===x.phone+'@minbaity.app');if(!p)return{error:new Error('Invalid login credentials')};session={user:{id:p.id,user_metadata:{full_name:p.full_name,phone:p.phone}}};for(const fn of subscribers)fn('SIGNED_IN',session);return reply({session});},async signOut(){session=null;for(const fn of subscribers)fn('SIGNED_OUT',session);return reply({});}},
+  auth:{getSession:async()=>reply({session}),getUser:async()=>reply({user:session?.user||null}),onAuthStateChange(fn){subscribers.add(fn);return{data:{subscription:{unsubscribe:()=>subscribers.delete(fn)}}};},async signInWithPassword({email}){const p=[rider,driver].find(x=>email===x.phone+'@minbaity.app');if(!p)return{error:new Error('Invalid login credentials')};session={user:{id:p.id,user_metadata:{full_name:p.full_name,phone:p.phone}}};for(const fn of subscribers)fn('SIGNED_IN',session);return reply({session});},async signOut(){session=null;for(const fn of subscribers)fn('SIGNED_OUT',session);return reply({});}},
   removeChannel(ch){channels.delete(ch);}};
 export function realtimeChannel(){const ch={handlers:[],on(_,filter,cb){ch.handlers.push({filter,cb});return ch;},subscribe(){channels.add(ch);return ch;}};return ch;}
