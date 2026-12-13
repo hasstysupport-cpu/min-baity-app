@@ -2123,6 +2123,194 @@ function e2ePass() {
   note('--- real end-to-end done ---');
 }
 
+// The demo fleet end to end: three cold starts, a customer requesting, a driver
+// opening the request, naming his own price and taking the job, then a second
+// customer's request while that driver is already on a trip.
+const DEMO_CUSTOMER = process.env.DRIVE_PHONE || '01223456789';
+const DEMO_CUSTOMER_PW = process.env.DRIVE_PASSWORD || 'flash123';
+const DEMO_DRIVER = process.env.DRIVE_DRIVER_PHONE || '01098765432';
+const DEMO_DRIVER_PW = process.env.DRIVE_DRIVER_PASSWORD || 'flash123';
+const DEMO_CUSTOMER_2 = process.env.DRIVE_PHONE_2 || '01276543210';
+
+function demoPass() {
+  note('--- demo fleet ---');
+  const show = (name) => {
+    const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
+    shot(name);
+    note(`${name}: ${texts.slice(0, 6).join(' | ') || 'no text nodes'}`);
+    if (!alive()) note(`${name}: APP PROCESS GONE`);
+    return texts;
+  };
+
+  // 1. three cold starts, each one recorded even when the app dies
+  for (let i = 1; i <= 3; i += 1) {
+    adb(['shell', 'pm', 'clear', PKG], { allowFail: true });
+    sleep(1500);
+    adb(['shell', 'logcat', '-c'], { allowFail: true });
+    adb(['shell', 'am', 'start', '-n', `${PKG}/.MainActivity`], { allowFail: true });
+    sleep(13000);
+    if (alive()) {
+      note(`launch ${i}: running after 13s`);
+      show(`demo00-launch-${i}`);
+    } else {
+      note(`launch ${i}: DIED before the first screen`);
+      writeFileSync(`${OUT}/launch-${i}-logcat.txt`, adb(['shell', 'logcat', '-d', '-v', 'time'], { allowFail: true }));
+      writeFileSync(`${OUT}/launch-${i}-crash.txt`, adb(['shell', 'logcat', '-d', '-b', 'crash', '-v', 'time'], { allowFail: true }));
+      shot(`demo00-launch-${i}-died`);
+    }
+  }
+
+  // 2. the customer asks for a tuk-tuk with his own number on it
+  freshLogin(DEMO_CUSTOMER, DEMO_CUSTOMER_PW, 'demo customer');
+  const inHome = waitForText('الرئيسية', 20000) || Boolean(target('رايح فين النهاردة'));
+  note(`demo: customer signed in: ${inHome}`);
+  show('demo01-customer-home');
+  if (!inHome) return;
+  goHome();
+  if (!tapText('اطلب', { label: 'open-ride' })) deepLink('ride/new', 'demo-ride');
+  sleep(2500);
+  tapText('رايح فين', { label: 'pick-drop' });
+  waitForText('دوّر على المنطقة', 8000);
+  sleep(1200);
+  const area = uiNodes().map((n) => n.text).find((t) => t === 'أبو دراز')
+    || uiNodes().map((n) => n.text).find((t) => t === 'مدينة فوه');
+  note(`demo: drop area ${area || 'none'}`);
+  if (area) tapText(area, { label: 'pick-area', optional: true });
+  sleep(2500);
+  const priceField = uiNodes().find((n) => n.cls.includes('EditText'));
+  if (priceField) {
+    adb(['shell', 'input', 'tap', String(priceField.x), String(priceField.y)]);
+    sleep(500);
+    adb(['shell', 'input', 'text', '15']);
+    sleep(500);
+    hideKeyboard();
+    sleep(500);
+    tapText('حدد', { label: 'set-price', optional: true });
+    sleep(2000);
+  }
+  show('demo02-customer-fare');
+  if (!tapText('اطلب توك توك', { label: 'request-ride', optional: true })) note('demo: request button not found');
+  note(`demo: request sent: ${waitForText('بندور على سواق', 20000)}`);
+  show('demo03-customer-requested');
+
+  // 3. the driver takes it
+  freshLogin(DEMO_DRIVER, DEMO_DRIVER_PW, 'demo driver');
+  note(`demo: driver signed in: ${waitForText('الرئيسية', 20000) || Boolean(target('رايح فين النهاردة'))}`);
+  deepLink('driver', 'demo-driver-mode');
+  sleep(5000);
+  show('demo04-driver-mode');
+  let card = null;
+  for (let i = 0; i < 10 && !card; i += 1) {
+    sleep(5000);
+    adb(['shell', 'input', 'swipe', '195', '700', '195', '330', '300'], { allowFail: true });
+    sleep(1200);
+    card = uiNodes().find((n) => (n.desc || '').includes('افتح الطلب'));
+  }
+  if (!card) {
+    note('demo: no request card reached the driver');
+    show('demo05-driver-empty');
+    return;
+  }
+  show('demo05-driver-requests');
+  adb(['shell', 'input', 'tap', String(card.x), String(card.y)]);
+  sleep(4500);
+  show('demo06-request-detail');
+
+  // his own price first: the negotiation has to start with the driver
+  const field = uiNodes().find((n) => n.cls.includes('EditText'));
+  if (field) {
+    adb(['shell', 'input', 'tap', String(field.x), String(field.y)]);
+    sleep(500);
+    adb(['shell', 'input', 'text', '18']);
+    sleep(500);
+    hideKeyboard();
+    sleep(500);
+    if (tapText('ابعت سعرك', { label: 'send-my-price', optional: true })) {
+      sleep(3500);
+      show('demo07-driver-offered');
+    }
+  }
+  // back on the list, take the customer's number
+  back();
+  sleep(2500);
+  card = uiNodes().find((n) => (n.desc || '').includes('افتح الطلب'));
+  if (card) {
+    adb(['shell', 'input', 'tap', String(card.x), String(card.y)]);
+    sleep(4500);
+    if (tapText('اقبل سعره', { label: 'accept-customer-price', optional: true })) {
+      sleep(5000);
+      show('demo08-driver-accepted');
+    }
+  }
+
+  // 4. while he is on a trip, a second customer asks: he must still see it
+  note('--- a second request while the driver is on a trip ---');
+  freshLogin(DEMO_CUSTOMER_2, DEMO_CUSTOMER_PW, 'second customer');
+  note(`demo: second customer signed in: ${waitForText('الرئيسية', 20000) || Boolean(target('رايح فين النهاردة'))}`);
+  goHome();
+  if (!tapText('اطلب', { label: 'open-ride-2' })) deepLink('ride/new', 'demo-ride-2');
+  sleep(2500);
+  tapText('رايح فين', { label: 'pick-drop-2' });
+  waitForText('دوّر على المنطقة', 8000);
+  sleep(1200);
+  const area2 = uiNodes().map((n) => n.text).find((t) => t === 'قبريط')
+    || uiNodes().map((n) => n.text).find((t) => t === 'مدينة فوه');
+  if (area2) tapText(area2, { label: 'pick-area-2', optional: true });
+  sleep(2500);
+  if (!tapText('اطلب توك توك', { label: 'request-ride-2', optional: true })) note('demo: second request button not found');
+  note(`demo: second request sent: ${waitForText('بندور على سواق', 20000)}`);
+  show('demo09-second-request');
+
+  freshLogin(DEMO_DRIVER, DEMO_DRIVER_PW, 'driver again');
+  deepLink('driver', 'driver-again');
+  sleep(6000);
+  let onTrip = null;
+  let newCard = null;
+  for (let i = 0; i < 8 && !newCard; i += 1) {
+    sleep(5000);
+    adb(['shell', 'input', 'swipe', '195', '700', '195', '330', '300'], { allowFail: true });
+    sleep(1200);
+    onTrip = uiNodes().find((n) => (n.text || '').includes('مشوار شغال') || (n.text || '').includes('جاي للعميل'));
+    newCard = uiNodes().find((n) => (n.desc || '').includes('افتح الطلب'));
+  }
+  note(`demo: driver on a trip: ${Boolean(onTrip)}; new request visible: ${Boolean(newCard)}`);
+  show('demo10-driver-on-trip-with-request');
+  note('--- demo fleet done ---');
+}
+
+// Every demo account, one after another: sign in, and for a driver also open
+// driver mode. A single failure here names the account instead of hiding it.
+const LOGIN_LIST = [
+  ['01223456789', 'customer'], ['01276543210', 'customer'], ['01555667788', 'customer'],
+  ['01144556677', 'customer'], ['01599887766', 'customer'],
+  ['01098765432', 'driver'], ['01122334455', 'driver'], ['01233445566', 'driver'],
+  ['01544556677', 'driver'], ['01066778899', 'driver'], ['01199887766', 'driver'],
+  ['01033445566', 'driver'], ['01288990011', 'driver'], ['01566778899', 'driver'],
+  ['01155443322', 'driver'],
+];
+
+function loginsPass() {
+  note('--- every demo account ---');
+  for (const [phone, role] of LOGIN_LIST) {
+    freshLogin(phone, 'flash123', `login ${phone}`);
+    const home = waitForText('الرئيسية', 18000) || Boolean(target('رايح فين النهاردة'));
+    let extra = '';
+    if (role === 'driver') {
+      deepLink('driver', `driver-${phone}`);
+      sleep(4500);
+      const texts = uiNodes().map((n) => n.text).filter(Boolean);
+      extra = texts.some((t) => t.includes('وضع السواق'))
+        ? 'driver-mode'
+        : texts.some((t) => t.includes('لسه مسجلتش كسواق'))
+          ? 'not-a-driver'
+          : 'unclear';
+    }
+    shot(`login-${phone}`);
+    note(`login ${phone} (${role}): ${home ? 'signed in' : 'FAILED'}${extra ? `; ${extra}` : ''}`);
+  }
+  note('--- every demo account done ---');
+}
+
 // The real-transport build: sign in with a real test account and open the
 // screens that read the live database. No fixture ids, so nothing here depends
 // on the QA transport.
@@ -2368,6 +2556,10 @@ function main() {
   try {
     if (STAGE === 'sweep') {
       deliverySweep();
+    } else if (STAGE === 'demo') {
+      demoPass();
+    } else if (STAGE === 'logins') {
+      loginsPass();
     } else if (STAGE === 'e2e') {
       e2ePass();
     } else if (STAGE === 'smoke') {
