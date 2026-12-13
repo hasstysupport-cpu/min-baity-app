@@ -302,6 +302,9 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId }) {
     '  function symbolCount(){ try { var total=0; (map.getStyle().layers||[]).forEach(function(l){ if (l.type!=="symbol") return; try { total += map.queryRenderedFeatures({layers:[l.id]}).length; } catch(e){} }); return total; } catch(e){ return -1; } }',
 '  function reportFeatures(){ var area=-1; try { area = map.getLayer("area-labels") ? map.queryRenderedFeatures({layers:["area-labels"]}).length : -2; } catch (e) { area = -3; } post({type:"features", engine:"maplibre", zoom:map.getZoom(), pins:Object.keys(pins).length, vehicles:document.querySelectorAll("img.veh").length, headings:Array.from(document.querySelectorAll(".vehpin .ring")).filter(function(r){return r.style.display!=="none";}).length, routePts:lastRoute ? lastRoute.length : 0, area:area, symbols:symbolCount()}); }',
     '  map.on("zoomend", reportFeatures);',
+    // Symbols are placed on the frames after a style change, so a report taken on
+    // the first zoomend can show no placed labels. Report once the map settles too.
+    '  map.on("idle", reportFeatures);',
     // The pins alone are not enough: a road route can swing far outside the box
     // around its two ends, so the camera has to hold the whole line.
     '  function applyFit(){',
@@ -341,7 +344,7 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId }) {
     '      if (layer.type === "symbol") {',
     '        var tf = layer.layout && layer.layout["text-field"];',
     '        if (!tf) return;',
-    '        map.setLayoutProperty(layer.id, "text-field", ["coalesce", ["get", "name:ar"], ["get", "name:nonlatin"], ["get", "name:latin"]]);',
+    '        map.setLayoutProperty(layer.id, "text-field", ["coalesce", ["get", "name:ar"], ["get", "name:nonlatin"], ["get", "name:latin"], ["get", "name"]]);',
     '        return;',
     '      }',
     '      if (layer.type === "line" && ROAD_TWEAKS[layer.id]) map.setPaintProperty(layer.id, "line-color", ROAD_TWEAKS[layer.id]);',
@@ -352,12 +355,12 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId }) {
     '      }',
     '    });',
     // The basemap's own area labels stop at zoom 14 or 15, so the order screen at
-    // zoom 15 showed streets with no village or neighbourhood names at all. This
-    // layer keeps the real place names visible from the city zoom right down to
-    // street level. It is inserted before the style's first symbol layer so the
-    // area names are placed before the street names and cannot be collided away.
-    '    var firstSymbol = null;',
-    '    (map.getStyle().layers || []).forEach(function(l){ if (!firstSymbol && l.type === "symbol") firstSymbol = l.id; });',
+    // zoom 13 to 15 showed streets with no village or neighbourhood names at all.
+    // This layer keeps the real place names visible from the city zoom right down
+    // to street level. It goes on top of the style: MapLibre places symbols from
+    // the topmost layer down, so a layer inserted under the basemap's own labels
+    // is placed last and loses every collision - measured at zero labels placed
+    // at zoom 13 and 15, against two placed when the same layer sits on top.
     '    map.addLayer({',
     '      id: "area-labels", type: "symbol", source: "openmaptiles", "source-layer": "place", minzoom: 8,',
     '      filter: ["match", ["get", "class"], ["suburb", "neighbourhood", "quarter", "village", "town", "hamlet"], true, false],',
@@ -365,7 +368,7 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId }) {
     '        "text-font": ["Noto Sans Regular"], "text-max-width": 8, "text-padding": 2, "text-line-height": 1.1,',
     '        "text-size": ["interpolate", ["linear"], ["zoom"], 8, 11, 12, 12, 14, 13.5, 17, 15]},',
     '      paint: {"text-color": "rgba(255,255,255,0.98)", "text-halo-color": "#0C0C0C", "text-halo-width": 2, "text-halo-blur": 0.5}',
-    '    }, firstSymbol || undefined);',
+    '    });',
     '    ensureRouteLayers();',
     '    map.resize();',
     '    post({type: "ready"});',
