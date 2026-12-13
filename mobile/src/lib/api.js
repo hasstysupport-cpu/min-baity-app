@@ -5,6 +5,7 @@
 // put it straight into their error state.
 
 import { supabase } from './supabase';
+import { haversineKm } from './format';
 import { DELIVERY_FEES } from './constants';
 
 // The database answers in English, and its words used to land on the screen as
@@ -393,6 +394,20 @@ export function pingRide(rideId, side) {
 
 export function cancelRide(id) {
   return run(supabase.from('rides').update({ status: 'cancelled' }).eq('id', id).select().maybeSingle());
+}
+
+// How many drivers are online and close enough to see this request. The request
+// is not assigned to anyone: every online driver within range sees it in his
+// own list and the first to take it wins, so the rider is shown that number
+// instead of a single name.
+export async function getNearbyOnlineDriversCount(lat, lng, radiusKm = 8) {
+  if (!lat || !lng) return 0;
+  const rows = await run(
+    supabase.from('driver_locations').select('driver_id, lat, lng').eq('is_online', true),
+  );
+  return (rows || []).filter(
+    (row) => row.lat && row.lng && haversineKm({ lat, lng }, { lat: row.lat, lng: row.lng }) <= radiusKm,
+  ).length;
 }
 
 export function getDriverLocation(driverId) {

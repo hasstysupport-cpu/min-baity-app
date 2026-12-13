@@ -27,12 +27,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../../components/Icon';
 import LiveMap from '../../components/LiveMap';
 import { ErrorNote, Txt } from '../../components/ui';
+import PriceField from '../../components/PriceField';
 import { isTopDriver } from '../../lib/badges';
 import {
   acceptRideOffer,
   cancelRide,
   driverPhotoUrl,
   getDriverLocation,
+  getNearbyOnlineDriversCount,
   getRide,
   getRideMessages,
   getRideOffers,
@@ -73,6 +75,7 @@ export default function RideScreen() {
   const { height: windowHeight } = useWindowDimensions();
 
   const [ride, setRide] = useState(null);
+  const [nearbyCount, setNearbyCount] = useState(null);
   const [captainPoint, setCaptainPoint] = useState(null);
   const [routeInfo, setRouteInfo] = useState({ points: [], distanceM: 0, durationS: 0 });
   const [error, setError] = useState('');
@@ -225,6 +228,21 @@ export default function RideScreen() {
       setBusy(false);
     }
   };
+
+  // The request goes to every online driver nearby, not to one of them, so the
+  // rider is told how many it reached and that the first to accept wins.
+  useEffect(() => {
+    if (ride?.status !== 'requested' || !ride?.pickup_lat) return undefined;
+    let cancelled = false;
+    getNearbyOnlineDriversCount(ride.pickup_lat, ride.pickup_lng)
+      .then((count) => {
+        if (!cancelled) setNearbyCount(count);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [ride?.status, ride?.pickup_lat, ride?.pickup_lng]);
 
   const markers = useMemo(() => {
     if (!ride) return [];
@@ -454,27 +472,30 @@ export default function RideScreen() {
           {ride.status === 'requested' ? (
             <>
               <View style={styles.card}>
-                <Txt variant="bodyStrong">سعر تقترحه</Txt>
-                <View style={styles.suggestRow}>
-                  <Pressable onPress={saveSuggestion} style={styles.suggestBtn} accessibilityRole="button">
-                    <Txt variant="micro" color={COLORS.onPrimary}>
-                      حدّث
-                    </Txt>
-                  </Pressable>
-                  <TextInput
-                    value={suggestDraft}
-                    onChangeText={(text) => setSuggestDraft(text.replace(/[^0-9]/g, '').slice(0, 4))}
-                    onSubmitEditing={saveSuggestion}
-                    keyboardType="number-pad"
-                    placeholder="من غير سعر"
-                    placeholderTextColor={COLORS.faint}
-                    style={styles.suggestInput}
-                    accessibilityLabel="سعر تقترحه"
-                  />
-                </View>
-                <Txt variant="caption" color={COLORS.muted} style={{ marginTop: SPACE.sm }}>
-                  السواق بيرد بسعره، وانت تقبل اللي يعجبك. الدفع كاش بره التطبيق.
+                <Txt variant="bodyStrong">
+                  {nearbyCount == null
+                    ? 'بندوّر على السواقين القريبين منك'
+                    : nearbyCount > 0
+                      ? `طلبك اتبعت لـ ${nearbyCount} سواق قريبين منك`
+                      : 'مفيش سواق قريب متاح دلوقتي'}
                 </Txt>
+                <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 4 }}>
+                  الطلب بيوصل لكل السواقين الشغالين حواليك، وأول واحد يقبل بيكسب. بعدها تتفقوا على السعر.
+                </Txt>
+              </View>
+              <View style={{ gap: SPACE.sm }}>
+                <PriceField
+                  label="سعرك اللي تقترحه (ج.م)"
+                  value={suggestDraft}
+                  onChangeText={setSuggestDraft}
+                  current={ride.offered_price ? Number(ride.offered_price) : null}
+                  hint="السواق بيرد بسعره، وانت تقبل اللي يعجبك. الدفع كاش بره التطبيق."
+                />
+                <Pressable onPress={saveSuggestion} style={styles.suggestBtnWide} accessibilityRole="button">
+                  <Txt variant="bodyStrong" color={COLORS.onPrimary}>
+                    ابعت السعر للسواق
+                  </Txt>
+                </Pressable>
               </View>
 
               {driverWords ? (
@@ -988,6 +1009,12 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontSize: 15,
     fontWeight: '700',
+  },
+  suggestBtnWide: {
+    backgroundColor: COLORS.accent,
+    borderRadius: RADIUS.sm,
+    paddingVertical: SPACE.md,
+    alignItems: 'center',
   },
   suggestBtn: {
     paddingHorizontal: SPACE.md,

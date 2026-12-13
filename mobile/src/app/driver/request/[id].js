@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../../../components/Icon';
 import LiveMap from '../../../components/LiveMap';
 import { ErrorNote, Txt } from '../../../components/ui';
+import PriceField from '../../../components/PriceField';
 import {
   acceptRideAsDriver,
   getDriverLocation,
@@ -290,15 +291,13 @@ export default function DriverRequestScreen() {
                 </>
               ) : null}
 
-              <View style={[styles.row, { marginTop: Number(ride.offered_price) > 0 ? SPACE.md : 0 }]}>
-                <TextInput
+              <View style={{ marginTop: Number(ride.offered_price) > 0 ? SPACE.md : 0, gap: SPACE.sm }}>
+                <PriceField
+                  label="سعرك انت (ج.م)"
                   value={price}
-                  onChangeText={(text) => setPrice(text.replace(/[^0-9]/g, '').slice(0, 4))}
-                  keyboardType="number-pad"
-                  placeholder="سعرك"
-                  placeholderTextColor={COLORS.faint}
-                  style={styles.input}
-                  accessibilityLabel="سعرك"
+                  onChangeText={setPrice}
+                  current={Number(ride.offered_price) || null}
+                  hint="اكتب السعر اللي يرضيك، والزبون يرد عليك في المحادثة."
                 />
                 <Pressable
                   onPress={offer}

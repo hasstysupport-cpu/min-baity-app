@@ -33,6 +33,7 @@ import AreaPicker from '../../components/AreaPicker';
 import Icon from '../../components/Icon';
 import LiveMap from '../../components/LiveMap';
 import { ErrorNote, Txt } from '../../components/ui';
+import PriceField from '../../components/PriceField';
 import { createRide, getAreas } from '../../lib/api';
 import { describePoint, searchPlaces } from '../../lib/geocode';
 import { useAuth } from '../../lib/auth';
@@ -480,20 +481,13 @@ export default function NewRideScreen() {
         {/* The platform sets no fare. The rider may name his own number here and
             the driver answers it with his, which is what keeps this an
             advertising platform and not a transport operator. */}
-        <View style={styles.priceRow}>
-          <TextInput
-            value={suggested}
-            onChangeText={(text) => setSuggested(text.replace(/[^0-9]/g, '').slice(0, 4))}
-            keyboardType="number-pad"
-            placeholder="سعر تقترحه"
-            placeholderTextColor={COLORS.faint}
-            style={styles.priceInput}
-            accessibilityLabel="سعر تقترحه"
-          />
-          <Txt size={11} color={COLORS.muted} style={{ flex: 1 }} align="right" numberOfLines={3}>
-            لو حبيت اقترح سعر، والسواق يرد بسعره. مش لازم — تقدر تسيبها له. الدفع كاش بره التطبيق.
-          </Txt>
-        </View>
+        <PriceField
+          label="سعرك اللي تقترحه (ج.م)"
+          value={suggested}
+          onChangeText={setSuggested}
+          placeholder="0"
+          hint="لو حبيت اقترح سعر، والسواق يرد بسعره. مش لازم — تقدر تسيبها له. الدفع كاش بره التطبيق."
+        />
         </ScrollView>
 
         <View style={styles.actions}>
