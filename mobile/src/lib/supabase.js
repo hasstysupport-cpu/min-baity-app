@@ -32,7 +32,7 @@ const delay=(ms)=>new Promise(resolve=>setTimeout(resolve,ms));
 function emit(table,row){for(const ch of channels){for(const item of ch.handlers){if(item.filter.table===table)item.cb({new:row});}}}
 function query(table){
   let filters=[], single=false, write=null;
-  const q={select(){return q;},eq(k,v){filters.push(r=>r[k]===v);return q;},in(k,v){filters.push(r=>v.includes(r[k]));return q;},gte(){return q;},order(){return q;},limit(){return q;},maybeSingle(){single=true;return q;},single(){single=true;return q;},upsert(x){write=x;return q;},
+  const q={select(){return q;},eq(k,v){filters.push(r=>r[k]===v);return q;},in(k,v){filters.push(r=>v.includes(r[k]));return q;},gte(){return q;},order(){return q;},limit(){return q;},maybeSingle(){single=true;return q;},single(){single=true;return q;},upsert(x){write=x;return q;},update(x){write=x;return q;},
     then(resolve,reject){return (async()=>{
       if (write && table==='driver_locations' && session?.user?.id===driverId && write.driver_id===providerId){point={...point,...write};updates++;console.log('[fixture] driver location writes:',updates,'online:',point.is_online);emit(table,point);}
       if (write && table==='providers'){ Object.assign(provider, write); emit(table, provider); }
