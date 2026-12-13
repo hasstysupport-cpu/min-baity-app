@@ -595,7 +595,9 @@ const signedPhotoCache = new Map();
 
 export async function signedDriverPhoto(path) {
   if (!path) return null;
-  if (/^https?:/i.test(path)) return path;
+  // A local file (the QA fixture transport keeps the picked picture itself) and
+  // a full URL are already readable; only a bucket path needs signing.
+  if (/^(https?|file|content|data|blob):/i.test(path)) return path;
   const cached = signedPhotoCache.get(path);
   if (cached && cached.expires > Date.now() + 5 * 60 * 1000) return cached.url;
   const { data, error } = await supabase.storage
@@ -781,8 +783,10 @@ export async function setDriverPublicPhoto({ userId, providerId, kind, uri }) {
   if (!userId) throw new Error('لازم تسجل دخول الأول');
   if (!providerId) throw new Error('لسه مفيش ملف سواق، ابعت الطلب الأول');
   if (kind !== 'photo' && kind !== 'tuktuk') throw new Error('نوع الصورة مش معروف');
-  const path = await uploadPublicPhoto(userId, uri, kind);
   const column = kind === 'photo' ? 'photo_path' : 'vehicle_photo_path';
+  // The QA fixture transport has no storage bucket, so the picked file is kept
+  // as it is; the real backend uploads it and stores the bucket path.
+  const path = supabase.storage?.from ? await uploadPublicPhoto(userId, uri, kind) : uri;
   const { error } = await supabase.from('providers').update({ [column]: path }).eq('id', providerId);
   if (error) throw new Error(error.message);
   return { path, url: await signedDriverPhoto(path) };

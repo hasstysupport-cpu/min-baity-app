@@ -35,6 +35,7 @@ function query(table){
   const q={select(){return q;},eq(k,v){filters.push(r=>r[k]===v);return q;},in(k,v){filters.push(r=>v.includes(r[k]));return q;},gte(){return q;},order(){return q;},limit(){return q;},maybeSingle(){single=true;return q;},single(){single=true;return q;},upsert(x){write=x;return q;},
     then(resolve,reject){return (async()=>{
       if (write && table==='driver_locations' && session?.user?.id===driverId && write.driver_id===providerId){point={...point,...write};updates++;console.log('[fixture] driver location writes:',updates,'online:',point.is_online);emit(table,point);}
+      if (write && table==='providers'){ Object.assign(provider, write); emit(table, provider); }
       if (table==='rides' && single) await delay(1750);
       if (table==='driver_locations' && single && session?.user?.id===riderId){ trackingReads++; }
       let rows=({profiles:[rider,driver],providers:[provider],rides:[ride],driver_locations:[point],areas})[table]||[];

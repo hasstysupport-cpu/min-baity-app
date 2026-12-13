@@ -1615,6 +1615,9 @@ function driverPhotosPass() {
   adb(['shell', 'input', 'swipe', '195', '700', '195', '330', '300'], { allowFail: true });
   sleep(2000);
   shot('dp04-rider-sees-tuktuk');
+  // Back to home, because the pass that follows starts from there.
+  adb(['shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', 'flashqa://']);
+  sleep(2500);
 }
 
 function fixturePass() {
