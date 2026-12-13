@@ -200,6 +200,11 @@ async function offer(rideId: string) {
   const online = await rest(`driver_locations?select=driver_id,lat,lng,is_online&is_online=is.true`);
   const busy = await rest(`rides?select=driver_id&status=in.(accepted,arriving,started)&driver_id=not.is.null`);
   const busyIds = new Set((busy ?? []).map((r: any) => r.driver_id));
+  // A driver who has already named a price owns that number. The demo answer
+  // used to land on the same row and could replace a real driver's own price
+  // with the model's, so a rider ended up agreeing to a fare nobody typed.
+  const alreadyOffered = await rest(`ride_offers?select=driver_id&ride_id=eq.${rideId}`);
+  const offeredIds = new Set((alreadyOffered ?? []).map((r: any) => r.driver_id));
 
   const pickup = { lat: ride.pickup_lat, lng: ride.pickup_lng };
   const candidates = (fencedDrivers ?? [])
@@ -210,6 +215,7 @@ async function offer(rideId: string) {
     .filter((c: any) => c.location && c.provider?.status === "approved")
     .filter((c: any) => (c.provider.vehicle_type || "car") === ride.vehicle)
     .filter((c: any) => !busyIds.has(c.provider.id))
+    .filter((c: any) => !offeredIds.has(c.provider.id))
     .map((c: any) => ({ ...c, distance: metres(pickup, { lat: c.location.lat, lng: c.location.lng }) }))
     .sort((a: any, b: any) => a.distance - b.distance);
 
@@ -285,9 +291,11 @@ async function tryOffer(ride: any, chosen: any) {
   const eta = Math.max(1, Math.min(Number(plan.eta_min) || etaFromDistance, 20));
   const message = String(plan.message || "").trim() || `${suggested ? "الرقم ده قليل شوية يا باشا، " : ""}أنا أوديك بـ ${price} جنيه.`;
 
+  // ignore-duplicates, not merge: if a row is somehow already there, his number
+  // stands and the demo answer does not overwrite it.
   await rest("ride_offers?on_conflict=ride_id,driver_id", {
     method: "POST",
-    headers: { Prefer: "return=representation,resolution=merge-duplicates" },
+    headers: { Prefer: "return=representation,resolution=ignore-duplicates" },
     body: JSON.stringify([{ ride_id: rideId, driver_id: driver.id, price, eta_min: eta }]),
   });
 

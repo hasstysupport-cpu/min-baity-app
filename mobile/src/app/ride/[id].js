@@ -342,6 +342,16 @@ export default function RideScreen() {
     return `${Math.round(captainPoint.lat * 100)}:${Math.round(captainPoint.lng * 100)}`;
   }, [enRoute, captainPoint]);
 
+  // How far the captain is, in words a person reads rather than parses.
+  const arrivalWords = useMemo(() => {
+    if (!enRoute || !captainPoint || !ride?.pickup_lat) return '';
+    const metres = Math.round(
+      haversineKm(captainPoint, { lat: ride.pickup_lat, lng: ride.pickup_lng }) * 1000,
+    );
+    if (metres < 100) return 'السواق جنبك';
+    return `يوصل في حوالي ${minutesWord(Math.max(1, Math.round(metres / 300) + 1))}`;
+  }, [enRoute, captainPoint, ride?.pickup_lat, ride?.pickup_lng]);
+
   // The line under the status: the answer to "when". It comes from the car's
   // own distance while the captain is on his way, and from the road route once
   // the trip has started. Nothing here is a promise the app makes up.
@@ -724,8 +734,13 @@ export default function RideScreen() {
                 ) : null}
                 <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 2 }}>
                   {vehicleLabel(ride.providers?.vehicle_type)}
-                  {ride.providers?.plate ? ` · ${ride.providers.plate}` : ''}
+                  {ride.providers?.plate ? ` · نمرة ${ride.providers.plate}` : ''}
                 </Txt>
+                {arrivalWords ? (
+                  <Txt variant="caption" color={COLORS.orange} style={{ marginTop: 2 }}>
+                    {arrivalWords}
+                  </Txt>
+                ) : null}
                 {ride.providers?.phone ? (
                   <Pressable
                     onPress={() => Linking.openURL(`tel:${ride.providers.phone}`)}
