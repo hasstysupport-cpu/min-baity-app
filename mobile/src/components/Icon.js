@@ -122,6 +122,9 @@ const MAP = {
   'chatbubble-outline': MessagesSquare,
   'log-out-outline': LogOut,
   'headset-outline': LifeBuoy,
+  // The support link on a running ride asks for this one; without it the row
+  // drew a bare circle.
+  'help-circle-outline': LifeBuoy,
   'build-outline': Wrench,
   'hammer-outline': Hammer,
   'settings-outline': Settings,
@@ -146,6 +149,7 @@ const MAP = {
   'viewport': Map,
   'map-outline': Map,
   locate: Locate,
+  'locate-outline': Locate,
   location: MapPin,
   'location-outline': MapPin,
   'location-sharp': MapPin,
@@ -157,6 +161,8 @@ const MAP = {
   'flame-outline': Flame,
   'star': Star,
   'star-outline': Star,
+  // The best-driver badge on the captain card.
+  ribbon: Star,
   'checkmark': Check,
   'checkmark-circle': CheckCircle2,
   'close-circle-outline': CircleX,
