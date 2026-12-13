@@ -1932,6 +1932,28 @@ function deliverySweep() {
     return show(name, expect);
   };
 
+  // The two screens behind the login screen are reached the way a rider reaches
+  // them: tap the links on it, then come back.
+  openLoginForm();
+  show('d01-login', null);
+  if (tapText('معندكش حساب', { label: 'open-register', optional: true })) {
+    sleep(3200);
+    show('d02-signup', null);
+    back();
+  } else note('d02-signup: the register link was not on the login screen');
+  if (tapText('نسيت الباسورد', { label: 'open-forgot', optional: true })) {
+    sleep(3200);
+    show('d03-forgot-password', null);
+    back();
+  } else note('d03-forgot-password: the forgot link was not on the login screen');
+  const loginFields = waitForFields(2, 15000);
+  note(`sweep login fields: ${loginFields.length}`);
+  typeInto(0, PHONE);
+  typeInto(1, PASSWORD);
+  tapText('دخول', { label: 'sweep-signin' });
+  sleep(9000);
+  note(alive() ? 'sweep: signed in as the rider' : 'sweep: APP DIED signing in');
+
   open('', 'd04-home', 'رايح فين النهاردة', 3500);
   const menu = target('القائمة');
   if (menu) {
@@ -1952,7 +1974,7 @@ function deliverySweep() {
   open('ride/30000000-0000-4000-8000-000000000001', 'd11-ride-tracking', null, 5000);
   open('ride/30000000-0000-4000-8000-000000000002', 'd12-ride-rating', null, 5000);
   open('chat/30000000-0000-4000-8000-000000000001?role=customer', 'd13-chat', null, 4000);
-  open('driver/30000000-0000-4000-8000-000000000001', 'd14-driver-page', null, 4000);
+  open('driver/20000000-0000-4000-8000-000000000001', 'd14-driver-page', null, 4000);
   open('support', 'd15-support', null);
 
   note('--- delivery sweep: driver side ---');
@@ -1977,10 +1999,34 @@ function smokePass() {
     note(`${name}: ${hit ? 'up' : 'NOT CONFIRMED'}${expect ? ` (expected "${expect}")` : ''} :: ${texts.slice(0, 5).join(' | ') || 'no text nodes'}`);
     return texts;
   };
-  const signedIn = waitForText('الرئيسية', 8000) || Boolean(target('رايح فين النهاردة'));
+  let signedIn = waitForText('الرئيسية', 8000) || Boolean(target('رايح فين النهاردة'));
   if (!signedIn) {
-    note('smoke: NO SESSION - the real account did not sign in, so the database-backed screens were not opened');
+    note('smoke: the test account did not sign in; trying to register a fresh one');
     show('sm01-login-state', null);
+    if (tapText('معندكش حساب', { label: 'open-register', optional: true })) {
+      sleep(3500);
+      show('sm02-register', null);
+      const fields = waitForFields(4, 15000);
+      note(`smoke: register form fields found: ${fields.length}`);
+      if (fields.length >= 4) {
+        typeInto(0, 'محمود تجريبي');
+        typeInto(1, PHONE);
+        typeInto(2, PASSWORD);
+        typeInto(3, PASSWORD);
+        hideKeyboard();
+        sleep(800);
+        shot('sm03-register-filled');
+        if (tapText('سجّل', { label: 'register-submit', optional: true }) || tapText('سجل', { label: 'register-submit-2', optional: true })) {
+          sleep(9000);
+          signedIn = waitForText('الرئيسية', 20000) || Boolean(target('رايح فين النهاردة'));
+          show('sm04-after-register', null);
+          note(`smoke: registration ${signedIn ? 'signed in' : 'did not reach home'}`);
+        } else note('smoke: the register button was not found');
+      }
+    } else note('smoke: the register link was not on the login screen');
+  }
+  if (!signedIn) {
+    note('smoke: NO SESSION after the registration attempt; the database-backed screens were not opened');
     return;
   }
   show('sm01-home', 'رايح فين النهاردة');
