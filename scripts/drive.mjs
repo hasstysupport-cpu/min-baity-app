@@ -2041,9 +2041,12 @@ function e2ePass() {
   waitForText('دوّر على المنطقة', 8000);
   sleep(1200);
   show('e2e03-destination-list');
-  const firstArea = uiNodes().map((n) => n.text).filter((t) => t && t.length > 3 && !/دوّر على المنطقة|رجوع|الاطناب|فوه ·/.test(t))[0];
-  note(`e2e: first area row reads ${firstArea || 'nothing'}`);
-  if (firstArea && tapText(firstArea, { label: 'pick-area', optional: true })) sleep(2500);
+  // The first row of the real area list is «مدينة فوه»; tapping the search
+  // placeholder instead was what stopped the request last time.
+  const areaRow = uiNodes().map((n) => n.text).find((t) => t === 'مدينة فوه')
+    || uiNodes().map((n) => n.text).find((t) => t && t.length > 3 && !/اكتب اسم المكان|قفل البحث|منطقة في الخدمة|دوّر على المنطقة/.test(t));
+  note(`e2e: area row to tap: ${areaRow || 'nothing'}`);
+  if (areaRow && tapText(areaRow, { label: 'pick-area', optional: true })) sleep(3000);
   else note('e2e: no area row could be tapped');
   show('e2e04-fare');
 
