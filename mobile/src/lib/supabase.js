@@ -1,5 +1,6 @@
 // QA-native fixture only. This branch replaces the transport, not screens/maps.
 // No account, backend, secrets, sockets, or push destinations.
+import AsyncStorage from '@react-native-async-storage/async-storage';
 const riderId='10000000-0000-4000-8000-000000000001';
 const driverId='10000000-0000-4000-8000-000000000002';
 const providerId='20000000-0000-4000-8000-000000000001';
@@ -17,6 +18,13 @@ const ratingRows=[
   {id:'50000000-0000-4000-8000-000000000003',ride_id:'30000000-0000-4000-8000-000000000001',customer_id:riderId,driver_id:providerId,stars:4,comment:'كويس بس اتأخر شوية',created_at:now()},
 ];
 const reports=[];
+// The driver's two pictures have to survive whatever the walk does between his
+// screen and the rider's, including a fresh app start. A fixture that keeps them
+// in memory only proved nothing: the row looked written and the next screen read
+// an empty one.
+const PHOTOS_KEY='qa:driver-photos';
+function rememberPhotos(){ const next={photo_path:provider.photo_path||null,vehicle_photo_path:provider.vehicle_photo_path||null}; AsyncStorage.setItem(PHOTOS_KEY,JSON.stringify(next)).catch(()=>{}); return next; }
+AsyncStorage.getItem(PHOTOS_KEY).then((value)=>{ if(!value) return; try { const saved=JSON.parse(value); if(saved.photo_path) provider.photo_path=saved.photo_path; if(saved.vehicle_photo_path) provider.vehicle_photo_path=saved.vehicle_photo_path; } catch {} }).catch(()=>{});
 // A second synthetic ride, already finished, so the rating screen has a trip to
 // rate and the driver page has a completed one behind it.
 const doneRide={id:'30000000-0000-4000-8000-000000000002',customer_id:riderId,driver_id:providerId,status:'completed',vehicle:'tuktuk',pickup_lat:31.2049412,pickup_lng:30.5487811,drop_lat:31.1847,drop_lng:30.5686,pickup_text:'فوه · نقطة تجريبية',drop_text:'أبو دراز · نقطة تجريبية',final_price:40,offered_price:40,created_at:now(),providers:provider};
@@ -45,8 +53,7 @@ function query(table){
   const q={select(){return q;},eq(k,v){filters.push(r=>r[k]===v);return q;},in(k,v){filters.push(r=>v.includes(r[k]));return q;},gte(){return q;},order(){return q;},limit(){return q;},maybeSingle(){single=true;return q;},single(){single=true;return q;},upsert(x){write=x;return q;},update(x){write=x;return q;},insert(x){write=x;return q;},
     then(resolve,reject){return (async()=>{
       if (write && table==='driver_locations' && session?.user?.id===driverId && write.driver_id===providerId){point={...point,...write};updates++;console.log('[fixture] driver location writes:',updates,'online:',point.is_online);emit(table,point);}
-      if (write && table==='providers'){ Object.assign(provider, write); console.log('[fixture] provider write:', JSON.stringify(write)); emit(table, provider); }
-      if (table==='providers') console.log('[fixture] provider read, photo:', provider.photo_path||'none', 'vehicle:', provider.vehicle_photo_path||'none');
+      if (write && table==='providers'){ Object.assign(provider, write); rememberPhotos(); emit(table, provider); }
       if (write && table==='support_reports'){ reports.push({id:`report-${reports.length+1}`,...write,created_at:now()}); console.log('[fixture] support report:',write.category); }
       if (write && table==='ride_ratings'){ ratingRows.push({id:`rating-${ratingRows.length+1}`,...write,created_at:now()}); }
       if (table==='rides' && single) await delay(1750);
