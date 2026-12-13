@@ -324,9 +324,13 @@ export default function NewRideScreen() {
           // readable; once there is a destination the map fits both ends.
           fit={drop?.lat && !dropPinned ? [...driverMarkers, ...(pickup?.lat ? [pickup] : []), drop] : []}
           center={pickup?.lat ? { lat: pickup.lat, lng: pickup.lng } : FUWWAH}
-          // The camera only zooms in when the destination came from the search, so
-          // a pin dropped by a tap stays exactly under the finger that placed it.
-          zoom={drop?.lat && !dropPinned ? 15 : 13}
+          // Close in from the start: at the old city-wide zoom the basemap had
+          // almost no names to show, so the map read as empty. A tap keeps this
+          // zoom, so a dropped pin still stays under the finger that placed it.
+          zoom={15}
+          // The trip card sits over the top of the map and the driver card over
+          // the bottom left, so the camera centres on the strip between them.
+          padding={{ top: 120, bottom: 70, left: 12, right: 12 }}
           interactive
           onTap={setDropFromMap}
           draggableMarker="drop"

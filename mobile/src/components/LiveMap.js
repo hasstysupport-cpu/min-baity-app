@@ -87,7 +87,7 @@ const PIN_CSS = [
   'border-color:transparent;border-bottom-color:#0F6F63;filter:drop-shadow(0 0 1.5px rgba(255,255,255,.95))}',
 ].join('');
 
-function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId }) {
+function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId, pad }) {
   const flags = {
     drag: interactive ? 'true' : 'false',
     zoomCtl: interactive ? 'true' : 'false',
@@ -315,7 +315,8 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId }) {
     '    if (pts.length === 1) { map.jumpTo({center: pts[0], zoom: 15}); return; }',
     '    var b = new maplibregl.LngLatBounds();',
     '    pts.forEach(function(c){ b.extend(c); });',
-    '    map.fitBounds(b, {padding: {top: 48, bottom: 48, left: 34, right: 34}, maxZoom: 15.2, duration: 0, animate: false});',
+    '    var fp = PAD ? {top: PAD.top + 8, bottom: PAD.bottom + 8, left: PAD.left + 8, right: PAD.right + 8} : {top: 48, bottom: 48, left: 34, right: 34};',
+    '    map.fitBounds(b, {padding: fp, maxZoom: 15.2, duration: 0, animate: false});',
     '  }',
     '  function fitTo(points){',
     '    var list = (points || []).filter(function(p){ return p && typeof p.lat === "number" && typeof p.lng === "number"; });',
@@ -338,6 +339,12 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId }) {
     '  }',
     '  if (window.ResizeObserver) { new ResizeObserver(keepFitted).observe(document.getElementById("map")); }',
     '  window.addEventListener("resize", keepFitted);',
+    // The screen's own cards sit on top of this map, so the middle of the canvas
+    // is not the middle of what the person can see. Padding moves the camera
+    // centre into the strip that is actually visible, which is also where labels
+    // have room to be placed instead of landing under a card.
+    '  var PAD = ' + JSON.stringify(pad || null) + ';',
+    '  if (PAD) { map.setPadding(PAD); }',
     '  map.on("load", function(){',
     '    var style = map.getStyle();',
     '    (style.layers || []).forEach(function(layer){',
@@ -567,6 +574,9 @@ export default function LiveMap({
   // screen). The map reports where it landed instead of moving the prop itself.
   draggableMarker = null,
   onMarkerDrag,
+  // Space the screen's own cards take from the map's edges, so the camera
+  // centres on the part of the map the person can actually see.
+  padding = null,
   style,
 }) {
   const webRef = useRef(null);
@@ -596,9 +606,9 @@ export default function LiveMap({
   const html = useMemo(
     () =>
       engine === 'maplibre'
-        ? buildMaplibreHtml({ ...initialCamera.current, interactive, draggableId: draggableMarker })
+        ? buildMaplibreHtml({ ...initialCamera.current, interactive, draggableId: draggableMarker, pad: padding })
         : buildLeafletHtml({ ...initialCamera.current, interactive, draggableId: draggableMarker }),
-    [engine, interactive, draggableMarker],
+    [engine, interactive, draggableMarker, padding],
   );
 
   const send = (message) => {
