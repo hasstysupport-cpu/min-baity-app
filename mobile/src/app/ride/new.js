@@ -16,7 +16,9 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  FlatList,
   Linking,
+  Modal,
   Pressable,
   Share,
   ScrollView,
@@ -32,9 +34,10 @@ import Icon from '../../components/Icon';
 import LiveMap from '../../components/LiveMap';
 import { ErrorNote, Txt } from '../../components/ui';
 import { createRide, getAreas } from '../../lib/api';
+import { describePoint, searchPlaces } from '../../lib/geocode';
 import { useAuth } from '../../lib/auth';
 import { COLORS, ELEVATION, FUWWAH, RADIUS, SPACE, VEHICLES } from '../../lib/constants';
-import { money } from '../../lib/format';
+import { matchesArabic, money } from '../../lib/format';
 import { fetchRoute, formatDistance, formatDuration } from '../../lib/route';
 import { useNearbyDrivers } from '../../lib/useNearbyDrivers';
 
@@ -76,6 +79,12 @@ export default function NewRideScreen() {
   const [locating, setLocating] = useState(false);
   const [busy, setBusy] = useState(false);
   const [routeInfo, setRouteInfo] = useState({ points: [], distanceM: 0, durationS: 0, source: 'none' });
+  // Destination picking: search by name, or tap the map and drag the pin.
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [geoResults, setGeoResults] = useState([]);
+  const [searchBusy, setSearchBusy] = useState(false);
+  const [naming, setNaming] = useState(false);
 
   useEffect(() => {
     getAreas()
@@ -109,6 +118,71 @@ export default function NewRideScreen() {
     } finally {
       setLocating(false);
     }
+  };
+
+  // A tap on the map, or a drag of the destination pin, sets the destination and
+  // then asks the map what that place is called, so the trip card reads like a
+  // place and not like coordinates.
+  const setDropFromMap = async (point) => {
+    if (!point || typeof point.lat !== 'number' || typeof point.lng !== 'number') return;
+    const chosen = { id: 'map', name: 'نقطة على الخريطة', lat: point.lat, lng: point.lng };
+    setDrop(chosen);
+    setNaming(true);
+    try {
+      const described = await describePoint(point.lat, point.lng);
+      if (described?.name) {
+        setDrop((current) =>
+          current && current.lat === chosen.lat && current.lng === chosen.lng
+            ? { ...current, name: described.name }
+            : current,
+        );
+      }
+    } catch {
+      // The point still works without a name; the neutral label stays.
+    } finally {
+      setNaming(false);
+    }
+  };
+
+  // Type-ahead: the app's own areas first, then the map's places.
+  useEffect(() => {
+    const text = query.trim();
+    if (!searchOpen || text.length < 2) {
+      setGeoResults([]);
+      setSearchBusy(false);
+      return undefined;
+    }
+    let cancelled = false;
+    setSearchBusy(true);
+    const timer = setTimeout(() => {
+      searchPlaces(text)
+        .then((rows) => {
+          if (!cancelled) setGeoResults(rows);
+        })
+        .catch(() => {
+          if (!cancelled) setGeoResults([]);
+        })
+        .finally(() => {
+          if (!cancelled) setSearchBusy(false);
+        });
+    }, 350);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [query, searchOpen]);
+
+  const localMatches = useMemo(() => {
+    const text = query.trim();
+    if (!text) return areas;
+    return areas.filter((area) => matchesArabic(area.name, text));
+  }, [areas, query]);
+
+  const pickPlace = (place) => {
+    setDrop(place);
+    setSearchOpen(false);
+    setQuery('');
+    setGeoResults([]);
   };
 
   const { markers: driverMarkers } = useNearbyDrivers();
@@ -235,10 +309,15 @@ export default function NewRideScreen() {
           markers={markers}
           route={routeInfo.points}
           routeEnds={false}
-          fit={[...driverMarkers, ...(pickup?.lat ? [pickup] : []), ...(drop?.lat ? [drop] : [])]}
+          // Wide while the destination is still open, so the real area names are
+          // readable; once there is a destination the map fits both ends.
+          fit={drop?.lat ? [...driverMarkers, ...(pickup?.lat ? [pickup] : []), drop] : []}
           center={pickup?.lat ? { lat: pickup.lat, lng: pickup.lng } : FUWWAH}
-          zoom={15}
-          interactive={false}
+          zoom={drop?.lat ? 15 : 13}
+          interactive
+          onTap={setDropFromMap}
+          draggableMarker="drop"
+          onMarkerDrag={setDropFromMap}
         />
 
         <Pressable
@@ -273,26 +352,18 @@ export default function NewRideScreen() {
 
           <View style={styles.tripDivider} />
 
-          <AreaPicker
-            areas={areas}
-            value={drop}
-            onChange={setDrop}
-            label="رايح فين؟"
-            placeholder="اختار الوصول"
-            renderTrigger={({ open }) => (
-              <Pressable onPress={open} style={styles.tripRow}>
-                <View style={styles.dotDrop} />
-                <View style={{ flex: 1, alignItems: 'flex-end' }}>
-                  <Txt size={11} color={COLORS.muted}>
-                    رايح فين؟
-                  </Txt>
-                  <Txt size={14} weight="semi" numberOfLines={1} color={drop ? COLORS.ink : COLORS.faint}>
-                    {drop?.name || 'اختار مكان الوصول'}
-                  </Txt>
-                </View>
-              </Pressable>
-            )}
-          />
+          <Pressable onPress={() => setSearchOpen(true)} style={styles.tripRow} accessibilityRole="button">
+            <View style={styles.dotDrop} />
+            <View style={{ flex: 1, alignItems: 'flex-end' }}>
+              <Txt size={11} color={COLORS.muted}>
+                رايح فين؟
+              </Txt>
+              <Txt size={14} weight="semi" numberOfLines={1} color={drop ? COLORS.ink : COLORS.faint}>
+                {naming && drop ? 'بنجيب اسم المكان…' : drop?.name || 'اكتب المكان أو دوس على الخريطة'}
+              </Txt>
+            </View>
+            <Icon name="chevron-back" size={15} color={COLORS.muted} />
+          </Pressable>
 
           <View style={styles.tripSummary}>
             <Icon name="clock" size={12} color={COLORS.muted} />
@@ -301,6 +372,15 @@ export default function NewRideScreen() {
             </Txt>
           </View>
         </View>
+
+        {!drop?.lat ? (
+          <View style={[styles.mapHint, { top: insets.top + 132 }]} pointerEvents="none">
+            <Icon name="locate-outline" size={13} color={COLORS.ink} />
+            <Txt variant="micro" color={COLORS.ink}>
+              دوس على الخريطة تحدد وجهتك، أو اسحب الدبوس
+            </Txt>
+          </View>
+        ) : null}
 
         {/* nearest real captain */}
         {nearest ? (
@@ -436,6 +516,67 @@ export default function NewRideScreen() {
           )}
         </Pressable>
       </View>
+
+      <Modal visible={searchOpen} animationType="slide" onRequestClose={() => setSearchOpen(false)}>
+        <View style={[styles.searchSheet, { paddingTop: insets.top + SPACE.md }]}>
+          <View style={styles.searchHead}>
+            <Pressable onPress={() => setSearchOpen(false)} style={styles.searchClose} accessibilityLabel="قفل البحث">
+              <Icon name="close" size={18} color={COLORS.ink} />
+            </Pressable>
+            <TextInput
+              value={query}
+              onChangeText={setQuery}
+              autoFocus
+              placeholder="اكتب اسم المكان أو الشارع"
+              placeholderTextColor={COLORS.faint}
+              style={styles.searchInput}
+              accessibilityLabel="بحث عن مكان"
+            />
+          </View>
+
+          {searchBusy ? <ActivityIndicator color={COLORS.accent} style={{ marginTop: SPACE.md }} /> : null}
+
+          <FlatList
+            data={[...localMatches.map((area) => ({ ...area, source: 'area' })), ...geoResults]}
+            keyExtractor={(item, index) => `${item.source || 'area'}-${item.id}-${index}`}
+            keyboardShouldPersistTaps="handled"
+            style={{ marginTop: SPACE.sm }}
+            ListEmptyComponent={
+              <Txt variant="caption" color={COLORS.muted} style={{ marginTop: SPACE.md, textAlign: 'right' }}>
+                {query.trim().length < 2
+                  ? 'اكتب حرفين على الأقل، أو دوس على الخريطة وحدد المكان بالدبوس'
+                  : 'مفيش نتايج بالاسم ده، جرّب اسم تاني أو دوس على الخريطة'}
+              </Txt>
+            }
+            renderItem={({ item }) => (
+              <Pressable onPress={() => pickPlace(item)} style={styles.searchRow}>
+                <View style={styles.searchPin}>
+                  <Icon
+                    name={item.source === 'geo' ? 'location-outline' : 'business-outline'}
+                    size={16}
+                    color={COLORS.accent}
+                  />
+                </View>
+                <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                  <Txt size={14} weight="semi" numberOfLines={1}>
+                    {item.name}
+                  </Txt>
+                  <Txt size={11} color={COLORS.muted} numberOfLines={1}>
+                    {item.source === 'geo' ? 'من الخريطة' : 'منطقة في الخدمة'}
+                  </Txt>
+                </View>
+              </Pressable>
+            )}
+          />
+
+          <Pressable onPress={() => setSearchOpen(false)} style={styles.searchMapBtn} accessibilityRole="button">
+            <Icon name="map-outline" size={15} color={COLORS.ink} />
+            <Txt variant="caption" color={COLORS.ink}>
+              اختار من الخريطة بالدبوس
+            </Txt>
+          </Pressable>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -478,6 +619,62 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: COLORS.line,
     marginTop: SPACE.xs,
+  },
+
+  mapHint: {
+    position: 'absolute',
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: COLORS.card,
+    borderRadius: 14,
+    paddingHorizontal: SPACE.sm,
+    paddingVertical: 6,
+    ...ELEV,
+  },
+
+  searchSheet: { flex: 1, backgroundColor: COLORS.bg, paddingHorizontal: SPACE.lg },
+  searchHead: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm },
+  searchClose: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    backgroundColor: COLORS.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  searchInput: {
+    flex: 1,
+    backgroundColor: COLORS.card,
+    borderRadius: 14,
+    paddingHorizontal: SPACE.md,
+    paddingVertical: 10,
+    color: COLORS.ink,
+    textAlign: 'right',
+  },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.sm,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.line,
+  },
+  searchPin: {
+    width: 34,
+    height: 34,
+    borderRadius: 12,
+    backgroundColor: COLORS.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  searchMapBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 14,
   },
 
   driverCard: {

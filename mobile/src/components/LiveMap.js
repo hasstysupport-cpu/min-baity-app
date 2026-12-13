@@ -87,7 +87,7 @@ const PIN_CSS = [
   'border-color:transparent;border-bottom-color:#0F6F63;filter:drop-shadow(0 0 1.5px rgba(255,255,255,.95))}',
 ].join('');
 
-function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
+function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId }) {
   const flags = {
     drag: interactive ? 'true' : 'false',
     zoomCtl: interactive ? 'true' : 'false',
@@ -162,6 +162,7 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
     '  var pins = {};',
     'var DROP_HTML = ' + JSON.stringify(DROP_HTML) + ';',
     '  var VEHICLE_IMG = ' + JSON.stringify(VEHICLE_MARKER) + ';',
+    '  var DRAGGABLE = ' + JSON.stringify(draggableId || '') + ';',
     // A marker is a fixed-size element, so its size has to follow the zoom by
     // hand: small over the whole town, bigger once the streets are readable.
     // Two sizes only. The customer's tracking map fits the ride and caps at
@@ -250,7 +251,12 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
     '      if (existing._type !== type) { existing.remove(); delete pins[id]; }',
     '      else { animateTo(existing, lngLat); return; }',
     '    }',
-    '    var marker = new maplibregl.Marker({element: pinEl(type, heading, vehicle), anchor: "center"}).setLngLat(lngLat).addTo(map);',
+    '    var opts = {element: pinEl(type, heading, vehicle), anchor: "center"};',
+    '    if (DRAGGABLE && id === DRAGGABLE) opts.draggable = true;',
+    '    var marker = new maplibregl.Marker(opts).setLngLat(lngLat).addTo(map);',
+    '    if (DRAGGABLE && id === DRAGGABLE) {',
+    '      marker.on("dragend", function(){ var p = marker.getLngLat(); post({type:"pinDrag", id:id, lat:p.lat, lng:p.lng}); });',
+    '    }',
     '    marker._type = type; marker._heading = heading;',
     '    marker.getElement().addEventListener("click", function(){',
     '      post({type: "markerTap", id: id, label: marker._label, kind: type});',
@@ -343,6 +349,18 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
     '        map.setPaintProperty(layer.id, "text-halo-width", 1.2);',
     '      }',
     '    });',
+    // The basemap's own area labels stop at zoom 14 or 15, so the order screen at
+    // zoom 15 showed streets with no village or neighbourhood names at all. This
+    // layer keeps the real place names visible from the city zoom right down to
+    // street level.
+    '    map.addLayer({',
+    '      id: "area-labels", type: "symbol", source: "openmaptiles", "source-layer": "place", minzoom: 9,',
+    '      filter: ["match", ["get", "class"], ["suburb", "neighbourhood", "quarter", "village", "town", "hamlet"], true, false],',
+    '      layout: {"text-field": ["coalesce", ["get", "name:ar"], ["get", "name:nonlatin"], ["get", "name"]],',
+    '        "text-font": ["Noto Sans Regular"], "text-max-width": 7, "text-padding": 3,',
+    '        "text-size": ["interpolate", ["linear"], ["zoom"], 9, 11, 13, 12.5, 17, 14]},',
+    '      paint: {"text-color": "rgba(236,236,240,0.94)", "text-halo-color": "#0C0C0C", "text-halo-width": 1.6, "text-halo-blur": 0.4}',
+    '    });',
     '    ensureRouteLayers();',
     '    map.resize();',
     '    post({type: "ready"});',
@@ -414,7 +432,7 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
 }
 
 // The fallback: the old Leaflet raster map, only used when WebGL is unavailable.
-function buildLeafletHtml({ lat, lng, zoom, interactive }) {
+function buildLeafletHtml({ lat, lng, zoom, interactive, draggableId }) {
   return [
     '<!DOCTYPE html>',
     '<html lang="ar" dir="rtl"><head>',
@@ -441,6 +459,7 @@ function buildLeafletHtml({ lat, lng, zoom, interactive }) {
     '  {maxZoom: 16, attribution: \'&copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors\'}).addTo(map);',
     'var pins = {}; var routeCase = null, routeLine = null; var routePoints = [], fitPoints = [];',
     'var VEHICLE_IMG = ' + JSON.stringify(VEHICLE_MARKER) + ';',
+    'var DRAGGABLE = ' + JSON.stringify(draggableId || '') + ';',
     'function reportFeatures(){ post({type:"features",engine:"leaflet",zoom:map.getZoom(),pins:Object.keys(pins).length,vehicles:document.querySelectorAll("img.veh").length,headings:Array.from(document.querySelectorAll(".vehpin .ring")).filter(function(r){return r.style.display!=="none";}).length,routePts:routePoints.length}); }',
     'map.on("zoomend",function(){ Object.keys(pins).forEach(function(id){var m=pins[id], d=m._data;if (d && d.type==="driver") m.setIcon(pinIcon(d.type,d.heading,d.vehicle));}); reportFeatures(); });',
     'var DROP_HTML = ' + JSON.stringify(DROP_HTML) + ';',
@@ -467,7 +486,12 @@ function buildLeafletHtml({ lat, lng, zoom, interactive }) {
     '    seen[m.id] = true;',
     '    var existing = pins[m.id];',
     '    if (existing) { existing.setLatLng([m.lat, m.lng]); var prior=existing._data; var ring=existing.getElement().querySelector(".ring"); if(prior.type!==m.type || prior.vehicle!==m.vehicle) existing.setIcon(pinIcon(m.type,m.heading,m.vehicle)); else if(ring && prior.heading!==m.heading){var h=m.heading, valid=typeof h==="number" && isFinite(h) && h>=0 && h<=360; ring.style.display=valid?"block":"none"; if(valid) ring.style.transform="translate(-50%,-50%) rotate("+h+"deg)";} existing._data=m; return; }',
-    '    var marker = L.marker([m.lat, m.lng], {icon: pinIcon(m.type || "driver", m.heading, m.vehicle)}).addTo(map);',
+    '    var markerOpts = {icon: pinIcon(m.type || "driver", m.heading, m.vehicle)};',
+    '    if (DRAGGABLE && m.id === DRAGGABLE) markerOpts.draggable = true;',
+    '    var marker = L.marker([m.lat, m.lng], markerOpts).addTo(map);',
+    '    if (DRAGGABLE && m.id === DRAGGABLE) {',
+    '      marker.on("dragend", function(){ var p = marker.getLatLng(); post({type:"pinDrag", id:m.id, lat:p.lat, lng:p.lng}); });',
+    '    }',
     '    marker.on("click", function(){ post({type:"markerTap", id: m.id, label: m.label, kind: m.type}); });',
     '    marker._data=m; pins[m.id] = marker;',
     '  });',
@@ -531,6 +555,10 @@ export default function LiveMap({
   // Some screens only need a map they can rely on: a raster map is plain images,
   // so it draws on a phone whose WebView will not show a WebGL canvas.
   raster = false,
+  // The marker a screen lets the person drag (the destination pin on the order
+  // screen). The map reports where it landed instead of moving the prop itself.
+  draggableMarker = null,
+  onMarkerDrag,
   style,
 }) {
   const webRef = useRef(null);
@@ -560,9 +588,9 @@ export default function LiveMap({
   const html = useMemo(
     () =>
       engine === 'maplibre'
-        ? buildMaplibreHtml({ ...initialCamera.current, interactive })
-        : buildLeafletHtml({ ...initialCamera.current, interactive }),
-    [engine, interactive],
+        ? buildMaplibreHtml({ ...initialCamera.current, interactive, draggableId: draggableMarker })
+        : buildLeafletHtml({ ...initialCamera.current, interactive, draggableId: draggableMarker }),
+    [engine, interactive, draggableMarker],
   );
 
   const send = (message) => {
@@ -647,6 +675,7 @@ export default function LiveMap({
           }
           if (payload.type === 'failed') console.log('[map failed]', payload.reason);
           if (payload.type === 'tap' && onTap) onTap({ lat: payload.lat, lng: payload.lng });
+          if (payload.type === 'pinDrag' && onMarkerDrag) onMarkerDrag({ id: payload.id, lat: payload.lat, lng: payload.lng });
           if (payload.type === 'markerTap' && onMarkerTap) {
             onMarkerTap({ id: payload.id, label: payload.label, kind: payload.kind });
           }

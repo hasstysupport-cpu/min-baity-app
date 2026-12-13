@@ -10,6 +10,12 @@ const rider=profile(riderId,'راكب تجريبي','01000000671');
 const driver=profile(driverId,'سواق تجريبي','01000000672');
 const provider={id:providerId,owner_id:driverId,type:'driver',status:'approved',name:'سواق تجريبي',full_name:'سواق تجريبي',phone:driver.phone,plate:'QA 672',vehicle_type:'tuktuk',submitted_at:now()};
 const ride={id:rideId,customer_id:riderId,driver_id:providerId,status:'accepted',vehicle:'tuktuk',pickup_lat:31.2049412,pickup_lng:30.5487811,drop_lat:31.1847,drop_lng:30.5686,pickup_text:'فوه · نقطة تجريبية',drop_text:'أبو دراز · نقطة تجريبية',final_price:35,offered_price:35,created_at:now(),providers:provider};
+const areas=[
+  {id:'40000000-0000-4000-8000-000000000001',name:'فوه · نقطة تجريبية',zone:1,lat:31.2049,lng:30.5488,active:true},
+  {id:'40000000-0000-4000-8000-000000000002',name:'أبو دراز · نقطة تجريبية',zone:1,lat:31.1847,lng:30.5686,active:true},
+  {id:'40000000-0000-4000-8000-000000000003',name:'منية الأشراف · نقطة تجريبية',zone:1,lat:31.2110,lng:30.5390,active:true},
+  {id:'40000000-0000-4000-8000-000000000004',name:'الرباط · نقطة تجريبية',zone:2,lat:31.1960,lng:30.5600,active:true},
+];
 let point={driver_id:providerId,lat:31.20546,lng:30.54831,heading:0,is_online:true,providers:provider};
 let updates=0, trackingReads=0, session=null;
 // The rider's tracking sample runs on a clock, not on reads. It used to advance
@@ -31,7 +37,7 @@ function query(table){
       if (write && table==='driver_locations' && session?.user?.id===driverId && write.driver_id===providerId){point={...point,...write};updates++;console.log('[fixture] driver location writes:',updates,'online:',point.is_online);emit(table,point);}
       if (table==='rides' && single) await delay(1750);
       if (table==='driver_locations' && single && session?.user?.id===riderId){ trackingReads++; }
-      let rows=({profiles:[rider,driver],providers:[provider],rides:[ride],driver_locations:[point]})[table]||[];
+      let rows=({profiles:[rider,driver],providers:[provider],rides:[ride],driver_locations:[point],areas})[table]||[];
       rows=rows.filter(r=>filters.every(fn=>fn(r)));
       return reply(single?rows[0]||null:rows);
     })().then(resolve,reject);}};

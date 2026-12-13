@@ -1471,6 +1471,39 @@ function drainDiag(name) {
   note(`map state ${name}: ${overlayLine() || 'no QA overlay text'}`);
 }
 
+// The order screen's destination picker: tap the map, drag the pin, search by
+// name. Every frame here is the real screen against the fixture transport; the
+// geocoder is the real Photon service, which is what the app ships with.
+function mapPickerPass() {
+  const open = (path) => adb(['shell','am','start','-a','android.intent.action.VIEW','-d',`flashqa://${path}`]);
+  freshLogin(PHONE, PASSWORD, 'rider for the map picker');
+  if (!waitForText('رايح فين النهاردة', 25000)) throw new Error('home did not open for the picker pass');
+  open('ride/new');
+  if (!waitForText('رايح فين؟', 25000)) throw new Error('the order screen did not open');
+  sleep(10000);
+  shot('mp01-request-open');
+  note(`order screen open: ${overlayLine() || 'no map overlay'}`);
+  adb(['shell','input','tap','120','300']);
+  sleep(7000);
+  shot('mp02-map-tap-pin');
+  note(`after a map tap: ${overlayLine() || 'no map overlay'}`);
+  adb(['shell','input','swipe','120','300','215','245','900']);
+  sleep(7000);
+  shot('mp03-pin-dragged');
+  note(`after dragging the pin: ${overlayLine() || 'no map overlay'}`);
+  tapText('رايح فين؟', { label: 'open-search' });
+  sleep(3000);
+  shot('mp04-search-open');
+  if (!typeInto(0, 'Fuwwah')) note('could not type into the search field');
+  sleep(9000);
+  shot('mp05-search-results');
+  note(`search results on screen: ${target('من الخريطة') ? 'map results listed' : 'no map results'}`);
+  tapText('من الخريطة', { label: 'pick-first-result', optional: true });
+  sleep(8000);
+  shot('mp06-search-picked');
+  note(`after picking a search result: ${overlayLine() || 'no map overlay'}`);
+}
+
 function fixturePass() {
   const ride = '30000000-0000-4000-8000-000000000001';
   const absent = '30000000-0000-4000-8000-000000000099';
@@ -1656,6 +1689,7 @@ function main() {
   note(alive() ? 'signed in, app running' : 'app DIED signing in');
 
   try {
+    mapPickerPass();
     fixturePass();
   } finally {
     const logcat=adb(['shell','logcat','-d','-v','time'],{allowFail:true});
