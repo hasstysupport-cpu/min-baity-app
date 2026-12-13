@@ -32,6 +32,12 @@ export default function PriceField({
       <View style={[styles.field, !editable && { opacity: 0.6 }]}>
         <TextInput
           value={value}
+          // The field arrives carrying the other side's number, and a driver who
+          // taps it and types used to insert his price into the middle of that
+          // number: tapping 15 and typing 18 produced 1185, and the rider then
+          // agreed to 1185. Tapping now selects the whole value, so what the
+          // driver types is what he gets.
+          selectTextOnFocus
           onChangeText={(text) => onChangeText?.(String(text).replace(/[^0-9]/g, '').slice(0, 4))}
           keyboardType="number-pad"
           placeholder={placeholder}
