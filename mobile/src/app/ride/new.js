@@ -248,6 +248,10 @@ export default function NewRideScreen() {
     const parts = [];
     if (routeInfo.points.length > 1) {
       parts.push(formatDistance(routeInfo.distanceM), formatDuration(routeInfo.durationS));
+    } else if (routeInfo.source === 'same-place') {
+      // Picking the same area for both ends used to leave this line empty: the
+      // router has no road to draw, so say why instead of saying nothing.
+      parts.push('الانطلاق والوصول نفس المكان');
     }
     if (nearest) parts.push(`أقرب سواق على ${Math.round(nearest.metres)} م`);
     return parts.filter(Boolean).join(' · ');

@@ -998,6 +998,14 @@ export function approveMyDriverProfile() {
   return run(supabase.rpc('approve_my_driver_profile'));
 }
 
+// The customer's name and number for a ride the driver may see: the database
+// decides who may see it (an open request, or his own ride) and returns nothing
+// else. The screen never reads a profile row directly.
+export async function getRideCustomerContact(rideId) {
+  const rows = await run(supabase.rpc('ride_customer_contact', { p_ride_id: rideId }));
+  return Array.isArray(rows) ? rows[0] || null : rows || null;
+}
+
 export function getRideCustomerName(rideId) {
   return run(supabase.rpc('ride_counterpart_name', { p_ride_id: rideId }));
 }
