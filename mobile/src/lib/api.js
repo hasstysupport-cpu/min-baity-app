@@ -224,7 +224,7 @@ export async function getRide(id) {
   const row = await run(
     supabase
       .from('rides')
-      .select('id, status, vehicle, pickup_lat, pickup_lng, pickup_text, drop_lat, drop_lng, drop_text, offered_price, final_price, driver_id, created_at, driver_pinged_at, customer_pinged_at, errand_text, errand_fee, providers(name, vehicle_type, plate, phone, photo_path, vehicle_photo_path, rating, rating_count)')
+      .select('id, status, vehicle, customer_id, pickup_lat, pickup_lng, pickup_text, drop_lat, drop_lng, drop_text, offered_price, final_price, driver_id, created_at, driver_pinged_at, customer_pinged_at, errand_text, errand_fee, providers(name, vehicle_type, plate, phone, photo_path, vehicle_photo_path, rating, rating_count)')
       .eq('id', id)
       .maybeSingle(),
   );

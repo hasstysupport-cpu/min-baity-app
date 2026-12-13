@@ -436,7 +436,12 @@ export default function DriverHome() {
               const suggested = Number(ride.offered_price) || 0;
               const mine = myOffers[ride.id];
               return (
-                <View key={ride.id} style={styles.card}>
+                <Pressable
+                  key={ride.id}
+                  style={styles.card}
+                  onPress={() => router.push(`/driver/request/${ride.id}`)}
+                  accessibilityLabel={`افتح الطلب ${shortId(ride.id)}`}
+                >
                   <View style={styles.requestTop}>
                     <View style={{ flex: 1, alignItems: 'flex-end' }}>
                       <Txt variant="bodyStrong" numberOfLines={1}>
@@ -520,7 +525,7 @@ export default function DriverHome() {
                       عرضك الحالي {mine} ج.م — مستني رد الزبون
                     </Txt>
                   ) : null}
-                </View>
+                </Pressable>
               );
             })}
           </View>
