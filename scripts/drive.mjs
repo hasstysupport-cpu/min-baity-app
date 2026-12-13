@@ -1658,6 +1658,29 @@ function driverPhotosPass() {
 // finished ride.
 // Screens scroll: the card a frame is meant to prove is often below the fold, so
 // scroll until the label is actually on screen instead of capturing the map.
+// A control that lives below the fold: the dump lists what is on screen, and a
+// button under the map card is not there to tap. Scroll the sheet up until the
+// label is reachable, then tap it. The first pass on the negotiation screen
+// looked for «اقبل عرض» and «ابعت سعرك» without scrolling, found neither, and
+// reported the app as missing buttons it has.
+function tapBelow(substring, { label = null, tries = 6, x = 195 } = {}) {
+  for (let i = 0; i < tries; i += 1) {
+    const node = uiNodes().find((n) => {
+      const words = `${n.desc || ''}\n${n.text || ''}`;
+      return words.includes(substring) && n.y > 50 && n.y < 790;
+    });
+    if (node) {
+      adb(['shell', 'input', 'tap', String(node.x), String(node.y)]);
+      note(`tapped ${substring} at ${node.x},${node.y}${label ? ` (${label})` : ''}`);
+      return true;
+    }
+    adb(['shell', 'input', 'swipe', String(x), '650', String(x), '380', '260'], { allowFail: true });
+    sleep(1100);
+  }
+  note(`never reached ${substring}${label ? ` (${label})` : ''}`);
+  return false;
+}
+
 function scrollTo(substring, tries = 4) {
   for (let attempt = 1; attempt <= tries; attempt += 1) {
     if (target(substring)) return true;
@@ -2356,7 +2379,7 @@ function negotiatePass() {
     sleep(500);
     hideKeyboard();
     sleep(600);
-    const sent = tapText('ابعت سعرك', { label: `${tag}-send-price`, optional: true });
+    const sent = tapBelow('ابعت سعرك', { label: `${tag}-send-price` });
     note(`${tag}: price ${price} sent: ${sent}`);
     sleep(3500);
     show(`neg-${tag}-offered`);
@@ -2432,12 +2455,10 @@ function negotiatePass() {
   }
 
   // settle with one
-  const accept = uiNodes().find((n) => (n.desc || '').includes('اقبل عرض'));
-  if (accept) {
-    adb(['shell', 'input', 'tap', String(accept.x), String(accept.y)]);
-    sleep(6000);
-    show('neg06-rider-accepted');
-  } else note('neg: no accept button on the offers list');
+  const accepted = tapBelow('اقبل', { label: 'neg-accept' });
+  sleep(7000);
+  note(`negotiate: accepted an offer: ${accepted}`);
+  show('neg06-rider-accepted');
 
   // the other driver no longer sees it
   freshLogin(NEG_DRIVER_A, 'flash123', 'driver A after');
@@ -2561,6 +2582,8 @@ function mapPass() {
   if (card) {
     adb(['shell', 'input', 'tap', String(card.x), String(card.y)]);
     sleep(4500);
+    adb(['shell', 'input', 'swipe', '195', '650', '195', '380', '260'], { allowFail: true });
+    sleep(1500);
     const field = uiNodes().find((n) => n.cls.includes('EditText'));
     if (field) {
       adb(['shell', 'input', 'tap', String(field.x), String(field.y)]);
@@ -2569,7 +2592,7 @@ function mapPass() {
       sleep(500);
       hideKeyboard();
       sleep(600);
-      note(`map: driver price sent: ${tapText('ابعت سعرك', { label: 'map-send-price', optional: true })}`);
+      note(`map: driver price sent: ${tapBelow('ابعت سعرك', { label: 'map-send-price' })}`);
       sleep(3500);
     } else note('map: no price field on the driver request screen');
     show('map02-driver-offered');
@@ -2587,11 +2610,8 @@ function mapPass() {
     adb(['shell', 'input', 'tap', String(openRide.x), String(openRide.y)]);
     sleep(4000);
   }
-  const accept = uiNodes().find((n) => (n.desc || '').includes('اقبل عرض'));
-  if (accept) {
-    adb(['shell', 'input', 'tap', String(accept.x), String(accept.y)]);
-    sleep(6000);
-  } else note('map: no accept button, so no driver is on the ride');
+  note(`map: accepted an offer: ${tapBelow('اقبل', { label: 'map-accept' })}`);
+  sleep(7000);
   show('map03-rider-accepted');
 
   // the driver's own screen on the way to the customer: his road, in blue
