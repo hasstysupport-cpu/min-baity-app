@@ -1,0 +1,56 @@
+name: delivery
+# Walks the REAL-transport APK on an emulator: sign in with a real test account,
+# open the screens that read the live database, and screenshot each one. The
+# fixture twin (branch qa/delivery-walk) is what photographs the full screen
+# list, because the deep links it needs point at fixture ride ids.
+on:
+  workflow_dispatch:
+    inputs:
+      build_run:
+        description: 'android run id whose min-baity-apk is tested'
+        required: true
+      stage:
+        description: 'smoke (real build) or sweep (fixture twin)'
+        required: false
+        default: smoke
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: fetch the built apk
+        uses: actions/download-artifact@v4
+        with:
+          name: min-baity-apk
+          run-id: ${{ inputs.build_run }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: apk
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: enable kvm
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: run the app on an emulator and screenshot every screen
+        env:
+          DRIVE_STAGE: ${{ inputs.stage }}
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: node scripts/drive.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: delivery-screens
+          path: screens/
+          if-no-files-found: warn
