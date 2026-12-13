@@ -1866,20 +1866,38 @@ function riderPass() {
     } else note('support without a ride: the send button was not found');
   } else note('support row: NOT on the account screen');
 
-  open('chat/30000000-0000-4000-8000-000000000001?role=customer');
-  sleep(3500);
-  if (waitForText('محادثة المشوار', 15000)) note('chat: open');
-  else note('chat: MISSING محادثة المشوار');
-  show('r07-chat');
-  typeInto(0, 'انا عند البوابة');
-  sleep(600);
-  const send = target('ابعت');
-  if (send) {
-    adb(['shell', 'input', 'tap', String(send.x), String(send.y)]);
+  // The rider's own way into the chat: the «كلّم السواق» button on the running
+  // ride, send one message, then back out. Backing out is what killed the app
+  // before, because the chat's cleanup called a function the transport did not
+  // have, so the check here is that the app is still running afterwards.
+  open('ride/30000000-0000-4000-8000-000000000001');
+  sleep(6000);
+  const chatBtn = target('كلّم السواق');
+  if (chatBtn) {
+    adb(['shell', 'input', 'tap', String(chatBtn.x), String(chatBtn.y)]);
+    sleep(4000);
+    if (waitForText('إنت بتكلم السواق', 15000)) note('chat: opened from the ride screen');
+    else note('chat: the ride screen button did not open it');
+    show('r07-chat');
+    typeInto(0, 'انا عند البوابة');
+    sleep(700);
+    const send = target('ابعت');
+    if (send) {
+      adb(['shell', 'input', 'tap', String(send.x), String(send.y)]);
+      sleep(2500);
+      noTypeError('chat send');
+      show('r08-chat-after-send');
+    } else note('chat: the send control was not found');
+    adb(['shell', 'input', 'keyevent', '4'], { allowFail: true });
     sleep(3000);
-    noTypeError('chat send');
-    show('r08-chat-after-send');
-  } else note('chat: the send control was not found');
+    if (alive()) {
+      note('chat: back out of the chat left the app running');
+      show('r08b-after-chat-back');
+    } else {
+      note('chat: THE APP DIED when leaving the chat');
+      crashDump('after-chat-back');
+    }
+  } else note('chat: كلّم السواق was not on the ride screen');
 
   open('ride/30000000-0000-4000-8000-000000000002');
   sleep(5000);

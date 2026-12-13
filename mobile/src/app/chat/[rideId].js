@@ -61,7 +61,13 @@ export default function RideChat() {
       )
       .subscribe();
     return () => {
-      channel.unsubscribe();
+      // Leaving the chat used to kill the app: this cleanup called unsubscribe()
+      // on whatever realtimeChannel() returned, and a transport that does not
+      // carry that method threw a TypeError inside the unmount effect, which
+      // React Native escalates to a fatal exception. Every other screen leaves
+      // its channel through supabase.removeChannel(); this one asks only when
+      // the method is there.
+      channel?.unsubscribe?.();
     };
   }, [load, rideId]);
 
