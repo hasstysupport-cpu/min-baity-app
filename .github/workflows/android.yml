@@ -4,7 +4,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    if: ${{ github.ref == 'refs/heads/qa/rides-map-picker' }}
+    if: ${{ startsWith(github.ref, 'refs/heads/qa/') }}
     permissions:
       contents: read
     steps:
