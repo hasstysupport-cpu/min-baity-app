@@ -1744,6 +1744,54 @@ function driverSidePass() {
   sleep(5000);
 }
 
+// Every screen the app has, one frame each, so the whole thing can be seen in one
+// pass instead of one slice at a time. Each frame is named after its route.
+function sweepPass() {
+  note('--- screen sweep ---');
+  const screens = [
+    ['', 'home'],
+    ['register', 'signup'],
+    ['forgot', 'forgot-password'],
+    ['orders', 'orders-tab'],
+    ['account', 'account-tab'],
+    ['profile-edit', 'profile-edit'],
+    ['account/delete', 'account-delete'],
+    ['ride/new', 'order-map'],
+    ['ride/30000000-0000-4000-8000-000000000001', 'ride-tracking'],
+    ['ride/30000000-0000-4000-8000-000000000002', 'ride-rating'],
+    ['driver', 'driver-mode'],
+    ['driver/account', 'driver-account'],
+    ['driver/register', 'driver-signup'],
+    ['driver/30000000-0000-4000-8000-000000000001', 'driver-page'],
+    ['driver/trip/30000000-0000-4000-8000-000000000001', 'driver-trip'],
+    ['chat/30000000-0000-4000-8000-000000000001?role=customer', 'chat'],
+    ['support', 'support'],
+  ];
+  for (const [path, name] of screens) {
+    deepLink(path, `sweep-${name}`);
+    sleep(2600);
+    const visible = uiNodes()
+      .map((node) => node.text)
+      .filter(Boolean)
+      .slice(0, 6)
+      .join(' | ');
+    shot(`sw-${name}`);
+    note(`sw-${name}: ${visible || 'no text nodes'}`);
+  }
+  deepLink('', 'sweep-home-for-drawer');
+  sleep(2000);
+  const menu = target('القائمة');
+  if (menu) {
+    adb(['shell', 'input', 'tap', String(menu.x), String(menu.y)]);
+    sleep(1800);
+    shot('sw-drawer');
+    note('sw-drawer: opened from home');
+    adb(['shell', 'input', 'keyevent', '4'], { allowFail: true });
+  } else {
+    note('sw-drawer: the menu control was not found on home');
+  }
+}
+
 function fixturePass() {
   const ride = '30000000-0000-4000-8000-000000000001';
   const absent = '30000000-0000-4000-8000-000000000099';
@@ -1932,6 +1980,7 @@ function main() {
     mapPickerPass();
     driverPhotosPass();
     driverSidePass();
+    sweepPass();
     fixturePass();
   } finally {
     const logcat=adb(['shell','logcat','-d','-v','time'],{allowFail:true});
