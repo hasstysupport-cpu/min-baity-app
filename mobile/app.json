@@ -1,22 +1,22 @@
 {
   "expo": {
-    "name": "Flash",
+    "name": "Flash QA Fixtures",
     "slug": "min-baity",
     "version": "1.0.0",
     "orientation": "portrait",
-    "scheme": "minbaity",
+    "scheme": "flashqa",
     "userInterfaceStyle": "dark",
     "icon": "./assets/images/icon.png",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "app.minbaity.demo",
+      "bundleIdentifier": "app.minbaity.qa",
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "بنحتاج موقعك علشان نحدد مكانك في المشوار.",
         "NSPhotoLibraryUsageDescription": "بنحتاج الصور علشان تضيف صورة للمنتج أو المحل."
       }
     },
     "android": {
-      "package": "app.minbaity.demo",
+      "package": "app.minbaity.qa",
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundColor": "#000000"

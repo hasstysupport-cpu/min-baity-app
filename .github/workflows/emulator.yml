@@ -4,12 +4,28 @@ name: emulator
 on:
   workflow_dispatch:
     inputs:
-      stage:
-        description: 'Must be fixture-only'
+      build_run:
+        description: 'android run id to take the APK from'
         required: true
+      artifact:
+        description: 'artifact name in that run: isolated-fixture-apk (twin) or min-baity-apk (real)'
+        required: false
+        default: isolated-fixture-apk
+      pkg:
+        description: 'application id: app.minbaity.qa (twin) or app.minbaity.demo (real)'
+        required: false
+        default: app.minbaity.qa
+      scheme:
+        description: 'deep link scheme: flashqa (twin) or minbaity (real)'
+        required: false
+        default: flashqa
+      stage:
+        description: 'sweep walks every screen once; fixture-only runs the old walk'
+        required: false
+        default: sweep
 jobs:
   run:
-    if: ${{ github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/qa/') && inputs.stage == 'fixture-only' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/qa/') }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
@@ -20,8 +36,8 @@ jobs:
       - name: fetch the built apk
         uses: actions/download-artifact@v4
         with:
-          name: isolated-fixture-apk
-          run-id: '49133910003'
+          name: ${{ inputs.artifact }}
+          run-id: ${{ inputs.build_run }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: apk
       - uses: actions/setup-node@v4
@@ -34,7 +50,9 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: run the app on an emulator and screenshot every screen
         env:
-          DRIVE_STAGE: fixture-only
+          DRIVE_STAGE: ${{ inputs.stage }}
+          DRIVE_PKG: ${{ inputs.pkg }}
+          DRIVE_SCHEME: ${{ inputs.scheme }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 33

@@ -1932,6 +1932,28 @@ function deliverySweep() {
     return show(name, expect);
   };
 
+  // The two screens behind the login screen are reached the way a rider reaches
+  // them: tap the links on it, then come back.
+  openLoginForm();
+  show('d01-login', null);
+  if (tapText('معندكش حساب', { label: 'open-register', optional: true })) {
+    sleep(3200);
+    show('d02-signup', null);
+    back();
+  } else note('d02-signup: the register link was not on the login screen');
+  if (tapText('نسيت الباسورد', { label: 'open-forgot', optional: true })) {
+    sleep(3200);
+    show('d03-forgot-password', null);
+    back();
+  } else note('d03-forgot-password: the forgot link was not on the login screen');
+  const loginFields = waitForFields(2, 15000);
+  note(`sweep login fields: ${loginFields.length}`);
+  typeInto(0, PHONE);
+  typeInto(1, PASSWORD);
+  tapText('دخول', { label: 'sweep-signin' });
+  sleep(9000);
+  note(alive() ? 'sweep: signed in as the rider' : 'sweep: APP DIED signing in');
+
   open('', 'd04-home', 'رايح فين النهاردة', 3500);
   const menu = target('القائمة');
   if (menu) {
@@ -1952,7 +1974,7 @@ function deliverySweep() {
   open('ride/30000000-0000-4000-8000-000000000001', 'd11-ride-tracking', null, 5000);
   open('ride/30000000-0000-4000-8000-000000000002', 'd12-ride-rating', null, 5000);
   open('chat/30000000-0000-4000-8000-000000000001?role=customer', 'd13-chat', null, 4000);
-  open('driver/30000000-0000-4000-8000-000000000001', 'd14-driver-page', null, 4000);
+  open('driver/20000000-0000-4000-8000-000000000001', 'd14-driver-page', null, 4000);
   open('support', 'd15-support', null);
 
   note('--- delivery sweep: driver side ---');

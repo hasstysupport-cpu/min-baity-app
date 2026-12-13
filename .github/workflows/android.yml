@@ -1,15 +1,12 @@
-name: android
+name: rides-native-fixtures
 on:
   workflow_dispatch:
 jobs:
   build:
     runs-on: ubuntu-latest
-    # Expo inlines EXPO_PUBLIC_* into the bundle at build time, so the two public
-    # Supabase values are handed to the whole job from Actions secrets. No key is
-    # ever written into a file in this repository.
-    env:
-      EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+    if: ${{ github.ref == 'refs/heads/qa/rides-map-picker' }}
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -40,6 +37,6 @@ jobs:
         run: chmod +x gradlew && ./gradlew assembleRelease --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: min-baity-apk
+          name: isolated-fixture-apk
           path: mobile/android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
