@@ -195,6 +195,9 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId, pad }) {
     '  map.on("zoomend", resizeVehicles);',
     '  var routeReady = false;',
     '  var pendingRoute = null;',
+    // Red is the trip itself. The approach to the customer is blue, so the two
+    // legs never read as the same thing on the same map.
+    '  var routeColor = "#E8232B";',
     '  function ensureRouteLayers(){',
     '    if (routeReady) return;',
     '    map.addSource("route", {type: "geojson", data: {type: "Feature", properties: {}, geometry: {type: "LineString", coordinates: []}}});',
@@ -207,12 +210,13 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId, pad }) {
     '      paint: {"line-color": "#E8232B",',
     '        "line-width": ["interpolate", ["linear"], ["zoom"], 11, 3.5, 13, 5, 15, 7, 17, 10]}});',
     '    routeReady = true;',
-    '    if (pendingRoute) { var p = pendingRoute; pendingRoute = null; setRoute(p.points, p.ends); }',
+    '    if (pendingRoute) { var p = pendingRoute; pendingRoute = null; setRoute(p.points, p.ends, p.color); }',
     '  }',
-    '  function setRoute(points, ends){',
+    '  function setRoute(points, ends, color){',
     '    var coords = (points || []).filter(function(p){ return p && typeof p.lat === "number" && typeof p.lng === "number"; })',
     '      .map(function(p){ return [p.lng, p.lat]; });',
-    '    if (!routeReady) { pendingRoute = {points: points, ends: ends}; return; }',
+    '    if (!routeReady) { pendingRoute = {points: points, ends: ends, color: color}; return; }',
+    '    if (color && color !== routeColor) { routeColor = color; map.setPaintProperty("route-line", "line-color", color); }',
     '    map.getSource("route").setData({type: "Feature", properties: {}, geometry: {type: "LineString", coordinates: coords.length > 1 ? coords : []}});',
     '    lastRoute = coords.length > 1 ? coords : null; reportFeatures();',
     '    if (lastFit) applyFit();',
@@ -245,11 +249,11 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId, pad }) {
     '    }',
     '    return d;',
     '  }',
-    '  function putPin(id, type, lngLat, heading, vehicle){',
+    '  function putPin(id, type, lngLat, heading, vehicle, moveMs){',
     '    var existing = pins[id];',
     '    if (existing) {',
     '      if (existing._type !== type) { existing.remove(); delete pins[id]; }',
-    '      else { animateTo(existing, lngLat); return; }',
+    '      else { animateTo(existing, lngLat, moveMs); return; }',
     '    }',
     '    var opts = {element: pinEl(type, heading, vehicle), anchor: "center"};',
     '    if (DRAGGABLE && id === DRAGGABLE) opts.draggable = true;',
@@ -264,13 +268,17 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId, pad }) {
     '    pins[id] = marker;',
     '  }',
     '  function removePin(id){ if (pins[id]) { pins[id].remove(); delete pins[id]; } }',
-    '  function animateTo(marker, target){',
+    // A car whose position arrives every few seconds has to glide between those
+    // fixes, not hop: a 900 ms hop read as a stutter, and on a long approach leg
+    // the car spent most of its time standing still and then jumping.
+    '  function animateTo(marker, target, ms){',
     '    if (marker._frame) cancelAnimationFrame(marker._frame);',
     '    var from = marker.getLngLat();',
     '    var start = null;',
+    '    var dur = ms || 900;',
     '    function step(ts){',
     '      if (start === null) start = ts;',
-    '      var t = Math.min(1, (ts - start) / 900);',
+    '      var t = Math.min(1, (ts - start) / dur);',
     '      marker.setLngLat([from.lng + (target[0] - from.lng) * t, from.lat + (target[1] - from.lat) * t]);',
     '      if (t < 1) marker._frame = requestAnimationFrame(step);',
     '    }',
@@ -290,7 +298,7 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId, pad }) {
     '        setHeading(existing.getElement(), m.heading);',
     '        existing._heading = m.heading;',
     '      }',
-    '      putPin(m.id, m.type || "driver", [m.lng, m.lat], m.heading, m.vehicle);',
+    '      putPin(m.id, m.type || "driver", [m.lng, m.lat], m.heading, m.vehicle, (m.type || "driver") === "driver" ? 2600 : 900);',
     '      if (pins[m.id]) pins[m.id]._label = m.label;',
     '    });',
     '    Object.keys(pins).forEach(function(id){',
@@ -370,11 +378,11 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId, pad }) {
     // at zoom 13 and 15, against two placed when the same layer sits on top.
     '    map.addLayer({',
     '      id: "area-labels", type: "symbol", source: "openmaptiles", "source-layer": "place", minzoom: 8,',
-    '      filter: ["match", ["get", "class"], ["suburb", "neighbourhood", "quarter", "village", "town", "hamlet"], true, false],',
+    '      filter: ["match", ["get", "class"], ["suburb", "neighbourhood", "quarter", "village", "town"], true, false],',
     '      layout: {"text-field": ["coalesce", ["get", "name:ar"], ["get", "name:nonlatin"], ["get", "name"]],',
-    '        "text-font": ["Noto Sans Regular"], "text-max-width": 8, "text-padding": 2, "text-line-height": 1.1,',
+    '        "text-font": ["Noto Sans Regular"], "text-max-width": 7, "text-padding": 4, "text-line-height": 1.1},',
     '        "text-size": ["interpolate", ["linear"], ["zoom"], 8, 11, 12, 12, 14, 13.5, 17, 15]},',
-    '      paint: {"text-color": "rgba(255,255,255,0.98)", "text-halo-color": "#0C0C0C", "text-halo-width": 2, "text-halo-blur": 0.5}',
+    '      paint: {"text-color": "rgba(255,255,255,0.94)", "text-halo-color": "#0C0C0C", "text-halo-width": 1.7, "text-halo-blur": 0.6}',
     '    });',
     '    ensureRouteLayers();',
     '    map.resize();',
@@ -433,7 +441,7 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId, pad }) {
     '  var msg; try { msg = JSON.parse(payload); } catch (e) { return; }',
     '  if (!msg || !msg.type) return;',
     '  if (msg.type === "markers") setMarkers(msg.markers);',
-    '  if (msg.type === "route") setRoute(msg.route, msg.ends !== false);',
+    '  if (msg.type === "route") setRoute(msg.route, msg.ends !== false, msg.color);',
     '  if (msg.type === "fit") fitTo(msg.points);',
     '  if (msg.type === "center" && msg.center) map.easeTo({center: [msg.center.lng, msg.center.lat], zoom: msg.zoom || map.getZoom(), duration: 400});',
     // Give the WebGL context back before the WebView goes away, so the next
@@ -513,7 +521,7 @@ function buildLeafletHtml({ lat, lng, zoom, interactive, draggableId }) {
     '  Object.keys(pins).forEach(function(id){ if (!seen[id]) { map.removeLayer(pins[id]); delete pins[id]; } });',
     '  reportFeatures();',
     '}',
-    'function setRoute(points, ends){',
+    'function setRoute(points, ends, color){',
     '  var latlngs = (points || []).filter(function(p){ return p && typeof p.lat === "number" && typeof p.lng === "number"; })',
     '    .map(function(p){ return [p.lat, p.lng]; });',
     '  routePoints=latlngs;',
@@ -526,6 +534,7 @@ function buildLeafletHtml({ lat, lng, zoom, interactive, draggableId }) {
     '  else routeCase.setLatLngs(latlngs);',
     '  if (!routeLine) routeLine = L.polyline(latlngs, {color:"#B0131A", weight:6, opacity:.98, lineCap:"round", lineJoin:"round", interactive:false}).addTo(map);',
     '  else routeLine.setLatLngs(latlngs);',
+    '  routeLine.setStyle({color: color || "#B0131A"});',
     '  routeCase.bringToBack(); if(fitPoints.length) applyFit(); reportFeatures();',
     '}',
     'function fitTo(points){',
@@ -542,7 +551,7 @@ function buildLeafletHtml({ lat, lng, zoom, interactive, draggableId }) {
     '  var msg; try { msg = JSON.parse(payload); } catch (e) { return; }',
     '  if (!msg || !msg.type) return;',
     '  if (msg.type === "markers") setMarkers(msg.markers);',
-    '  if (msg.type === "route") setRoute(msg.route, msg.ends !== false);',
+    '  if (msg.type === "route") setRoute(msg.route, msg.ends !== false, msg.color);',
     '  if (msg.type === "fit") fitTo(msg.points);',
     '  if (msg.type === "center" && msg.center) map.setView([msg.center.lat, msg.center.lng], msg.zoom || map.getZoom());',
     '}',
@@ -559,6 +568,9 @@ export default function LiveMap({
   zoom = DEFAULT_ZOOM,
   markers = [],
   route = [],
+  // The colour the line is drawn in. Red is the trip itself; the approach to
+  // the customer is blue, so a rider never mistakes one leg for the other.
+  routeColor = '#E8232B',
   // Whether the route draws its own start dot and destination pin. The ride
   // screens already have labelled pickup/drop markers, so they turn this off.
   routeEnds = true,
@@ -639,8 +651,8 @@ export default function LiveMap({
 
   useEffect(() => {
     if (!ready) return;
-    send({ type: 'route', route, ends: routeEnds });
-  }, [ready, JSON.stringify(route), routeEnds]);
+    send({ type: 'route', route, ends: routeEnds, color: routeColor });
+  }, [ready, JSON.stringify(route), routeEnds, routeColor]);
 
   // Keep every driver in frame instead of leaving them outside a fixed zoom.
   // The fit is keyed on which markers exist, not on where they are, so drivers
@@ -680,7 +692,10 @@ export default function LiveMap({
             return;
           }
           if (payload.type === 'ready') setReady(true);
-          if (payload.type === 'features') setFeatures(payload);
+          if (payload.type === 'features') {
+            setFeatures(payload);
+            console.log('[map features]', JSON.stringify(payload));
+          }
           // No WebGL in this WebView: fall back to the raster map rather than
           // show a black rectangle to the person holding the phone.
           if (payload.type === 'failed' && engine === 'maplibre') {
@@ -699,9 +714,9 @@ export default function LiveMap({
           }
         }}
       />
-      <View pointerEvents="none" style={{position:'absolute',bottom:3,left:4,backgroundColor:'#121212'}}>
-        <Txt size={9} color="#ffffff">{ready ? (features ? `QA ${features.engine} z${features.zoom.toFixed(1)} p${features.pins} v${features.vehicles} h${features.headings} r${features.routePts} a${features.area ?? '?'} s${features.symbols ?? '?'} ${driverHeading}` : `QA ${engine} ready`) : `QA ${engine} loading`}</Txt>
-      </View>
+      {/* The map's own diagnostics stay in the log, not on the card: a debug
+          line across the bottom of the map is clutter on a screen the person
+          is reading, and it shipped on every frame until it was pulled. */}
       {!ready ? (
         <View style={styles.overlay} pointerEvents="none">
           <ActivityIndicator color={COLORS.accent} />
