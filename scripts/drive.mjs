@@ -2078,12 +2078,15 @@ function e2ePass() {
     scrollDriver();
     scrollDriver();
     const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
-    if (texts.some((t) => /اقبل سعر الزبون|طلب جديد|مشوار جديد|اقبل سعره|وافق/.test(t)) && !texts.some((t) => t === 'مفيش طلبات دلوقتي')) {
+    if (texts.some((t) => /اقبل سعره|ابعت سعرك|عدّل سعرك|طلب جديد|مشوار جديد/.test(t)) && !texts.some((t) => t === 'مفيش طلبات دلوقتي')) {
       note(`e2e: a request appeared: ${texts.slice(0, 8).join(' | ')}`);
       show('e2e09-driver-request');
-      if (tapText('وافق', { label: 'accept', optional: true }) || tapText('اقبل', { label: 'accept-2', optional: true })) {
+      if (tapText('اقبل سعره', { label: 'accept-customer-price', optional: true })) {
         sleep(4000);
         show('e2e10-driver-accepted');
+      } else if (tapText('ابعت سعرك', { label: 'send-my-price', optional: true })) {
+        sleep(2500);
+        show('e2e10-driver-offered');
       }
       break;
     }
