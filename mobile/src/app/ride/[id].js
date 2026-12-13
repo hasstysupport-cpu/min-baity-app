@@ -527,7 +527,9 @@ export default function RideScreen() {
 
               {offers.length > 0 ? (
                 <View style={styles.card}>
-                  <Txt variant="bodyStrong">عروض السواقين</Txt>
+                  <Txt variant="bodyStrong">
+                    {offers.length > 1 ? `عروض السواقين (${offers.length})` : 'عرض السواق'}
+                  </Txt>
                   {[...offers]
                     .sort((a, b) => {
                       const rated = Number(b.providers?.rating || 0) - Number(a.providers?.rating || 0);
@@ -536,6 +538,24 @@ export default function RideScreen() {
                     })
                     .map((offer) => (
                     <View key={offer.id} style={styles.offerRow}>
+                      <Pressable
+                        onPress={() =>
+                          router.push({
+                            pathname: '/chat/[rideId]',
+                            params: {
+                              rideId: id,
+                              role: 'customer',
+                              peer: offer.providers?.owner_id || '',
+                              title: offer.providers?.name || 'السواق',
+                            },
+                          })
+                        }
+                        accessibilityRole="button"
+                        accessibilityLabel={`كلّم ${offer.providers?.name || 'السواق'}`}
+                        style={styles.offerChat}
+                      >
+                        <Icon name="chatbubble-outline" size={16} color={COLORS.accent} />
+                      </Pressable>
                       <Pressable
                         onPress={() => takeOffer(offer)}
                         disabled={busy}
@@ -1009,6 +1029,15 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontSize: 15,
     fontWeight: '700',
+  },
+  offerChat: {
+    width: 34,
+    height: 34,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   suggestBtnWide: {
     backgroundColor: COLORS.accent,

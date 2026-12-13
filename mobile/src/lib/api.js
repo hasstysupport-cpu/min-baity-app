@@ -349,7 +349,7 @@ export function getRideOffers(rideId) {
   return run(
     supabase
       .from('ride_offers')
-      .select('id, price, eta_min, driver_id, created_at, providers(name, rating, rating_count, vehicle_type, plate, photo_path, vehicle_photo_path)')
+      .select('id, price, eta_min, driver_id, created_at, providers(name, rating, rating_count, vehicle_type, plate, photo_path, vehicle_photo_path, owner_id)')
       .eq('ride_id', rideId)
       .order('price'),
   );

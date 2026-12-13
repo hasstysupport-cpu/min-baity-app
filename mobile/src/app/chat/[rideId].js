@@ -24,7 +24,7 @@ import { COLORS, FONTS, RADIUS, SPACE } from '../../lib/constants';
 import { realtimeChannel } from '../../lib/supabase';
 
 export default function RideChat() {
-  const { rideId, role = 'customer', title = '' } = useLocalSearchParams();
+  const { rideId, role = 'customer', title = '', peer = '' } = useLocalSearchParams();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
@@ -40,13 +40,20 @@ export default function RideChat() {
     if (!rideId) return;
     try {
       const rows = await getRideMessages(rideId);
-      setMessages(rows || []);
+      // One thread per driver while the rider is still choosing: the rider's
+      // own messages plus the ones from the driver he opened the thread with.
+      // Once a ride is accepted there is only one other side, so nothing is
+      // hidden in practice.
+      const mine = (rows || []).filter(
+        (row) => row.sender_role === role || !peer || row.sender_id === peer,
+      );
+      setMessages(mine);
     } catch (caught) {
       setError(caught.message);
     } finally {
       setLoading(false);
     }
-  }, [rideId]);
+  }, [rideId, role, peer]);
 
   useEffect(() => {
     load();
