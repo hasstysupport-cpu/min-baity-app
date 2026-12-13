@@ -34,6 +34,7 @@ import {
   driverPhotoUrl,
   getDriverLocation,
   getRide,
+  getRideMessages,
   getRideOffers,
   pingRide,
   getMyRatingForRide,
@@ -86,6 +87,12 @@ export default function RideScreen() {
   const [busy, setBusy] = useState(false);
   const [offers, setOffers] = useState([]);
   const [suggestDraft, setSuggestDraft] = useState('');
+  // The driver haggles in the ride chat, so his last line belongs on this
+  // screen next to the price: the rider has to see who is talking and what he
+  // said without hunting for a chat button that only appears after the ride is
+  // accepted.
+  const [driverWords, setDriverWords] = useState('');
+  const [driverName, setDriverName] = useState('');
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -137,7 +144,17 @@ export default function RideScreen() {
     const tick = () => {
       getRideOffers(id)
         .then((rows) => {
-          if (alive) setOffers(rows || []);
+          if (!alive) return;
+          setOffers(rows || []);
+          const named = (rows || []).find((row) => row.providers?.name);
+          if (named) setDriverName(named.providers.name);
+        })
+        .catch(() => {});
+      getRideMessages(id)
+        .then((rows) => {
+          if (!alive) return;
+          const fromDriver = (rows || []).filter((row) => row.sender_role === 'driver');
+          setDriverWords(fromDriver.length ? fromDriver[fromDriver.length - 1].body : '');
         })
         .catch(() => {});
     };
@@ -459,6 +476,33 @@ export default function RideScreen() {
                   السواق بيرد بسعره، وانت تقبل اللي يعجبك. الدفع كاش بره التطبيق.
                 </Txt>
               </View>
+
+              {driverWords ? (
+                <Pressable
+                  onPress={() =>
+                    router.push({
+                      pathname: '/chat/[rideId]',
+                      params: { rideId: id, role: 'customer', title: driverName || 'السواق' },
+                    })
+                  }
+                  style={styles.card}
+                  accessibilityRole="button"
+                  accessibilityLabel="كلّم السواق"
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
+                    <Icon name="chatbubble-outline" size={15} color={COLORS.accent} />
+                    <Txt variant="bodyStrong" style={{ flex: 1 }}>
+                      {driverName ? `${driverName} بيقول` : 'السواق بيقول'}
+                    </Txt>
+                  </View>
+                  <Txt variant="body" color={COLORS.ink} style={{ marginTop: SPACE.sm }}>
+                    {driverWords}
+                  </Txt>
+                  <Txt variant="caption" color={COLORS.accent} style={{ marginTop: SPACE.sm }}>
+                    رد على السواق في المحادثة
+                  </Txt>
+                </Pressable>
+              ) : null}
 
               {offers.length > 0 ? (
                 <View style={styles.card}>
