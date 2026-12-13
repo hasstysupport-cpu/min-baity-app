@@ -1690,8 +1690,12 @@ function driverSidePass() {
     }
     typeInto(0, 'السواق طلب فلوس زيادة على الأجرة');
     sleep(800);
-    hideKeyboard();
-    sleep(600);
+    // Blur by tapping the section title instead of pressing BACK: a BACK with no
+    // keyboard open pops the whole screen, which is how the report ended up being
+    // typed onto the ride screen.
+    const title = target('التفاصيل');
+    if (title) adb(['shell', 'input', 'tap', String(title.x), String(title.y)], { allowFail: true });
+    sleep(800);
     scrollTo('ابعت البلاغ');
     shot('ds03b-support-filled');
     if (tapText('ابعت البلاغ', { label: 'support-send' })) {

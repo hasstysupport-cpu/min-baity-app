@@ -83,6 +83,10 @@ export default function DriverPage() {
             )}
             <View style={{ flex: 1, alignItems: 'flex-end' }}>
               <Txt variant="subheading">{driver.name || 'سواق'}</Txt>
+              {/* QA scaffolding: which of the four photo values reached this screen. */}
+              <Txt variant="caption" color={COLORS.faint} testID="qa-photo-values">
+                {`QA ${driver.photo_path ? 'p' : '-'}${driver.photoUrl ? 'u' : '-'}${driver.vehicle_photo_path ? 'v' : '-'}${driver.vehiclePhotoUrl ? 'w' : '-'}`}
+              </Txt>
               <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 2 }}>
                 {vehicleLabel(driver.vehicle_type)}
                 {driver.plate ? ` · نمرة ${driver.plate}` : ''}
