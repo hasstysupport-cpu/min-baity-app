@@ -40,6 +40,8 @@ jobs:
       - name: run the app on an emulator and screenshot every screen
         env:
           DRIVE_STAGE: ${{ inputs.stage }}
+          DRIVE_PKG: app.minbaity.demo
+          DRIVE_SCHEME: minbaity
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 33

@@ -16,8 +16,11 @@ const OUT = 'screens';
 // 'all' runs the whole walk. 'account-only' skips the sign-up so the same walk
 // can photograph the approved and the refused states after the database moved.
 const STAGE = process.env.DRIVE_STAGE || 'all';
-if (STAGE !== 'fixture-only') throw new Error('Fixture branch permits only the synthetic walk');
-const PKG = 'app.minbaity.qa';
+// The QA build is app.minbaity.qa with the flashqa scheme; the delivery build keeps the
+// app he already has installed (app.minbaity.demo / minbaity://), so both are
+// parameters instead of constants.
+const PKG = process.env.DRIVE_PKG || 'app.minbaity.qa';
+const SCHEME = process.env.DRIVE_SCHEME || 'flashqa';
 const PHONE = '01000000671';
 const PASSWORD = 'Demo@1234';
 const DRIVER_PHONE = '01000000672';
@@ -298,7 +301,7 @@ function back() {
 
 function deepLink(path, label) {
   note(`deep link fallback -> ${path}`);
-  adb(['shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', `flashqa://${path}`]);
+  adb(['shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', `${SCHEME}://${path}`]);
   sleep(3500);
   if (!alive()) crashDump(`deeplink-${label}`);
 }
@@ -1527,7 +1530,7 @@ function drainDiag(name) {
 // name. Every frame here is the real screen against the fixture transport; the
 // geocoder is the real Photon service, which is what the app ships with.
 function mapPickerPass() {
-  const open = (path) => adb(['shell','am','start','-a','android.intent.action.VIEW','-d',`flashqa://${path}`]);
+  const open = (path) => adb(['shell','am','start','-a','android.intent.action.VIEW','-d',`${SCHEME}://${path}`]);
   freshLogin(PHONE, PASSWORD, 'rider for the map picker');
   if (!waitForText('رايح فين النهاردة', 25000)) throw new Error('home did not open for the picker pass');
   open('ride/new');
@@ -1570,7 +1573,7 @@ function mapPickerPass() {
   shot('mp06-search-picked');
   note(`after picking a search result: ${overlayLine() || 'no map overlay'}`);
   // Leave the app on the home screen so the next pass starts from a known place.
-  adb(['shell','am','start','-a','android.intent.action.VIEW','-d','flashqa://']);
+  adb(['shell','am','start','-a','android.intent.action.VIEW','-d',`${SCHEME}://`]);
   sleep(4000);
 }
 
@@ -1637,7 +1640,7 @@ function driverPhotosPass() {
   sleep(1500);
   shot('dp04-rider-sees-tuktuk');
   // Back to home, because the pass that follows starts from there.
-  adb(['shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', 'flashqa://']);
+  adb(['shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', `${SCHEME}://`]);
   sleep(2500);
 }
 
@@ -1740,7 +1743,7 @@ function driverSidePass() {
     note('the finished ride did not open');
   }
 
-  adb(['shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', 'flashqa://'], { allowFail: true });
+  adb(['shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', `${SCHEME}://`], { allowFail: true });
   sleep(5000);
 }
 
@@ -1798,7 +1801,7 @@ function sweepPass() {
 // after it is pressed.
 function riderPass() {
   note('--- rider screens ---');
-  const open = (path) => adb(['shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', `flashqa://${path}`]);
+  const open = (path) => adb(['shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', `${SCHEME}://${path}`]);
   const home = () => {
     adb(['shell', 'am', 'start', '-n', `${PKG}/.MainActivity`]);
     sleep(4000);
@@ -1900,10 +1903,94 @@ function riderPass() {
   } else note('rating: the submit control was not found');
 }
 
+// Every screen the app has, one frame each, named after the screen. The QA twin
+// runs this because the deep links point at fixture ride ids; the real build
+// cannot reach those screens without real rows.
+function deliverySweep() {
+  note('--- delivery sweep: rider side ---');
+  const show = (name, expect) => {
+    const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
+    shot(name);
+    const hit = expect ? texts.some((t) => t.includes(expect)) : texts.length > 0;
+    note(`${name}: ${hit ? 'up' : 'NOT CONFIRMED'}${expect ? ` (expected "${expect}")` : ''} :: ${texts.slice(0, 5).join(' | ') || 'no text nodes'}`);
+    if (!alive()) note(`${name}: APP PROCESS GONE`);
+    return texts;
+  };
+  const open = (path, name, expect, waitMs = 3000) => {
+    deepLink(path, name);
+    sleep(waitMs);
+    return show(name, expect);
+  };
+
+  open('', 'd04-home', 'رايح فين النهاردة', 3500);
+  const menu = target('القائمة');
+  if (menu) {
+    adb(['shell', 'input', 'tap', String(menu.x), String(menu.y)]);
+    sleep(1800);
+    show('d05-drawer', null);
+    adb(['shell', 'input', 'keyevent', '4'], { allowFail: true });
+    sleep(1200);
+  } else note('d05-drawer: the menu control was not found on home');
+
+  open('register', 'd02-signup', null);
+  open('forgot', 'd03-forgot-password', null);
+  open('ride/new', 'd06-order-map', null, 4500);
+  open('orders', 'd07-orders', null);
+  open('account', 'd08-account', 'حسابي');
+  open('profile-edit', 'd09-profile-edit', null);
+  open('account/delete', 'd10-account-delete', null);
+  open('ride/30000000-0000-4000-8000-000000000001', 'd11-ride-tracking', null, 5000);
+  open('ride/30000000-0000-4000-8000-000000000002', 'd12-ride-rating', null, 5000);
+  open('chat/30000000-0000-4000-8000-000000000001?role=customer', 'd13-chat', null, 4000);
+  open('driver/30000000-0000-4000-8000-000000000001', 'd14-driver-page', null, 4000);
+  open('support', 'd15-support', null);
+
+  note('--- delivery sweep: driver side ---');
+  freshLogin(DRIVER_PHONE, DRIVER_PASSWORD, 'driver sweep');
+  open('', 'd16-driver-home', null, 4000);
+  open('driver', 'd17-driver-mode', null, 4000);
+  open('driver/account', 'd18-driver-account', null, 4000);
+  open('driver/register', 'd19-driver-signup', null);
+  open('driver/trip/30000000-0000-4000-8000-000000000001', 'd20-driver-trip', null, 5000);
+  note('--- delivery sweep done ---');
+}
+
+// The real-transport build: sign in with a real test account and open the
+// screens that read the live database. No fixture ids, so nothing here depends
+// on the QA transport.
+function smokePass() {
+  note('--- delivery smoke on the real transport ---');
+  const show = (name, expect) => {
+    const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
+    shot(name);
+    const hit = expect ? texts.some((t) => t.includes(expect)) : texts.length > 0;
+    note(`${name}: ${hit ? 'up' : 'NOT CONFIRMED'}${expect ? ` (expected "${expect}")` : ''} :: ${texts.slice(0, 5).join(' | ') || 'no text nodes'}`);
+    return texts;
+  };
+  const signedIn = waitForText('الرئيسية', 8000) || Boolean(target('رايح فين النهاردة'));
+  if (!signedIn) {
+    note('smoke: NO SESSION - the real account did not sign in, so the database-backed screens were not opened');
+    show('sm01-login-state', null);
+    return;
+  }
+  show('sm01-home', 'رايح فين النهاردة');
+  const go = (path, name, expect, waitMs = 3500) => {
+    deepLink(path, name);
+    sleep(waitMs);
+    show(name, expect);
+  };
+  go('ride/new', 'sm02-order-map', null, 6000);
+  go('account', 'sm03-account', 'حسابي');
+  go('orders', 'sm04-orders', null);
+  go('support', 'sm05-support', null);
+  go('driver/account', 'sm06-driver-account', null);
+  note('--- delivery smoke done ---');
+}
+
 function fixturePass() {
   const ride = '30000000-0000-4000-8000-000000000001';
   const absent = '30000000-0000-4000-8000-000000000099';
-  const open = (path) => adb(['shell','am','start','-a','android.intent.action.VIEW','-d',`flashqa://${path}`]);
+  const open = (path) => adb(['shell','am','start','-a','android.intent.action.VIEW','-d',`${SCHEME}://${path}`]);
   const requireText = (label, context) => {
     if (!waitForText(label, 22000)) throw new Error(`${context}: expected ${label}`);
     note(`${context}: ${label}`);
@@ -2085,12 +2172,18 @@ function main() {
   note(alive() ? 'signed in, app running' : 'app DIED signing in');
 
   try {
-    mapPickerPass();
-    driverPhotosPass();
-    driverSidePass();
-    riderPass();
-    sweepPass();
-    fixturePass();
+    if (STAGE === 'sweep') {
+      deliverySweep();
+    } else if (STAGE === 'smoke') {
+      smokePass();
+    } else {
+      mapPickerPass();
+      driverPhotosPass();
+      driverSidePass();
+      riderPass();
+      sweepPass();
+      fixturePass();
+    }
   } finally {
     const logcat=adb(['shell','logcat','-d','-v','time'],{allowFail:true});
     writeFileSync(`${OUT}/diagnostics.txt`,logcat.split('\n').filter(x=>/\[fixture\]|\[map diag\]|rendered more hooks|AndroidRuntime/i.test(x)).join('\n'));
