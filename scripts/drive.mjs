@@ -1981,8 +1981,6 @@ function deliverySweep() {
     sleep(1200);
   } else note('d05-drawer: the menu control was not found on home');
 
-  open('register', 'd02-signup', null);
-  open('forgot', 'd03-forgot-password', null);
   open('ride/new', 'd06-order-map', null, 4500);
   open('orders', 'd07-orders', null);
   open('account', 'd08-account', 'حسابي');
