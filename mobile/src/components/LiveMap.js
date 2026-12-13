@@ -299,7 +299,8 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId }) {
     '    reportFeatures();',
     '  }',
     '  var lastFit = null; var lastRoute = null;',
-    '  function reportFeatures(){ post({type:"features", engine:"maplibre", zoom:map.getZoom(), pins:Object.keys(pins).length, vehicles:document.querySelectorAll("img.veh").length, headings:Array.from(document.querySelectorAll(".vehpin .ring")).filter(function(r){return r.style.display!=="none";}).length, routePts:lastRoute ? lastRoute.length : 0}); }',
+    '  function symbolCount(){ try { var total=0; (map.getStyle().layers||[]).forEach(function(l){ if (l.type!=="symbol") return; try { total += map.queryRenderedFeatures({layers:[l.id]}).length; } catch(e){} }); return total; } catch(e){ return -1; } }',
+'  function reportFeatures(){ var area=-1; try { area = map.getLayer("area-labels") ? map.queryRenderedFeatures({layers:["area-labels"]}).length : -2; } catch (e) { area = -3; } post({type:"features", engine:"maplibre", zoom:map.getZoom(), pins:Object.keys(pins).length, vehicles:document.querySelectorAll("img.veh").length, headings:Array.from(document.querySelectorAll(".vehpin .ring")).filter(function(r){return r.style.display!=="none";}).length, routePts:lastRoute ? lastRoute.length : 0, area:area, symbols:symbolCount()}); }',
     '  map.on("zoomend", reportFeatures);',
     // The pins alone are not enough: a road route can swing far outside the box
     // around its two ends, so the camera has to hold the whole line.
@@ -328,6 +329,7 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId }) {
     '    lastW = w; lastH = h;',
     '    refitting = true;',
     '    map.resize();',
+    '    if (map.getLayer("area-labels")) { map.triggerRepaint(); }',
     '    applyFit();',
     '    refitting = false;',
     '  }',
@@ -352,15 +354,18 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId }) {
     // The basemap's own area labels stop at zoom 14 or 15, so the order screen at
     // zoom 15 showed streets with no village or neighbourhood names at all. This
     // layer keeps the real place names visible from the city zoom right down to
-    // street level.
+    // street level. It is inserted before the style's first symbol layer so the
+    // area names are placed before the street names and cannot be collided away.
+    '    var firstSymbol = null;',
+    '    (map.getStyle().layers || []).forEach(function(l){ if (!firstSymbol && l.type === "symbol") firstSymbol = l.id; });',
     '    map.addLayer({',
-    '      id: "area-labels", type: "symbol", source: "openmaptiles", "source-layer": "place", minzoom: 9,',
+    '      id: "area-labels", type: "symbol", source: "openmaptiles", "source-layer": "place", minzoom: 8,',
     '      filter: ["match", ["get", "class"], ["suburb", "neighbourhood", "quarter", "village", "town", "hamlet"], true, false],',
     '      layout: {"text-field": ["coalesce", ["get", "name:ar"], ["get", "name:nonlatin"], ["get", "name"]],',
-    '        "text-font": ["Noto Sans Regular"], "text-max-width": 7, "text-padding": 3,',
-    '        "text-size": ["interpolate", ["linear"], ["zoom"], 9, 11, 13, 12.5, 17, 14]},',
-    '      paint: {"text-color": "rgba(236,236,240,0.94)", "text-halo-color": "#0C0C0C", "text-halo-width": 1.6, "text-halo-blur": 0.4}',
-    '    });',
+    '        "text-font": ["Noto Sans Regular"], "text-max-width": 8, "text-padding": 2, "text-line-height": 1.1,',
+    '        "text-size": ["interpolate", ["linear"], ["zoom"], 8, 11, 12, 12, 14, 13.5, 17, 15]},',
+    '      paint: {"text-color": "rgba(255,255,255,0.98)", "text-halo-color": "#0C0C0C", "text-halo-width": 2, "text-halo-blur": 0.5}',
+    '    }, firstSymbol || undefined);',
     '    ensureRouteLayers();',
     '    map.resize();',
     '    post({type: "ready"});',
@@ -682,7 +687,7 @@ export default function LiveMap({
         }}
       />
       <View pointerEvents="none" style={{position:'absolute',bottom:3,left:4,backgroundColor:'#121212'}}>
-        <Txt size={9} color="#ffffff">{ready ? (features ? `QA ${features.engine} z${features.zoom.toFixed(1)} p${features.pins} v${features.vehicles} h${features.headings} r${features.routePts} ${driverHeading}` : `QA ${engine} ready`) : `QA ${engine} loading`}</Txt>
+        <Txt size={9} color="#ffffff">{ready ? (features ? `QA ${features.engine} z${features.zoom.toFixed(1)} p${features.pins} v${features.vehicles} h${features.headings} r${features.routePts} a${features.area ?? '?'} s${features.symbols ?? '?'} ${driverHeading}` : `QA ${engine} ready`) : `QA ${engine} loading`}</Txt>
       </View>
       {!ready ? (
         <View style={styles.overlay} pointerEvents="none">

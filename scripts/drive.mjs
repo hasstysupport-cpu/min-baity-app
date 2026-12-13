@@ -1483,6 +1483,12 @@ function mapPickerPass() {
   sleep(10000);
   shot('mp01-request-open');
   note(`order screen open: ${overlayLine() || 'no map overlay'}`);
+  // Nudge the camera: if the labels only appear after a move, the map placed its
+  // symbols before the card had a real size.
+  adb(['shell','input','swipe','300','300','250','270','400']);
+  sleep(4000);
+  shot('mp01b-after-pan');
+  note(`order screen after a small pan: ${overlayLine() || 'no map overlay'}`);
   adb(['shell','input','tap','120','300']);
   sleep(7000);
   shot('mp02-map-tap-pin');
