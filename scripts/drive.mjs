@@ -1999,10 +1999,34 @@ function smokePass() {
     note(`${name}: ${hit ? 'up' : 'NOT CONFIRMED'}${expect ? ` (expected "${expect}")` : ''} :: ${texts.slice(0, 5).join(' | ') || 'no text nodes'}`);
     return texts;
   };
-  const signedIn = waitForText('الرئيسية', 8000) || Boolean(target('رايح فين النهاردة'));
+  let signedIn = waitForText('الرئيسية', 8000) || Boolean(target('رايح فين النهاردة'));
   if (!signedIn) {
-    note('smoke: NO SESSION - the real account did not sign in, so the database-backed screens were not opened');
+    note('smoke: the test account did not sign in; trying to register a fresh one');
     show('sm01-login-state', null);
+    if (tapText('معندكش حساب', { label: 'open-register', optional: true })) {
+      sleep(3500);
+      show('sm02-register', null);
+      const fields = waitForFields(4, 15000);
+      note(`smoke: register form fields found: ${fields.length}`);
+      if (fields.length >= 4) {
+        typeInto(0, 'محمود تجريبي');
+        typeInto(1, PHONE);
+        typeInto(2, PASSWORD);
+        typeInto(3, PASSWORD);
+        hideKeyboard();
+        sleep(800);
+        shot('sm03-register-filled');
+        if (tapText('سجّل', { label: 'register-submit', optional: true }) || tapText('سجل', { label: 'register-submit-2', optional: true })) {
+          sleep(9000);
+          signedIn = waitForText('الرئيسية', 20000) || Boolean(target('رايح فين النهاردة'));
+          show('sm04-after-register', null);
+          note(`smoke: registration ${signedIn ? 'signed in' : 'did not reach home'}`);
+        } else note('smoke: the register button was not found');
+      }
+    } else note('smoke: the register link was not on the login screen');
+  }
+  if (!signedIn) {
+    note('smoke: NO SESSION after the registration attempt; the database-backed screens were not opened');
     return;
   }
   show('sm01-home', 'رايح فين النهاردة');
