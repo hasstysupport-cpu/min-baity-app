@@ -14,6 +14,27 @@ const BIAS = { lat: 31.2049, lng: 30.5487 };
 // that one with 403. Naming the client fixes it, and it is the polite thing to
 // send to a free service anyway.
 const HEADERS = { Accept: 'application/json', 'User-Agent': 'FlashRides/1.0 (+https://flash-eg.app)' };
+// The service runs in Fuwwah. A destination further than this is not a tuk-tuk
+// trip, and a name search for a town name comes back from all over the world
+// without it: "Fuwwah" alone returned places in Yemen first.
+const MAX_KM = 80;
+
+function kmFromBias(lat, lng) {
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat - BIAS.lat);
+  const dLng = toRad(lng - BIAS.lng);
+  const x = dLng * Math.cos(toRad((lat + BIAS.lat) / 2));
+  return Math.sqrt(dLat * dLat + x * x) * 6371;
+}
+
+// Nearest first, and nothing outside the service radius.
+function usable(places) {
+  return places
+    .filter((place) => Number.isFinite(place.lat) && Number.isFinite(place.lng))
+    .map((place) => ({ ...place, km: kmFromBias(place.lat, place.lng) }))
+    .filter((place) => place.km <= MAX_KM)
+    .sort((a, b) => a.km - b.km);
+}
 
 function timedFetch(url, ms) {
   const controller = new AbortController();
@@ -64,10 +85,11 @@ export async function searchPlaces(query, { limit = 6 } = {}) {
         source: 'geo',
       }));
   } catch (caught) {
-    if (!(await fallbackSearch(text, limit)).length) throw caught;
+    if (!usable(await fallbackSearch(text, limit)).length) throw caught;
   }
-  if (rows.length) return rows;
-  return fallbackSearch(text, limit);
+  const local = usable(rows);
+  if (local.length) return local;
+  return usable(await fallbackSearch(text, limit));
 }
 
 async function fallbackSearch(text, limit) {

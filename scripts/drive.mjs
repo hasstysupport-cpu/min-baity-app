@@ -1487,10 +1487,13 @@ function mapPickerPass() {
   sleep(7000);
   shot('mp02-map-tap-pin');
   note(`after a map tap: ${overlayLine() || 'no map overlay'}`);
-  adb(['shell','input','swipe','120','300','215','245','900']);
-  sleep(7000);
+  const beforeDrag = overlayLine();
+  adb(['shell','input','swipe','120','300','205','250','900']);
+  sleep(8000);
   shot('mp03-pin-dragged');
-  note(`after dragging the pin: ${overlayLine() || 'no map overlay'}`);
+  const afterDrag = overlayLine();
+  note(`after dragging the pin: ${afterDrag || 'no map overlay'}`);
+  note(`pin drag changed the route: ${beforeDrag !== afterDrag ? 'yes' : 'no'}`);
   tapText('رايح فين؟', { label: 'open-search' });
   sleep(3000);
   shot('mp04-search-open');

@@ -324,7 +324,9 @@ export default function NewRideScreen() {
           // readable; once there is a destination the map fits both ends.
           fit={drop?.lat && !dropPinned ? [...driverMarkers, ...(pickup?.lat ? [pickup] : []), drop] : []}
           center={pickup?.lat ? { lat: pickup.lat, lng: pickup.lng } : FUWWAH}
-          zoom={drop?.lat ? 15 : 13}
+          // The camera only zooms in when the destination came from the search, so
+          // a pin dropped by a tap stays exactly under the finger that placed it.
+          zoom={drop?.lat && !dropPinned ? 15 : 13}
           interactive
           onTap={setDropFromMap}
           draggableMarker="drop"
