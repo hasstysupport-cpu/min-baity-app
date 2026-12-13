@@ -2041,7 +2041,10 @@ function e2ePass() {
   show('e2e03-destination-list');
   // The first row of the real area list is «مدينة فوه»; tapping the search
   // placeholder instead was what stopped the request last time.
-  const areaRow = uiNodes().map((n) => n.text).find((t) => t === 'مدينة فوه')
+  // A different area for the drop, so the detail screen has a real road route
+  // between two places instead of a trip from an area to itself.
+  const areaRow = uiNodes().map((n) => n.text).find((t) => t === 'أبو دراز')
+    || uiNodes().map((n) => n.text).find((t) => t === 'مدينة فوه')
     || uiNodes().map((n) => n.text).find((t) => t && t.length > 3 && !/اكتب اسم المكان|قفل البحث|منطقة في الخدمة|دوّر على المنطقة/.test(t));
   note(`e2e: area row to tap: ${areaRow || 'nothing'}`);
   if (areaRow && tapText(areaRow, { label: 'pick-area', optional: true })) sleep(3000);
