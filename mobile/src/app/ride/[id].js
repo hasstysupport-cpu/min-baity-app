@@ -566,6 +566,7 @@ export default function RideScreen() {
           markers={markers}
           route={shownRoute}
           routeColor={enRoute ? APPROACH_BLUE : '#E8232B'}
+          routeCasing={enRoute ? '#DCEBFF' : '#0A0A0C'}
           secondaryRoute={journeyRoute}
           secondaryColor="#E8232B"
           routeEnds={false}
