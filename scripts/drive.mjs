@@ -3023,6 +3023,102 @@ function ratingCardPass() {
   note('--- the finished-ride card done ---');
 }
 
+// 6. Cold starts with the log reader attached to every buffer, and the system's
+//    own record of why a process ended. A crash that leaves logcat empty still
+//    shows up in exit-info as a reason, and a low-memory kill reads differently
+//    from a crash.
+function crashLoopPass() {
+  const attempts = Number(process.env.DRIVE_CRASH_ATTEMPTS || 6);
+  let deaths = 0;
+  note(`--- cold start loop: ${attempts} fresh installs ---`);
+  for (let i = 1; i <= attempts; i += 1) {
+    adb(['shell', 'pm', 'clear', PKG], { allowFail: true });
+    sleep(2500);
+    adb(['shell', 'logcat', '-b', 'all', '-c'], { allowFail: true });
+    const out = `${OUT}/loop-${i}-logcat.txt`;
+    let reader = null;
+    try {
+      reader = spawn('adb', ['logcat', '-b', 'all', '-v', 'threadtime'], {
+        stdio: ['ignore', openSync(out, 'w'), openSync(`${OUT}/loop-${i}-logcat.err.txt`, 'w')],
+      });
+    } catch (caught) {
+      note(`loop ${i}: the reader did not start: ${caught.message}`);
+    }
+    sleep(1500);
+    const began = Date.now();
+    adb(['shell', 'am', 'start', '-n', `${PKG}/.MainActivity`], { allowFail: true });
+    let diedAfter = 0;
+    for (let t = 0; t < 20; t += 1) {
+      sleep(2000);
+      if (!alive()) {
+        diedAfter = Math.round((Date.now() - began) / 1000);
+        break;
+      }
+    }
+    const up = diedAfter === 0;
+    if (!up) deaths += 1;
+    note(`loop ${i}: ${up ? 'still running after 40s' : `the process was gone after ${diedAfter}s`}`);
+    shot(`loop${i}-${up ? 'up' : 'died'}`);
+    const exitInfo = adb(['shell', 'dumpsys', 'activity', 'exit-info', PKG], { allowFail: true }) || '(empty)';
+    writeFileSync(`${OUT}/loop-${i}-exit-info.txt`, exitInfo);
+    const reasons = exitInfo
+      .split('\n')
+      .filter((line) => /reason|description|ApplicationExitInfo|timestamp/i.test(line))
+      .slice(0, 6)
+      .join(' / ');
+    note(`loop ${i}: exit-info ${reasons || '(nothing)'}`);
+    writeFileSync(`${OUT}/loop-${i}-dropbox.txt`, adb(['shell', 'dumpsys', 'dropbox', '--print', 'data_app_crash'], { allowFail: true }) || '(empty)');
+    writeFileSync(`${OUT}/loop-${i}-meminfo.txt`, adb(['shell', 'dumpsys', 'meminfo', PKG], { allowFail: true }) || '(empty)');
+    if (reader) reader.kill('SIGTERM');
+    sleep(1200);
+    let text = '';
+    try {
+      text = readFileSync(out, 'utf8');
+    } catch {
+      text = '';
+    }
+    const fatal = text
+      .split('\n')
+      .filter((line) => /FATAL EXCEPTION|Fatal signal|beginning of crash|am_crash|am_anr|lowmemorykiller|has died|Process .*kill/i.test(line));
+    note(`loop ${i}: ${text.split('\n').length} log lines, ${fatal.length} fatal-ish`);
+    writeFileSync(`${OUT}/loop-${i}-fatal.txt`, fatal.join('\n'));
+  }
+  note(`--- cold start loop done: ${deaths} deaths in ${attempts} launches ---`);
+}
+
+// 7. The map at its closest zoom, where the alley names crowded the card.
+//    Double taps on the destination picker's map walk the zoom in one step at
+//    a time, and every step gets a frame.
+function labelsPass() {
+  note('--- the map at the closest zoom ---');
+  const show = (name) => {
+    const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
+    shot(name);
+    note(`${name}: ${texts.slice(0, 8).join(' | ') || 'no text nodes'}`);
+    if (!alive()) note(`${name}: APP PROCESS GONE`);
+    return texts;
+  };
+  freshLogin(NEG_CUSTOMER, 'flash123', 'labels rider');
+  goHome();
+  if (!tapText('اطلب', { label: 'labels-open-ride' })) deepLink('ride/new', 'labels-ride');
+  sleep(4000);
+  show('lbl00-order-screen');
+  const nodes = uiNodes();
+  const mapNode = nodes.find((n) => (n.desc || '').toLowerCase().includes('map'))
+    || nodes.find((n) => n.cls.includes('WebView'));
+  const cx = mapNode ? Math.round((mapNode.x1 + mapNode.x2) / 2) : 195;
+  const cy = mapNode ? Math.round((mapNode.y1 + mapNode.y2) / 2) : 420;
+  note(`labels: the map node is ${mapNode ? `${mapNode.cls} at ${cx},${cy}` : 'not found, using 195,420'}`);
+  for (let i = 1; i <= 6; i += 1) {
+    adb(['shell', 'input', 'tap', String(cx), String(cy)], { allowFail: true });
+    sleep(120);
+    adb(['shell', 'input', 'tap', String(cx), String(cy)], { allowFail: true });
+    sleep(2600);
+    show(`lbl0${i}-zoom-${i}`);
+  }
+  note('--- the closest zoom done ---');
+}
+
 // 4. The first launch on a fresh install, with logcat already streaming before
 //    the process starts. Both ring buffers were empty when the crash was seen
 //    from the app's side, so the only chance of a stack trace is a reader that
@@ -3636,6 +3732,10 @@ function main() {
       crashProbePass();
     } else if (STAGE === 'ratingcard') {
       ratingCardPass();
+    } else if (STAGE === 'crashloop') {
+      crashLoopPass();
+    } else if (STAGE === 'labels') {
+      labelsPass();
     } else if (STAGE === 'e2e') {
       e2ePass();
     } else if (STAGE === 'smoke') {
