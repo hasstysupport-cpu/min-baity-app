@@ -2912,8 +2912,115 @@ function errandPass() {
   deepLink(`ride/${rideId}`, 'errand-customer-answer');
   sleep(9000);
   scrollTo('محتاج حاجة في السكة');
+  adb(['shell', 'input', 'swipe', '195', '600', '195', '380', '300'], { allowFail: true });
+  sleep(1500);
   show('err04-customer-answer');
   note('--- errand done ---');
+}
+
+// 5. The card the customer is looking at when the stars go in. The defect was
+//    that card still reading «سواق جديد» in the same second the rating landed,
+//    so the frame has to be the same screen before and after.
+function ratingCardPass() {
+  note('--- the finished-ride card, before and after the rating ---');
+  const show = (name) => {
+    const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
+    shot(name);
+    note(`${name}: ${texts.slice(0, 10).join(' | ') || 'no text nodes'}`);
+    if (!alive()) note(`${name}: APP PROCESS GONE`);
+    return texts;
+  };
+  const tapClear = (substring, { label = null, tries = 7 } = {}) => {
+    for (let i = 0; i < tries; i += 1) {
+      const node = uiNodes().find((n) => {
+        const words = `${n.desc || ''}\n${n.text || ''}`;
+        return words.includes(substring) && n.y1 >= 110 && n.y2 <= 690;
+      });
+      if (node) {
+        adb(['shell', 'input', 'tap', String(node.x), String(node.y)]);
+        sleep(1500);
+        note(`tapped ${substring} at ${node.x},${node.y}${label ? ` (${label})` : ''}`);
+        return true;
+      }
+      adb(['shell', 'input', 'swipe', '195', '640', '195', '300', '300'], { allowFail: true });
+      sleep(1200);
+    }
+    note(`never reached ${substring} clear of the bottom bar${label ? ` (${label})` : ''}`);
+    return false;
+  };
+  const toTop = () => {
+    adb(['shell', 'input', 'swipe', '195', '420', '195', '760', '300'], { allowFail: true });
+    sleep(1000);
+    adb(['shell', 'input', 'swipe', '195', '420', '195', '760', '300'], { allowFail: true });
+    sleep(1200);
+  };
+  if (!SB_URL || !SB_KEY) {
+    note('rating card: no Supabase credentials in this job');
+    return;
+  }
+  const rider = apiSignIn(NEG_CUSTOMER);
+  const driver = apiSignIn(NEG_DRIVER_B);
+  if (!rider || !driver) {
+    note('rating card: a sign-in through the API failed');
+    return;
+  }
+  const providers = rest(`/rest/v1/providers?select=id,name,rating,rating_count&phone=eq.${NEG_DRIVER_B}`, { token: rider.token });
+  const provider = Array.isArray(providers) ? providers[0] : null;
+  if (!provider) {
+    note('rating card: the second driver has no provider row');
+    return;
+  }
+  note(`rating card: ${provider.name} starts at ${provider.rating} from ${provider.rating_count} ratings`);
+  rest('/rest/v1/rides', {
+    method: 'POST',
+    token: rider.token,
+    body: {
+      customer_id: rider.userId,
+      driver_id: provider.id,
+      vehicle: 'tuktuk',
+      pickup_lat: 31.2049412,
+      pickup_lng: 30.5487811,
+      pickup_text: 'مدينة فوه',
+      drop_lat: 31.225,
+      drop_lng: 30.613,
+      drop_text: 'أبو دراز',
+      offered_price: 18,
+      status: 'accepted',
+    },
+  });
+  const rows = rest(
+    `/rest/v1/rides?select=id,status&customer_id=eq.${rider.userId}&driver_id=eq.${provider.id}&status=eq.accepted&order=created_at.desc&limit=1`,
+    { token: rider.token },
+  );
+  const rideId = Array.isArray(rows) && rows[0] ? rows[0].id : null;
+  if (!rideId) {
+    note('rating card: the ride was not created');
+    return;
+  }
+  rest(`/rest/v1/rides?id=eq.${rideId}`, { method: 'PATCH', token: driver.token, body: { status: 'started' } });
+  sleep(1500);
+  rest(`/rest/v1/rides?id=eq.${rideId}`, { method: 'PATCH', token: driver.token, body: { status: 'completed' } });
+  note(`rating card: ride ${rideId} finished by ${provider.name}`);
+
+  freshLogin(NEG_CUSTOMER, 'flash123', 'rating card customer');
+  deepLink(`ride/${rideId}`, 'rating-card-ride');
+  sleep(9000);
+  toTop();
+  const before = show('rc01-card-before');
+  note(`rating card: before, the card says a new driver: ${before.some((t) => t.includes('سواق جديد'))}`);
+  const star = tapClear('5 نجوم', { label: 'rating-card-five-stars' });
+  note(`rating card: five stars tapped: ${star}`);
+  const sent = tapClear('ابعت التقييم', { label: 'rating-card-send' });
+  sleep(5000);
+  note(`rating card: rating sent: ${sent}`);
+  show('rc02-thanks');
+  toTop();
+  const after = show('rc03-card-after');
+  note(`rating card: after, the card still says a new driver: ${after.some((t) => t.includes('سواق جديد'))}`);
+  note(`rating card: after, the card carries a rating: ${after.some((t) => t.includes('نجمة') || t.includes('تقييم'))}`);
+  const now = rest(`/rest/v1/providers?select=rating,rating_count&id=eq.${provider.id}`, { token: rider.token });
+  note(`rating card: the database now says ${JSON.stringify(now)}`);
+  note('--- the finished-ride card done ---');
 }
 
 // 4. The first launch on a fresh install, with logcat already streaming before
@@ -3527,6 +3634,8 @@ function main() {
       weekAwardPass();
     } else if (STAGE === 'crashprobe') {
       crashProbePass();
+    } else if (STAGE === 'ratingcard') {
+      ratingCardPass();
     } else if (STAGE === 'e2e') {
       e2ePass();
     } else if (STAGE === 'smoke') {
