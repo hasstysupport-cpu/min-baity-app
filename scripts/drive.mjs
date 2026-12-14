@@ -2438,20 +2438,27 @@ function negotiatePass() {
     adb(['shell', 'input', 'tap', String(openRide.x), String(openRide.y)]);
     sleep(4000);
   }
-  // The offers sit under the map card; without scrolling the frame showed the
-  // map and none of the cards it was taken for.
-  for (let i = 0; i < 2; i += 1) {
-    adb(['shell', 'input', 'swipe', '195', '650', '195', '380', '260'], { allowFail: true });
-    sleep(1200);
-  }
   show('neg03-rider-offers');
+
+  // The offers sit under the map card. Walk down the sheet until the driver's
+  // own chat button is on screen, and never tap a stand-in: an earlier version
+  // fell back to any node holding the chat label and landed on the tab bar.
+  const reach = (label, tries = 6) => {
+    for (let i = 0; i < tries; i += 1) {
+      const node = uiNodes().find((n) => (n.desc || '').includes(label));
+      if (node && node.y > 60 && node.y < 800) return node;
+      adb(['shell', 'input', 'swipe', '195', '620', '195', '430', '320'], { allowFail: true });
+      sleep(1200);
+    }
+    return null;
+  };
 
   // a thread per driver
   for (const [tag, label] of [['A', 'كلّم محمد فتحي'], ['B', 'كلّم سيد أبو المجد']]) {
-    const btn = uiNodes().find((n) => (n.desc || '').includes(label))
-      || uiNodes().find((n) => (n.desc || '').includes(`كلّم`));
+    const btn = reach(label);
     if (!btn) {
-      note(`neg: no chat button for driver ${tag}`);
+      note(`neg: no chat button for driver ${tag} (looked for ${label})`);
+      show(`neg04-chat-${tag}-missing`);
       continue;
     }
     adb(['shell', 'input', 'tap', String(btn.x), String(btn.y)]);
