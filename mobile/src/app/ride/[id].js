@@ -13,6 +13,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Image,
   Linking,
   Pressable,
@@ -295,6 +296,20 @@ export default function RideScreen() {
     } catch (caught) {
       setError(caught.message);
     }
+  };
+
+  // Cancelling is one tap away from a thumb that was only trying to scroll, so
+  // it asks first. A ride cancelled by accident has to be requested again from
+  // the beginning.
+  const confirmCancel = () => {
+    Alert.alert(
+      'تغيّر رأيك؟',
+      'لو ألغيت المشوار، الطلب يتقفل ومش هيوصل لسواق تاني.',
+      [
+        { text: 'رجّعني', style: 'cancel' },
+        { text: 'أيوة، الغِ المشوار', style: 'destructive', onPress: () => cancel() },
+      ],
+    );
   };
 
   const cancel = async () => {
@@ -1029,6 +1044,22 @@ export default function RideScreen() {
             </Txt>
           </View>
 
+          {/* A quiet link at the end of the page, not a full-width bar pinned
+              where the thumb scrolls past the offer cards. */}
+          {active && ride.status === 'requested' ? (
+            <Pressable
+              onPress={confirmCancel}
+              disabled={busy}
+              style={styles.cancelLink}
+              accessibilityRole="button"
+              accessibilityLabel="إلغاء المشوار"
+            >
+              <Txt variant="caption" color={COLORS.danger}>
+                إلغاء المشوار
+              </Txt>
+            </Pressable>
+          ) : null}
+
           <ErrorNote message={error} />
         </ScrollView>
 
@@ -1036,19 +1067,6 @@ export default function RideScreen() {
             is already under way. It only appears when it has an action. */}
         {!active || ride.status === 'requested' ? (
           <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, SPACE.md) }]}>
-            {active && ride.status === 'requested' ? (
-              <Pressable
-                onPress={cancel}
-                disabled={busy}
-                style={({ pressed }) => [styles.ghostBtn, pressed && { opacity: 0.85 }]}
-                accessibilityRole="button"
-              >
-                <Txt variant="bodyStrong" color={COLORS.danger}>
-                  إلغاء المشوار
-                </Txt>
-              </Pressable>
-          ) : null}
-
           {!active ? (
             <Pressable
               onPress={() => router.replace('/')}
@@ -1068,6 +1086,10 @@ export default function RideScreen() {
 }
 
 const styles = StyleSheet.create({
+  cancelLink: {
+    alignItems: 'center',
+    paddingVertical: SPACE.md,
+  },
   errandCard: { padding: SPACE.md, alignItems: 'flex-end' },
   errandFeeRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginTop: SPACE.sm, width: '100%' },
   errandBtn: {
