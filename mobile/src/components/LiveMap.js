@@ -383,8 +383,14 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId, pad }) {
     // have room to be placed instead of landing under a card.
     '  var PAD = ' + JSON.stringify(pad || null) + ';',
     '  if (PAD) { map.setPadding(PAD); }',
+    // A label placed on the very edge of the card is half cut off by its rounded
+    // corner. An 8px inset makes MapLibre treat the border band as outside the
+    // frame, so names land inside it instead of straddling the edge.
+    '  else { map.setPadding({top: 8, right: 8, bottom: 8, left: 8}); }',
     '  map.on("load", function(){',
     '    var style = map.getStyle();',
+    '    var streetLayers = [];',
+    '    var streetSize = {};',
     '    (style.layers || []).forEach(function(layer){',
     '      if (layer.type === "symbol") {',
     '        var tf = layer.layout && layer.layout["text-field"];',
@@ -398,6 +404,8 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId, pad }) {
     // matter readable.
     '      if (layer.type === "symbol" && /highway_name|street|road/.test(layer.id)) {',
     '        map.setLayoutProperty(layer.id, "text-padding", 7);',
+    '        streetLayers.push(layer.id);',
+    '        streetSize[layer.id] = map.getLayoutProperty(layer.id, "text-size");',
     '      }',
     '      if (layer.type === "symbol" && LABEL_TWEAKS[layer.id]) {',
     '        map.setPaintProperty(layer.id, "text-color", LABEL_TWEAKS[layer.id]);',
@@ -421,6 +429,28 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId, pad }) {
     '      paint: {"text-color": "rgba(255,255,255,0.94)", "text-halo-color": "#0C0C0C", "text-halo-width": 1.7, "text-halo-blur": 0.6}',
     '    });',
     '    ensureRouteLayers();',
+    // The closest zoom used to be the messiest: every alley in the basemap got a
+    // name of its own and the card is only a few hundred pixels wide, so the
+    // names collided, wrapped and crowded the edges. The gap between names now
+    // grows with the zoom and the names shrink a little, which keeps the streets
+    // readable instead of piling up. One rule, re-run whenever the zoom settles,
+    // so the map looks the same after a pinch as it does on the first frame.
+    '    function tuneLabels(){',
+    '      var z = map.getZoom();',
+    '      var gap = z >= 16.2 ? 20 : z >= 15.2 ? 13 : 7;',
+    '      var scale = z >= 16.2 ? 0.82 : z >= 15.2 ? 0.92 : 1;',
+    '      streetLayers.forEach(function(id){',
+    '        map.setLayoutProperty(id, "text-padding", gap);',
+    '        var base = streetSize[id];',
+    '        if (base === undefined || base === null) return;',
+    '        map.setLayoutProperty(id, "text-size", scale === 1 ? base : ["*", base, scale]);',
+    '      });',
+    '      if (map.getLayer("area-labels")) {',
+    '        map.setLayoutProperty("area-labels", "text-padding", z >= 15.2 ? 14 : 4);',
+    '      }',
+    '    }',
+    '    tuneLabels();',
+    '    map.on("zoomend", tuneLabels);',
     '    map.resize();',
     '    post({type: "ready"});',
     '  });',
