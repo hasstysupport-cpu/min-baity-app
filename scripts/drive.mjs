@@ -2974,6 +2974,55 @@ function ratingsPass() {
   note('--- ratings done ---');
 }
 
+// --- item 2: the driver's own page -------------------------------------------
+// His picture, his vehicle and the vehicle's picture, his plate, the stars the
+// customers gave him, and the rides he has actually run. Everything here is read
+// from the live rows on the real transport.
+function driverPagePass() {
+  note('--- the driver page ---');
+  const show = (name) => {
+    const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
+    shot(name);
+    note(`${name}: ${texts.slice(0, 12).join(' | ') || 'no text nodes'}`);
+    if (!alive()) note(`${name}: APP PROCESS GONE`);
+    return texts;
+  };
+
+  freshLogin(NEG_DRIVER_A, 'flash123', 'driver page');
+  sleep(2000);
+  deepLink('driver/account', 'driver-account');
+  sleep(7000);
+  show('dp01-top');
+  scrollSheetOnce();
+  show('dp02-photos');
+  scrollSheetOnce();
+  show('dp03-history');
+  scrollSheetOnce();
+  show('dp04-history-more');
+
+  // What the database says his page is reading, so a blank frame is not
+  // mistaken for a screen that works.
+  const driver = apiSignIn(NEG_DRIVER_A);
+  if (!driver) return;
+  const row = rest(
+    `/rest/v1/providers?select=id,name,vehicle_type,plate,rating,rating_count,photo_path,vehicle_photo_path&owner_id=eq.${driver.userId}`,
+    { token: driver.token },
+  );
+  const me = Array.isArray(row) ? row[0] : null;
+  note(`driver page: provider row ${JSON.stringify(me)}`);
+  if (me?.id) {
+    const stars = rest(
+      `/rest/v1/ride_ratings?select=ride_id,stars&driver_id=eq.${me.id}&order=created_at.desc&limit=5`,
+      { token: driver.token },
+    );
+    note(`driver page: ratings rows ${JSON.stringify(stars)}`);
+    deepLink(`driver/${me.id}`, 'driver-public-page');
+    sleep(6000);
+    show('dp05-public-page');
+  }
+  note('--- driver page done ---');
+}
+
 // The real-transport build: sign in with a real test account and open the
 // screens that read the live database. No fixture ids, so nothing here depends
 // on the QA transport.
@@ -3229,6 +3278,8 @@ function main() {
       mapPass();
     } else if (STAGE === 'ratings') {
       ratingsPass();
+    } else if (STAGE === 'driverpage') {
+      driverPagePass();
     } else if (STAGE === 'e2e') {
       e2ePass();
     } else if (STAGE === 'smoke') {
