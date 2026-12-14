@@ -614,48 +614,6 @@ export default function RideScreen() {
                   الطلب بيوصل لكل السواقين الشغالين حواليك، وأول واحد يقبل بيكسب. بعدها تتفقوا على السعر.
                 </Txt>
               </View>
-              <View style={{ gap: SPACE.sm }}>
-                <PriceField
-                  label="سعرك اللي تقترحه (ج.م)"
-                  value={suggestDraft}
-                  onChangeText={setSuggestDraft}
-                  current={ride.offered_price ? Number(ride.offered_price) : null}
-                  hint="السواق بيرد بسعره، وانت تقبل اللي يعجبك. الدفع كاش بره التطبيق."
-                />
-                <Pressable onPress={saveSuggestion} style={styles.suggestBtnWide} accessibilityRole="button">
-                  <Txt variant="bodyStrong" color={COLORS.onPrimary}>
-                    ابعت السعر للسواق
-                  </Txt>
-                </Pressable>
-              </View>
-
-              {driverWords ? (
-                <Pressable
-                  onPress={() =>
-                    router.push({
-                      pathname: '/chat/[rideId]',
-                      params: { rideId: id, role: 'customer', title: driverName || 'السواق' },
-                    })
-                  }
-                  style={styles.card}
-                  accessibilityRole="button"
-                  accessibilityLabel="كلّم السواق"
-                >
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
-                    <Icon name="chatbubble-outline" size={15} color={COLORS.accent} />
-                    <Txt variant="bodyStrong" style={{ flex: 1 }}>
-                      {driverName ? `${driverName} بيقول` : 'السواق بيقول'}
-                    </Txt>
-                  </View>
-                  <Txt variant="body" color={COLORS.ink} style={{ marginTop: SPACE.sm }}>
-                    {driverWords}
-                  </Txt>
-                  <Txt variant="caption" color={COLORS.accent} style={{ marginTop: SPACE.sm }}>
-                    رد على السواق في المحادثة
-                  </Txt>
-                </Pressable>
-              ) : null}
-
               {offers.length > 0 ? (
                 <View style={{ gap: SPACE.sm }}>
                   <View style={styles.offersHead}>
@@ -742,6 +700,49 @@ export default function RideScreen() {
                   </Txt>
                 </View>
               )}
+              <View style={{ gap: SPACE.sm }}>
+                <PriceField
+                  label="سعرك اللي تقترحه (ج.م)"
+                  value={suggestDraft}
+                  onChangeText={setSuggestDraft}
+                  current={ride.offered_price ? Number(ride.offered_price) : null}
+                  hint="السواق بيرد بسعره، وانت تقبل اللي يعجبك. الدفع كاش بره التطبيق."
+                />
+                <Pressable onPress={saveSuggestion} style={styles.suggestBtnWide} accessibilityRole="button">
+                  <Txt variant="bodyStrong" color={COLORS.onPrimary}>
+                    ابعت السعر للسواق
+                  </Txt>
+                </Pressable>
+              </View>
+
+              {driverWords ? (
+                <Pressable
+                  onPress={() =>
+                    router.push({
+                      pathname: '/chat/[rideId]',
+                      params: { rideId: id, role: 'customer', title: driverName || 'السواق' },
+                    })
+                  }
+                  style={styles.card}
+                  accessibilityRole="button"
+                  accessibilityLabel="كلّم السواق"
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
+                    <Icon name="chatbubble-outline" size={15} color={COLORS.accent} />
+                    <Txt variant="bodyStrong" style={{ flex: 1 }}>
+                      {driverName ? `${driverName} بيقول` : 'السواق بيقول'}
+                    </Txt>
+                  </View>
+                  <Txt variant="body" color={COLORS.ink} style={{ marginTop: SPACE.sm }}>
+                    {driverWords}
+                  </Txt>
+                  <Txt variant="caption" color={COLORS.accent} style={{ marginTop: SPACE.sm }}>
+                    رد على السواق في المحادثة
+                  </Txt>
+                </Pressable>
+              ) : null}
+
+
             </>
           ) : ride.driver_id ? (
             <Pressable

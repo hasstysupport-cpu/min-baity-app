@@ -2425,6 +2425,20 @@ function negotiatePass() {
   const a = openRequest(NEG_DRIVER_A, 18, 'driverA');
   const b = openRequest(NEG_DRIVER_B, 20, 'driverB');
   note(`negotiate: driver A offered: ${a}; driver B offered: ${b}`);
+  // What the table holds after each of them named a price: a driver's own
+  // number has to be the one on his row, not the demo answer's.
+  const riderRows = apiSignIn(NEG_CUSTOMER);
+  if (riderRows) {
+    const rides = rest(
+      `/rest/v1/rides?select=id&customer_id=eq.${riderRows.userId}&order=created_at.desc&limit=1`,
+      { token: riderRows.token },
+    );
+    const rideRow = Array.isArray(rides) ? rides[0] : null;
+    if (rideRow) {
+      const offers = rest(`/rest/v1/ride_offers?select=driver_id,price&ride_id=eq.${rideRow.id}`, { token: riderRows.token });
+      note(`negotiate: offers after both sent ${Array.isArray(offers) ? offers.map((o) => `${o.driver_id.slice(0, 8)}=${o.price}`).join(' ') : JSON.stringify(offers).slice(0, 160)}`);
+    }
+  }
 
   // the rider sees both
   freshLogin(NEG_CUSTOMER, 'flash123', 'rider back');
