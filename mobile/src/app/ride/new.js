@@ -199,6 +199,17 @@ export default function NewRideScreen() {
 
   const { markers: driverMarkers } = useNearbyDrivers();
 
+  // The map's own closest zoom, reachable only by a link that carries it. The
+  // QA walk needs to photograph the street names at that zoom, and a walk can
+  // only tap and swipe, never pinch. Nothing in the app builds this link and no
+  // screen points at it, so an ordinary run never lands on it; the value is
+  // clamped to the map's own range, so the worst a stray link can do is zoom.
+  const qaZoom = useMemo(() => {
+    const raw = Number(params?.zoom);
+    if (!Number.isFinite(raw) || raw <= 0) return 15;
+    return Math.min(18, Math.max(11, raw));
+  }, [params?.zoom]);
+
   const markers = useMemo(() => {
     const list = [...driverMarkers];
     if (pickup?.lat) list.push({ id: 'pickup', lat: pickup.lat, lng: pickup.lng, type: 'pickup', label: 'الاستلام' });
@@ -332,7 +343,7 @@ export default function NewRideScreen() {
           // Close in from the start: at the old city-wide zoom the basemap had
           // almost no names to show, so the map read as empty. A tap keeps this
           // zoom, so a dropped pin still stays under the finger that placed it.
-          zoom={15}
+          zoom={qaZoom}
           // The trip card sits over the top of the map and the driver card over
           // the bottom left, so the camera centres on the strip between them.
           padding={{ top: 120, bottom: 70, left: 12, right: 12 }}
