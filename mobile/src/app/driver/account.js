@@ -14,6 +14,7 @@ import Icon from '../../components/Icon';
 import { Empty, ErrorNote, Txt } from '../../components/ui';
 import {
   getDriverEarnings,
+  getDriverRideRatings,
   getDriverRides,
   getMyDriverDocuments,
   getMyDriverProvider,
@@ -35,6 +36,16 @@ const VEHICLE_LABEL = {
   bicycle: 'عجلة',
 };
 
+// How his history reads: a finished ride, one he is on, one that fell through.
+const RIDE_STATE = {
+  requested: 'بندور على سواق',
+  accepted: 'قبلها',
+  arriving: 'جاي',
+  started: 'في المشوار',
+  completed: 'خلص',
+  cancelled: 'اتلغى',
+};
+
 const STATE = {
   pending: { title: 'طلبك تحت المراجعة', hint: 'أول ما الإدارة تعتمده هتقدر تفتح وضع السواق وتستلم مشاوير', tone: COLORS.warn, icon: 'time-outline' },
   approved: { title: 'حسابك متفعّل', hint: 'تقدر تفتح وضع السواق وتستلم مشاوير دلوقتي', tone: COLORS.ok, icon: 'shield-checkmark' },
@@ -50,6 +61,8 @@ export default function DriverAccount() {
   const [documents, setDocuments] = useState([]);
   const [earnings, setEarnings] = useState({ todayTotal: 0, todayCount: 0, totalTotal: 0, totalCount: 0 });
   const [rides, setRides] = useState([]);
+  // ride id -> the rating he got on it, so his history says how each one went
+  const [rideRatings, setRideRatings] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busyKind, setBusyKind] = useState(null);
@@ -74,14 +87,16 @@ export default function DriverAccount() {
       ]);
       setPublicPhotos({ photo: ownPhoto, tuktuk: ownTuktuk });
       if (row?.id) {
-        const [docs, money_, rides_] = await Promise.all([
+        const [docs, money_, rides_, ratings_] = await Promise.all([
           getMyDriverDocuments(row.id).catch(() => []),
           getDriverEarnings(row.id).catch(() => ({ todayTotal: 0, todayCount: 0, totalTotal: 0, totalCount: 0 })),
           getDriverRides(row.id).catch(() => []),
+          getDriverRideRatings(row.id).catch(() => ({})),
         ]);
         setDocuments(docs || []);
         setEarnings(money_);
         setRides(rides_ || []);
+        setRideRatings(ratings_ || {});
       }
     } catch (caught) {
       setError(caught.message);
@@ -212,6 +227,24 @@ export default function DriverAccount() {
                 {state.hint}
               </Txt>
             </View>
+          </View>
+          {/* what the customers said about him, from the trigger on ride_ratings */}
+          <View style={styles.ratingLine} testID="driver-own-rating">
+            <View style={styles.ratingStars}>
+              {[1, 2, 3, 4, 5].map((n) => (
+                <Icon
+                  key={n}
+                  name="star"
+                  size={14}
+                  color={n <= Math.round(Number(provider.rating) || 0) ? COLORS.accent : COLORS.faint}
+                />
+              ))}
+            </View>
+            <Txt size={12} weight="semi" color={COLORS.ink}>
+              {provider.rating_count
+                ? `${Number(provider.rating || 0).toFixed(1)} · ${provider.rating_count} تقييم`
+                : 'سواق جديد، لسه من غير تقييم'}
+            </Txt>
           </View>
           <View style={styles.stateMeta}>
             <Txt size={11} color={COLORS.faint}>
@@ -388,21 +421,32 @@ export default function DriverAccount() {
               لسه مفيش مشاوير
             </Txt>
           ) : (
-            rides.slice(0, 12).map((ride) => (
-              <View key={ride.id} style={styles.rideRow}>
-                <Txt size={12} weight="semi" color={COLORS.ink}>
-                  {money(ride.final_price || ride.offered_price || 0)}
-                </Txt>
-                <View style={{ flex: 1, alignItems: 'flex-end' }}>
-                  <Txt size={12} numberOfLines={1}>
-                    {ride.pickup_text || 'الاستلام'} ← {ride.drop_text || 'الوصول'}
+            rides.slice(0, 12).map((ride) => {
+              const rated = rideRatings[ride.id];
+              return (
+                <View key={ride.id} style={styles.rideRow}>
+                  <Txt size={12} weight="semi" color={COLORS.ink}>
+                    {money(ride.final_price || ride.offered_price || 0)}
                   </Txt>
-                  <Txt size={10.5} color={COLORS.faint} style={{ marginTop: 2 }}>
-                    {formatDate(ride.created_at)} · {formatTime(ride.created_at)}
-                  </Txt>
+                  <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                    <Txt size={12} numberOfLines={1}>
+                      {ride.pickup_text || 'الاستلام'} ← {ride.drop_text || 'الوصول'}
+                    </Txt>
+                    <Txt size={10.5} color={COLORS.faint} style={{ marginTop: 2 }}>
+                      {formatDate(ride.created_at)} · {formatTime(ride.created_at)} · {RIDE_STATE[ride.status] || ride.status}
+                    </Txt>
+                  </View>
+                  {rated ? (
+                    <View style={styles.rideStars} testID="ride-stars">
+                      <Txt size={11} weight="semi" color={COLORS.ink}>
+                        {rated.stars}
+                      </Txt>
+                      <Icon name="star" size={11} color={COLORS.accent} />
+                    </View>
+                  ) : null}
                 </View>
-              </View>
-            ))
+              );
+            })
           )}
         </View>
 
@@ -447,6 +491,9 @@ const styles = StyleSheet.create({
   },
   stateTop: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md },
   stateIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  ratingLine: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginTop: SPACE.sm },
+  ratingStars: { flexDirection: 'row', gap: 2 },
+  rideStars: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   stateMeta: {
     flexDirection: 'row',
     alignItems: 'center',

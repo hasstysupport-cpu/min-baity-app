@@ -840,6 +840,22 @@ export function getDriverRides(providerId) {
   );
 }
 
+// The stars he got, by ride, for his own history. One query for the list he is
+// already showing rather than a round trip per row.
+export async function getDriverRideRatings(providerId) {
+  const rows = await run(
+    supabase
+      .from('ride_ratings')
+      .select('ride_id, stars, comment, created_at')
+      .eq('driver_id', providerId)
+      .order('created_at', { ascending: false })
+      .limit(200),
+  );
+  const byRide = {};
+  for (const row of rows || []) byRide[row.ride_id] = row;
+  return byRide;
+}
+
 // Today's money and the lifetime total, from the rides themselves: no counter
 // the app has to keep in step.
 export async function getDriverEarnings(providerId) {
@@ -873,7 +889,9 @@ export function getMyDriverProvider(userId) {
       .from('providers')
       // plate and submitted_at are what the driver's own account screen shows;
       // without them the screen said 'من غير نمرة' on a row that had one.
-      .select('id, owner_id, name, full_name, type, status, vehicle_type, plate, phone, submitted_at, is_bot, photo_path, vehicle_photo_path')
+      // rating and rating_count are kept by the trigger on ride_ratings; his own
+      // page reads them here instead of keeping a copy in the app.
+      .select('id, owner_id, name, full_name, type, status, vehicle_type, plate, phone, submitted_at, is_bot, photo_path, vehicle_photo_path, rating, rating_count')
       .eq('owner_id', userId)
       .eq('type', 'driver')
       .maybeSingle(),
