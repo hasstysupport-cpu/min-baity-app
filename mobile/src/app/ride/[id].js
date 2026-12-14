@@ -77,6 +77,13 @@ const STEPS = [
   { key: 'completed', label: 'خلص', short: 'خلص' },
 ];
 
+// The road's own estimate when the router gave one, and a walking-pace guess
+// from the distance only until then.
+function minutesFrom(distance) {
+  if (distance.seconds > 0) return Math.max(1, Math.round(distance.seconds / 60));
+  return Math.max(1, Math.round(distance.metres / 300) + 1);
+}
+
 function minutesWord(count) {
   if (count === 1) return 'دقيقة';
   if (count === 2) return 'دقيقتين';
@@ -353,15 +360,40 @@ export default function RideScreen() {
     return `${Math.round(captainPoint.lat * 100)}:${Math.round(captainPoint.lng * 100)}`;
   }, [enRoute, captainPoint]);
 
+  // One measurement for the whole screen: the road route when we have it, and
+  // the straight line only until the first route arrives. The status row and
+  // the map pill used to disagree because one measured the road and the other
+  // the air: 609 م above, 1.1 كم on the card, for the same car at the same
+  // second.
+  const captainDistance = useMemo(() => {
+    if (!captainPoint || !ride?.pickup_lat) return null;
+    if (approach.points.length > 1 && approach.distanceM > 0) {
+      return {
+        metres: Math.round(approach.distanceM),
+        seconds: Math.round(approach.durationS || 0),
+      };
+    }
+    return {
+      metres: Math.round(
+        haversineKm(captainPoint, { lat: ride.pickup_lat, lng: ride.pickup_lng }) * 1000,
+      ),
+      seconds: 0,
+    };
+  }, [
+    captainPoint,
+    ride?.pickup_lat,
+    ride?.pickup_lng,
+    approach.points.length,
+    approach.distanceM,
+    approach.durationS,
+  ]);
+
   // How far the captain is, in words a person reads rather than parses.
   const arrivalWords = useMemo(() => {
-    if (!enRoute || !captainPoint || !ride?.pickup_lat) return '';
-    const metres = Math.round(
-      haversineKm(captainPoint, { lat: ride.pickup_lat, lng: ride.pickup_lng }) * 1000,
-    );
-    if (metres < 100) return 'السواق جنبك';
-    return `يوصل في حوالي ${minutesWord(Math.max(1, Math.round(metres / 300) + 1))}`;
-  }, [enRoute, captainPoint, ride?.pickup_lat, ride?.pickup_lng]);
+    if (!enRoute || !captainDistance) return '';
+    if (captainDistance.metres < 100) return 'السواق جنبك';
+    return `يوصل في حوالي ${minutesWord(minutesFrom(captainDistance))}`;
+  }, [enRoute, captainDistance]);
 
   // The line under the status: the answer to "when". It comes from the car's
   // own distance while the captain is on his way, and from the road route once
@@ -370,15 +402,13 @@ export default function RideScreen() {
     if (!ride) return '';
     if (ride.status === 'requested') return 'أول عرض من السواقين بيوصل في حوالي دقيقة';
     if (ride.status === 'accepted' || ride.status === 'arriving') {
-      if (captainPoint && ride.pickup_lat) {
-        const metres = Math.round(
-          haversineKm(captainPoint, { lat: ride.pickup_lat, lng: ride.pickup_lng }) * 1000,
-        );
+      if (captainDistance) {
         // Under a hundred metres a number is worse than a word: "٠ م · دقيقة"
         // reads like a broken screen even when the position is right.
-        if (metres < 100) return 'السواق جنبك';
-        const minutes = Math.max(1, Math.round(metres / 300) + 1);
-        return `السواق على ${metres} م · يوصل في حوالي ${minutesWord(minutes)}`;
+        if (captainDistance.metres < 100) return 'السواق جنبك';
+        return `السواق على ${formatDistance(captainDistance.metres)} · يوصل في حوالي ${minutesWord(
+          minutesFrom(captainDistance),
+        )}`;
       }
       return 'السواق في السكة عليك';
     }
@@ -390,7 +420,7 @@ export default function RideScreen() {
         : 'إنت في المشوار دلوقتي';
     }
     return '';
-  }, [ride, captainPoint, routeInfo.points.length, routeInfo.distanceM, routeInfo.durationS]);
+  }, [ride, captainDistance, routeInfo.points.length, routeInfo.distanceM, routeInfo.durationS]);
 
   // The one thing the customer is asked after a ride: how was the driver. Read
   // once per ride, so a rating already given shows as given.
