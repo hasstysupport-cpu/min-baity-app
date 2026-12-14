@@ -324,7 +324,7 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId, pad }) {
     '    var b = new maplibregl.LngLatBounds();',
     '    pts.forEach(function(c){ b.extend(c); });',
     '    var fp = PAD ? {top: PAD.top + 8, bottom: PAD.bottom + 8, left: PAD.left + 8, right: PAD.right + 8} : {top: 48, bottom: 48, left: 34, right: 34};',
-    '    map.fitBounds(b, {padding: fp, maxZoom: 15.2, duration: 0, animate: false});',
+    '    map.fitBounds(b, {padding: fp, maxZoom: 14.8, duration: 0, animate: false});',
     '  }',
     '  function fitTo(points){',
     '    var list = (points || []).filter(function(p){ return p && typeof p.lat === "number" && typeof p.lng === "number"; });',

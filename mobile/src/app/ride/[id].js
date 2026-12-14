@@ -57,6 +57,18 @@ import { fetchRoute, formatDistance, formatDuration } from '../../lib/route';
 // customer; red is the trip itself.
 const APPROACH_BLUE = '#2F7DF6';
 
+// A driver position is only worth drawing while it is current. The row from
+// the last ride can sit there for hours, and reading it told a rider «السواق
+// جنبك» about a car that had already gone home.
+const FRESH_LOCATION_MS = 3 * 60 * 1000;
+
+function freshPoint(location) {
+  if (!location) return null;
+  const at = location.updated_at ? new Date(location.updated_at).getTime() : 0;
+  if (!at || Date.now() - at > FRESH_LOCATION_MS) return null;
+  return { lat: location.lat, lng: location.lng, heading: location.heading };
+}
+
 const STEPS = [
   { key: 'requested', label: 'بندور على سواق', short: 'بندور' },
   { key: 'accepted', label: 'السواق جاي', short: 'جاي' },
@@ -112,9 +124,8 @@ export default function RideScreen() {
       if (row?.status === 'requested') setSuggestDraft(Number(row.offered_price) > 0 ? String(row.offered_price) : '');
       if (row?.driver_id) {
         const location = await getDriverLocation(row.driver_id).catch(() => null);
-        setCaptainPoint(
-          location ? { lat: location.lat, lng: location.lng, heading: location.heading } : null,
-        );
+        const point = freshPoint(location);
+        if (point) setCaptainPoint(point);
       } else {
         setCaptainPoint(null);
       }
@@ -153,11 +164,11 @@ export default function RideScreen() {
     const tick = () => {
       getDriverLocation(ride.driver_id)
         .then((location) => {
-          if (!alive || !location) return;
+          if (!alive) return;
+          const point = freshPoint(location);
+          if (!point) return;
           setCaptainPoint((prev) =>
-            prev && prev.lat === location.lat && prev.lng === location.lng
-              ? prev
-              : { lat: location.lat, lng: location.lng, heading: location.heading },
+            prev && prev.lat === point.lat && prev.lng === point.lng ? prev : point,
           );
         })
         .catch(() => {});
