@@ -669,8 +669,12 @@ export default function RideScreen() {
                               {vehicleLabel(offer.providers?.vehicle_type)}
                               {offer.eta_min ? ` · ${offer.eta_min} دقيقة` : ''}
                               {offer.providers?.rating
-                                ? ` · ${Number(offer.providers.rating).toFixed(1)} نجمة`
-                                : ''}
+                                ? ` · ${Number(offer.providers.rating).toFixed(1)} نجمة${
+                                    offer.providers?.rating_count
+                                      ? ` (${offer.providers.rating_count} تقييم)`
+                                      : ''
+                                  }`
+                                : ' · سواق جديد'}
                             </Txt>
                           </View>
                         </View>
@@ -799,6 +803,13 @@ export default function RideScreen() {
                 <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 2 }}>
                   {vehicleLabel(ride.providers?.vehicle_type)}
                   {ride.providers?.plate ? ` · نمرة ${ride.providers.plate}` : ''}
+                </Txt>
+                <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 2 }}>
+                  {ride.providers?.rating
+                    ? `${Number(ride.providers.rating).toFixed(1)} نجمة${
+                        ride.providers?.rating_count ? ` · ${ride.providers.rating_count} تقييم` : ''
+                      }`
+                    : 'سواق جديد، لسه من غير تقييم'}
                 </Txt>
                 {arrivalWords ? (
                   <Txt variant="caption" color={COLORS.orange} style={{ marginTop: 2 }}>
