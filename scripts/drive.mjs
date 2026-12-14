@@ -2766,6 +2766,28 @@ function ratingsPass() {
     if (!alive()) note(`${name}: APP PROCESS GONE`);
     return texts;
   };
+  // The ride screen keeps a red «مشوار جديد» bar across the bottom of the card.
+  // tapBelow accepted anything up to y=790, so the «5 نجوم» tap landed on that
+  // bar and threw the rider back to home with nothing rated. Only tap a control
+  // that is fully clear of the bar, and scroll the card until it is.
+  const tapClear = (substring, { label = null, tries = 7 } = {}) => {
+    for (let i = 0; i < tries; i += 1) {
+      const node = uiNodes().find((n) => {
+        const words = `${n.desc || ''}\n${n.text || ''}`;
+        return words.includes(substring) && n.y1 >= 110 && n.y2 <= 690;
+      });
+      if (node) {
+        adb(['shell', 'input', 'tap', String(node.x), String(node.y)]);
+        sleep(1500);
+        note(`tapped ${substring} at ${node.x},${node.y}${label ? ` (${label})` : ''}`);
+        return true;
+      }
+      adb(['shell', 'input', 'swipe', '195', '640', '195', '300', '300'], { allowFail: true });
+      sleep(1200);
+    }
+    note(`never reached ${substring} clear of the bottom bar${label ? ` (${label})` : ''}`);
+    return false;
+  };
   if (!SB_URL || !SB_KEY) {
     note('ratings: no Supabase credentials in this job');
     return;
@@ -2900,10 +2922,11 @@ function ratingsPass() {
   deepLink(`ride/${ride.id}`, 'ratings-completed-ride');
   sleep(9000);
   show('rate01-rating-card');
-  const star = tapBelow('5 نجوم', { label: 'ratings-five-stars' });
-  sleep(800);
+  const star = tapClear('5 نجوم', { label: 'ratings-five-stars' });
+  sleep(1200);
   note(`ratings: five stars tapped: ${star}`);
-  const noteField = uiNodes().find((n) => n.cls.includes('EditText') && n.y > 60 && n.y < 800);
+  show('rate01b-stars');
+  const noteField = uiNodes().find((n) => n.cls.includes('EditText') && n.y1 >= 110 && n.y2 <= 690);
   if (noteField) {
     adb(['shell', 'input', 'tap', String(noteField.x), String(noteField.y)]);
     sleep(500);
@@ -2913,7 +2936,7 @@ function ratingsPass() {
     sleep(600);
   }
   show('rate02-filled');
-  const sentRating = tapBelow('ابعت التقييم', { label: 'ratings-send' });
+  const sentRating = tapClear('ابعت التقييم', { label: 'ratings-send' });
   sleep(4000);
   note(`ratings: rating sent: ${sentRating}`);
   show('rate03-rated');
@@ -2943,12 +2966,11 @@ function ratingsPass() {
     scrollSheetOnce();
   }
   show('rate04-offer-with-rating');
-  const driverLink = uiNodes().find((n) => (n.desc || '').includes('بيانات السواق'));
-  if (driverLink) {
-    adb(['shell', 'input', 'tap', String(driverLink.x), String(driverLink.y)]);
-    sleep(5000);
-    show('rate05-driver-profile');
-  } else note('ratings: no driver card to open on the offers screen');
+  // His public page, by his id: the offer card carries no «بيانات السواق» link,
+  // that one only appears once the ride is accepted.
+  deepLink(`driver/${ride.driver_id}`, 'ratings-driver-profile');
+  sleep(6000);
+  show('rate05-driver-profile');
   note('--- ratings done ---');
 }
 
