@@ -2316,7 +2316,13 @@ function loginsPass() {
   note('--- every demo account ---');
   for (const [phone, role] of LOGIN_LIST) {
     freshLogin(phone, 'flash123', `login ${phone}`);
-    const home = waitForText('الرئيسية', 18000) || Boolean(target('رايح فين النهاردة'));
+    // A driver account lands on the driver dashboard, whose header is not the
+    // customer's home label. Looking only for the customer text marked all ten
+    // drivers as failed when every one of them had signed in.
+    const home = waitForText('الرئيسية', 18000)
+      || Boolean(target('رايح فين النهاردة'))
+      || Boolean(target('اطلب مشوار'))
+      || Boolean(target('وضع السواق'));
     let extra = '';
     if (role === 'driver') {
       deepLink('driver', `driver-${phone}`);
@@ -2432,11 +2438,18 @@ function negotiatePass() {
     adb(['shell', 'input', 'tap', String(openRide.x), String(openRide.y)]);
     sleep(4000);
   }
+  // The offers sit under the map card; without scrolling the frame showed the
+  // map and none of the cards it was taken for.
+  for (let i = 0; i < 2; i += 1) {
+    adb(['shell', 'input', 'swipe', '195', '650', '195', '380', '260'], { allowFail: true });
+    sleep(1200);
+  }
   show('neg03-rider-offers');
 
   // a thread per driver
   for (const [tag, label] of [['A', 'كلّم محمد فتحي'], ['B', 'كلّم سيد أبو المجد']]) {
-    const btn = uiNodes().find((n) => (n.desc || '').includes(`كلّم`));
+    const btn = uiNodes().find((n) => (n.desc || '').includes(label))
+      || uiNodes().find((n) => (n.desc || '').includes(`كلّم`));
     if (!btn) {
       note(`neg: no chat button for driver ${tag}`);
       continue;
@@ -2459,6 +2472,20 @@ function negotiatePass() {
   sleep(7000);
   note(`negotiate: accepted an offer: ${accepted}`);
   show('neg06-rider-accepted');
+
+  const rider = apiSignIn(NEG_CUSTOMER);
+  if (rider) {
+    const rows = rest(
+      `/rest/v1/rides?select=id,status,driver_id,final_price&customer_id=eq.${rider.userId}&order=created_at.desc&limit=1`,
+      { token: rider.token },
+    );
+    const row = Array.isArray(rows) ? rows[0] : null;
+    note(`negotiate: ride now ${row && row.status}, driver ${row && row.driver_id}, agreed ${row && row.final_price}`);
+    if (row) {
+      const offers = rest(`/rest/v1/ride_offers?select=driver_id,price&ride_id=eq.${row.id}`, { token: rider.token });
+      note(`negotiate: offers after the deal ${Array.isArray(offers) ? offers.map((o) => `${o.driver_id.slice(0, 8)}=${o.price}`).join(' ') : JSON.stringify(offers).slice(0, 160)}`);
+    }
+  }
 
   // the other driver no longer sees it
   freshLogin(NEG_DRIVER_A, 'flash123', 'driver A after');
