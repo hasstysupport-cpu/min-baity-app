@@ -2757,6 +2757,166 @@ function scrollSheetOnce() {
   sleep(1200);
 }
 
+
+// --- the three things he asked for next ------------------------------------
+//
+// 1. Technical support: a ticket written in the app, then his own tickets with
+//    the office's status on each.
+function supportTicketPass() {
+  note('--- support: a ticket from the account screen ---');
+  const show = (name) => {
+    const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
+    shot(name);
+    note(`${name}: ${texts.slice(0, 8).join(' | ') || 'no text nodes'}`);
+    if (!alive()) note(`${name}: APP PROCESS GONE`);
+    return texts;
+  };
+
+  freshLogin(PHONE, PASSWORD, 'support customer');
+  goHome();
+  deepLink('account', 'support-account');
+  sleep(3000);
+  show('sup01-account');
+  if (!tapText('الدعم والبلاغات', { label: 'account-support', optional: true })) {
+    note('support: the account row was not found');
+  }
+  sleep(3500);
+  show('sup02-support');
+  if (!tapText('مشكلة مع السواق', { label: 'support-category', optional: true })) {
+    note('support: the category chip was not found');
+  }
+  sleep(800);
+  const typed = fillField(0, 'السواق طلب مني فلوس زيادة على الأجرة');
+  note(`support: the details were typed: ${typed}`);
+  hideKeyboard();
+  sleep(800);
+  show('sup03-filled');
+  if (tapText('ابعت البلاغ', { label: 'support-send', optional: true })) {
+    sleep(6000);
+    show('sup04-sent');
+    scrollTo('بلاغاتي');
+    sleep(1200);
+    show('sup05-my-tickets');
+  } else note('support: the send button was not found');
+  note('--- support done ---');
+}
+
+// 2. The errand: the customer asks while the driver is on the way, and the
+//    driver says yes or no. The ride is made through the app's own API so the
+//    stage starts where the request already exists; every tap after that is the
+//    real screen talking to the real database.
+function errandPass() {
+  note('--- the errand: the customer asks, the driver answers ---');
+  const show = (name) => {
+    const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
+    shot(name);
+    note(`${name}: ${texts.slice(0, 8).join(' | ') || 'no text nodes'}`);
+    if (!alive()) note(`${name}: APP PROCESS GONE`);
+    return texts;
+  };
+  if (!SB_URL || !SB_KEY) {
+    note('errand: no Supabase credentials in this job, so the ride cannot be made');
+    return;
+  }
+  const rider = apiSignIn(NEG_CUSTOMER);
+  const driver = apiSignIn(NEG_DRIVER_A);
+  if (!rider || !driver) {
+    note('errand: a sign-in through the API failed');
+    return;
+  }
+  const providers = rest(`/rest/v1/providers?select=id,name&phone=eq.${NEG_DRIVER_A}`, { token: rider.token });
+  const provider = Array.isArray(providers) ? providers[0] : null;
+  if (!provider) {
+    note('errand: the driver has no provider row');
+    return;
+  }
+  rest('/rest/v1/rides', {
+    method: 'POST',
+    token: rider.token,
+    body: {
+      customer_id: rider.userId,
+      driver_id: provider.id,
+      vehicle: 'tuktuk',
+      pickup_lat: 31.2049412,
+      pickup_lng: 30.5487811,
+      pickup_text: 'مدينة فوه',
+      drop_lat: 31.225,
+      drop_lng: 30.613,
+      drop_text: 'أبو دراز',
+      offered_price: 15,
+      status: 'accepted',
+    },
+  });
+  const rows = rest(
+    `/rest/v1/rides?select=id,status,driver_id&customer_id=eq.${rider.userId}&driver_id=eq.${provider.id}&status=eq.accepted&order=created_at.desc&limit=1`,
+    { token: rider.token },
+  );
+  const rideId = Array.isArray(rows) && rows[0] ? rows[0].id : null;
+  note(`errand: ride ${rideId} accepted by ${provider.name}`);
+  if (!rideId) return;
+
+  freshLogin(NEG_CUSTOMER, 'flash123', 'errand customer');
+  deepLink(`ride/${rideId}`, 'errand-customer-ride');
+  sleep(9000);
+  show('err01-customer-ride');
+  const typed = fillField(0, 'هات معايا عيش من الفرن');
+  note(`errand: the request was typed: ${typed}`);
+  hideKeyboard();
+  sleep(800);
+  show('err02-typed');
+  if (tapText('ابعت للسواق', { label: 'errand-send', optional: true })) {
+    sleep(5000);
+    show('err03-customer-asked');
+  } else note('errand: the send button was not found');
+  const afterAsk = rest(`/rest/v1/rides?select=errand_text,errand_fee,errand_status&id=eq.${rideId}`, { token: rider.token });
+  note(`errand: the row after the ask ${JSON.stringify(afterAsk)}`);
+
+  freshLogin(NEG_DRIVER_A, 'flash123', 'errand driver');
+  deepLink(`driver/trip/${rideId}`, 'errand-driver-trip');
+  sleep(10000);
+  scrollTo('العميل طالب منك حاجة');
+  show('err04-driver-asked');
+  if (tapText('هجيبه معايا', { label: 'errand-accept', optional: true })) {
+    sleep(5000);
+    scrollTo('العميل طالب منك حاجة');
+    show('err05-driver-accepted');
+  } else note('errand: the accept button was not found');
+  const afterAnswer = rest(`/rest/v1/rides?select=errand_status,errand_answered_at&id=eq.${rideId}`, { token: driver.token });
+  note(`errand: the row after the answer ${JSON.stringify(afterAnswer)}`);
+
+  freshLogin(NEG_CUSTOMER, 'flash123', 'errand customer sees the answer');
+  deepLink(`ride/${rideId}`, 'errand-customer-answer');
+  sleep(9000);
+  scrollTo('محتاج حاجة في السكة');
+  show('err06-customer-answer');
+  note('--- errand done ---');
+}
+
+// 3. The driver of the week, on the customer's home and on the driver's page.
+function weekAwardPass() {
+  note('--- the driver of the week ---');
+  const show = (name) => {
+    const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
+    shot(name);
+    note(`${name}: ${texts.slice(0, 8).join(' | ') || 'no text nodes'}`);
+    if (!alive()) note(`${name}: APP PROCESS GONE`);
+    return texts;
+  };
+
+  freshLogin(NEG_CUSTOMER, 'flash123', 'award customer');
+  goHome();
+  sleep(6000);
+  const home = show('award01-customer-home');
+  note(`award: the strip is on home: ${home.some((t) => t.includes('سواق الأسبوع'))}`);
+
+  freshLogin(NEG_DRIVER_A, 'flash123', 'award driver');
+  deepLink('driver/account', 'award-driver-account');
+  sleep(7000);
+  const own = show('award02-driver-account');
+  note(`award: the banner is on his page: ${own.some((t) => t.includes('سواق الأسبوع'))}`);
+  note('--- the driver of the week done ---');
+}
+
 function ratingsPass() {
   note('--- ratings after a ride ---');
   const show = (name) => {
@@ -3280,6 +3440,12 @@ function main() {
       ratingsPass();
     } else if (STAGE === 'driverpage') {
       driverPagePass();
+    } else if (STAGE === 'support') {
+      supportTicketPass();
+    } else if (STAGE === 'errand') {
+      errandPass();
+    } else if (STAGE === 'award') {
+      weekAwardPass();
     } else if (STAGE === 'e2e') {
       e2ePass();
     } else if (STAGE === 'smoke') {
