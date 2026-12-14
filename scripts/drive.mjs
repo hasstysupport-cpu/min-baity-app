@@ -2749,6 +2749,11 @@ function mapPass() {
 // The whole chain in one walk: the rider asks, a driver prices, the rider
 // takes it, the trip finishes, the rider rates it, and the next request shows
 // that rating on the driver's offer and on his own page.
+function scrollSheetOnce() {
+  adb(['shell', 'input', 'swipe', '60', '640', '60', '320', '320'], { allowFail: true });
+  sleep(1200);
+}
+
 function ratingsPass() {
   note('--- ratings after a ride ---');
   const show = (name) => {
@@ -2827,34 +2832,61 @@ function ratingsPass() {
   note(`ratings: request one sent: ${askForRide('ratings-1')}`);
   note(`ratings: driver priced: ${driverPrices(18)}`);
 
-  freshLogin(NEG_CUSTOMER, 'flash123', 'ratings rider again');
-  sleep(2000);
-  deepLink('orders', 'ratings-orders');
-  sleep(3000);
-  const openRide = uiNodes().find((n) => (n.text || '').includes('بندور') || (n.desc || '').includes('افتح المشوار'));
-  if (openRide) {
-    adb(['shell', 'input', 'tap', String(openRide.x), String(openRide.y)]);
-    sleep(4000);
-  }
-  const accepted = tapBelow('اقبل عرض محمد فتحي', { label: 'ratings-accept' })
-    || tapBelow('اقبل', { label: 'ratings-accept-first' });
-  note(`ratings: accepted: ${accepted}`);
-  sleep(5000);
-
-  // 2. the trip finishes, by the driver's own hand in the row
+  // The ride the walk just made, by its id: the orders list also holds rides
+  // from earlier runs, and opening the first one there opened a stale request
+  // with no offers on it.
   const rider = apiSignIn(NEG_CUSTOMER);
   const driver = apiSignIn(NEG_DRIVER_A);
   if (!rider || !driver) return;
+  const before = rest(
+    `/rest/v1/rides?select=id,status&customer_id=eq.${rider.userId}&order=created_at.desc&limit=1`,
+    { token: rider.token },
+  );
+  const made = Array.isArray(before) ? before[0] : null;
+  if (!made) {
+    note('ratings: no ride row was created');
+    return;
+  }
+  note(`ratings: ride made ${made.id} (${made.status})`);
+
+  freshLogin(NEG_CUSTOMER, 'flash123', 'ratings rider again');
+  sleep(2000);
+  deepLink(`ride/${made.id}`, 'ratings-made-ride');
+  sleep(5000);
+  // wait for the offers to arrive on the screen before looking for the button
+  let offerNode = null;
+  for (let i = 0; i < 6 && !offerNode; i += 1) {
+    offerNode = uiNodes().find((n) => (n.desc || '').includes('اقبل'));
+    if (!offerNode) {
+      sleep(3000);
+      scrollSheetOnce();
+    }
+  }
+  show('rate01-offers');
+  let accepted = false;
+  if (offerNode) {
+    adb(['shell', 'input', 'tap', String(offerNode.x), String(offerNode.y)]);
+    accepted = true;
+    sleep(6000);
+  }
+  note(`ratings: accepted: ${accepted}`);
+  show('rate01b-after-accept');
+
+  // 2. the trip finishes, by the driver's own hand in the row
   const rows = rest(
-    `/rest/v1/rides?select=id,status,driver_id,final_price&customer_id=eq.${rider.userId}&order=created_at.desc&limit=1`,
+    `/rest/v1/rides?select=id,status,driver_id,final_price&id=eq.${made.id}`,
     { token: rider.token },
   );
   const ride = Array.isArray(rows) ? rows[0] : null;
   if (!ride) {
-    note('ratings: no ride row to finish');
+    note('ratings: the ride row disappeared');
     return;
   }
   note(`ratings: ride ${ride.id} is ${ride.status} with driver ${ride.driver_id} at ${ride.final_price}`);
+  if (ride.status !== 'accepted' || !ride.driver_id) {
+    note('ratings: the ride was never taken by a driver, so there is nothing to rate');
+    return;
+  }
   rest(`/rest/v1/rides?id=eq.${ride.id}`, { method: 'PATCH', token: driver.token, body: { status: 'started' } });
   sleep(2000);
   rest(`/rest/v1/rides?id=eq.${ride.id}`, { method: 'PATCH', token: driver.token, body: { status: 'completed' } });
