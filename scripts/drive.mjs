@@ -2772,6 +2772,26 @@ function supportTicketPass() {
     return texts;
   };
 
+  // The emulator's own keyboard types Latin only, so the Arabic ticket the
+  // list shows is written through the app's own API first. The send below is
+  // the phone's own path, tapped on the screen.
+  if (SB_URL && SB_KEY) {
+    const who = apiSignIn(PHONE, PASSWORD);
+    if (who) {
+      rest('/rest/v1/support_reports', {
+        method: 'POST',
+        token: who.token,
+        body: {
+          user_id: who.userId,
+          role: 'customer',
+          category: 'driver',
+          message: 'السواق طلب مني فلوس زيادة على الأجرة',
+        },
+      });
+      note('support: an Arabic ticket was written for the list');
+    }
+  }
+
   freshLogin(PHONE, PASSWORD, 'support customer');
   goHome();
   deepLink('account', 'support-account');
@@ -2786,7 +2806,7 @@ function supportTicketPass() {
     note('support: the category chip was not found');
   }
   sleep(800);
-  const typed = fillField(0, 'السواق طلب مني فلوس زيادة على الأجرة');
+  const typed = fillField(0, 'walk ticket 12345');
   note(`support: the details were typed: ${typed}`);
   hideKeyboard();
   sleep(800);
@@ -2855,40 +2875,44 @@ function errandPass() {
   note(`errand: ride ${rideId} accepted by ${provider.name}`);
   if (!rideId) return;
 
+  // The emulator's keyboard types Latin only, so the request is written
+  // through the app's own API in Arabic; the driver's answer below is tapped
+  // on the phone, and the customer's screen is the phone reading it back.
+  rest(`/rest/v1/rides?id=eq.${rideId}`, {
+    method: 'PATCH',
+    token: rider.token,
+    body: { errand_text: 'هات معايا عيش من الفرن', errand_fee: 5 },
+  });
+  const asked = rest(`/rest/v1/rides?select=errand_text,errand_status&id=eq.${rideId}`, { token: rider.token });
+  note(`errand: the row after the ask ${JSON.stringify(asked)}`);
+
+  // the customer's screen, before the driver answers
   freshLogin(NEG_CUSTOMER, 'flash123', 'errand customer');
   deepLink(`ride/${rideId}`, 'errand-customer-ride');
   sleep(9000);
-  show('err01-customer-ride');
-  const typed = fillField(0, 'هات معايا عيش من الفرن');
-  note(`errand: the request was typed: ${typed}`);
-  hideKeyboard();
-  sleep(800);
-  show('err02-typed');
-  if (tapText('ابعت للسواق', { label: 'errand-send', optional: true })) {
-    sleep(5000);
-    show('err03-customer-asked');
-  } else note('errand: the send button was not found');
-  const afterAsk = rest(`/rest/v1/rides?select=errand_text,errand_fee,errand_status&id=eq.${rideId}`, { token: rider.token });
-  note(`errand: the row after the ask ${JSON.stringify(afterAsk)}`);
+  scrollTo('محتاج حاجة في السكة');
+  show('err01-customer-asked');
 
+  // the driver reads it and answers with his own tap
   freshLogin(NEG_DRIVER_A, 'flash123', 'errand driver');
   deepLink(`driver/trip/${rideId}`, 'errand-driver-trip');
   sleep(10000);
   scrollTo('العميل طالب منك حاجة');
-  show('err04-driver-asked');
+  show('err02-driver-asked');
   if (tapText('هجيبه معايا', { label: 'errand-accept', optional: true })) {
     sleep(5000);
     scrollTo('العميل طالب منك حاجة');
-    show('err05-driver-accepted');
+    show('err03-driver-accepted');
   } else note('errand: the accept button was not found');
   const afterAnswer = rest(`/rest/v1/rides?select=errand_status,errand_answered_at&id=eq.${rideId}`, { token: driver.token });
   note(`errand: the row after the answer ${JSON.stringify(afterAnswer)}`);
 
+  // and the customer sees the answer
   freshLogin(NEG_CUSTOMER, 'flash123', 'errand customer sees the answer');
   deepLink(`ride/${rideId}`, 'errand-customer-answer');
   sleep(9000);
   scrollTo('محتاج حاجة في السكة');
-  show('err06-customer-answer');
+  show('err04-customer-answer');
   note('--- errand done ---');
 }
 
@@ -3100,6 +3124,15 @@ function ratingsPass() {
   sleep(4000);
   note(`ratings: rating sent: ${sentRating}`);
   show('rate03-rated');
+  // The card the customer was looking at when the stars went in: it must carry
+  // the rating now, not «سواق جديد». Two swipes down bring it back on screen.
+  adb(['shell', 'input', 'swipe', '195', '420', '195', '740', '300'], { allowFail: true });
+  sleep(1200);
+  adb(['shell', 'input', 'swipe', '195', '420', '195', '740', '300'], { allowFail: true });
+  sleep(1500);
+  const card = show('rate03b-driver-card');
+  note(`ratings: the finished card still says a new driver: ${card.some((t) => t.includes('سواق جديد'))}`);
+  note(`ratings: the finished card carries the rating: ${card.some((t) => t.includes('نجمة') || t.includes('تقييم'))}`);
 
   // 4. what the database now says about him
   const ratings = rest(`/rest/v1/ride_ratings?select=stars,comment&ride_id=eq.${ride.id}`, { token: rider.token });
