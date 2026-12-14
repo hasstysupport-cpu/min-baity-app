@@ -364,6 +364,10 @@ export default function RideScreen() {
   const approachShown = enRoute && approach.points.length > 1;
   const shownRoute = approachShown ? approach.points : routeInfo.points;
   const shownInfo = approachShown ? approach : routeInfo;
+  // Both roads at once while he is coming: his approach in blue over the
+  // journey's own road in red, so the whole trip reads at a glance. Once the
+  // customer is in the car the blue goes and the red is the live trip.
+  const journeyRoute = approachShown ? routeInfo.points : [];
   const fitMarkers = useMemo(
     () => (enRoute ? markers.filter((marker) => marker.id !== 'drop') : markers),
     [markers, enRoute],
@@ -562,6 +566,8 @@ export default function RideScreen() {
           markers={markers}
           route={shownRoute}
           routeColor={enRoute ? APPROACH_BLUE : '#E8232B'}
+          secondaryRoute={journeyRoute}
+          secondaryColor="#E8232B"
           routeEnds={false}
           fit={fitMarkers}
           fitSignature={fitSignature}
