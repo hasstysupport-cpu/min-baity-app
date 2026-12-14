@@ -2440,18 +2440,28 @@ function negotiatePass() {
   }
   show('neg03-rider-offers');
 
-  // The offers sit under the map card. Walk down the sheet until the driver's
-  // own chat button is on screen, and never tap a stand-in: an earlier version
-  // fell back to any node holding the chat label and landed on the tab bar.
-  const reach = (label, tries = 6) => {
+  // The offer cards sit at the bottom of the sheet, under the map, the request
+  // note and the price box. Swipe from the left edge, not down the middle: the
+  // middle of this screen is a row of buttons, and a swipe that starts on a
+  // button never scrolls anything.
+  const scrollSheet = () => {
+    adb(['shell', 'input', 'swipe', '60', '640', '60', '320', '320'], { allowFail: true });
+    sleep(1200);
+  };
+  const reach = (label, tries = 8) => {
     for (let i = 0; i < tries; i += 1) {
       const node = uiNodes().find((n) => (n.desc || '').includes(label));
       if (node && node.y > 60 && node.y < 800) return node;
-      adb(['shell', 'input', 'swipe', '195', '620', '195', '430', '320'], { allowFail: true });
-      sleep(1200);
+      scrollSheet();
     }
     return null;
   };
+  for (let i = 0; i < 6; i += 1) {
+    const header = uiNodes().find((n) => /عروض|عرض واحد/.test(n.text || n.desc || ''));
+    if (header) break;
+    scrollSheet();
+  }
+  show('neg03b-rider-offers-scrolled');
 
   // a thread per driver
   for (const [tag, label] of [['A', 'كلّم محمد فتحي'], ['B', 'كلّم سيد أبو المجد']]) {
