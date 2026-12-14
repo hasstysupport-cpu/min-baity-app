@@ -10,7 +10,7 @@
 
 import { execFileSync, spawn } from 'node:child_process';
 import zlib from 'node:zlib';
-import { mkdirSync, writeFileSync, readdirSync, appendFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, readdirSync, appendFileSync, openSync, readFileSync } from 'node:fs';
 
 const OUT = 'screens';
 // 'all' runs the whole walk. 'account-only' skips the sign-up so the same walk
@@ -2916,6 +2916,52 @@ function errandPass() {
   note('--- errand done ---');
 }
 
+// 4. The first launch on a fresh install, with logcat already streaming before
+//    the process starts. Both ring buffers were empty when the crash was seen
+//    from the app's side, so the only chance of a stack trace is a reader that
+//    is already attached when the process dies.
+function crashProbePass() {
+  note('--- first launch on a fresh install, logcat streaming before the start ---');
+  for (let i = 1; i <= 3; i += 1) {
+    adb(['shell', 'pm', 'clear', PKG], { allowFail: true });
+    sleep(2000);
+    adb(['shell', 'logcat', '-c'], { allowFail: true });
+    const out = `${OUT}/stream-${i}.txt`;
+    const err = `${OUT}/stream-${i}.err.txt`;
+    let child = null;
+    try {
+      child = spawn('adb', ['logcat', '-v', 'time'], {
+        stdio: ['ignore', openSync(out, 'w'), openSync(err, 'w')],
+      });
+    } catch (caught) {
+      note(`crashprobe ${i}: the logcat reader did not start: ${caught.message}`);
+    }
+    sleep(2000);
+    adb(['shell', 'am', 'start', '-n', `${PKG}/.MainActivity`], { allowFail: true });
+    sleep(32000);
+    const up = alive();
+    note(`crashprobe ${i}: the app is running 32s after the start: ${up}`);
+    shot(`crash${i}-after-32s`);
+    if (child) child.kill('SIGTERM');
+    sleep(800);
+    let text = '';
+    try {
+      text = readFileSync(out, 'utf8');
+    } catch {
+      text = '';
+    }
+    const suspect = text
+      .split('\n')
+      .filter((line) => /FATAL EXCEPTION|AndroidRuntime|Fatal signal|ANR in|UnsatisfiedLinkError|E\/ReactNativeJS|SoLoader|dlopen failed|beginning of crash/i.test(line));
+    note(`crashprobe ${i}: ${text.split('\n').length} log lines, ${suspect.length} suspect`);
+    writeFileSync(`${OUT}/suspect-${i}.txt`, suspect.join('\n'));
+    if (!up) {
+      writeFileSync(`${OUT}/died-${i}.txt`, 'the process was gone 32s after the start\n');
+    }
+  }
+  note('--- crash probe done ---');
+}
+
 // 3. The driver of the week, on the customer's home and on the driver's page.
 function weekAwardPass() {
   note('--- the driver of the week ---');
@@ -3479,6 +3525,8 @@ function main() {
       errandPass();
     } else if (STAGE === 'award') {
       weekAwardPass();
+    } else if (STAGE === 'crashprobe') {
+      crashProbePass();
     } else if (STAGE === 'e2e') {
       e2ePass();
     } else if (STAGE === 'smoke') {
