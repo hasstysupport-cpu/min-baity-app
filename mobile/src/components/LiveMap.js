@@ -198,8 +198,20 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId, pad }) {
     // Red is the trip itself. The approach to the customer is blue, so the two
     // legs never read as the same thing on the same map.
     '  var routeColor = "#E8232B";',
+    '  var routeCasing = "#0A0A0C";',
     '  function ensureRouteLayers(){',
     '    if (routeReady) return;',
+    // The second line is the whole journey behind the active one: while the
+    // captain is coming, the destination road sits under his approach road.
+    '    map.addSource("route2", {type: "geojson", data: {type: "Feature", properties: {}, geometry: {type: "LineString", coordinates: []}}});',
+    '    map.addLayer({id: "route2-case", type: "line", source: "route2",',
+    '      layout: {"line-cap": "round", "line-join": "round"},',
+    '      paint: {"line-color": "#0A0A0C", "line-opacity": 0.85,',
+    '        "line-width": ["interpolate", ["linear"], ["zoom"], 11, 6, 13, 9, 15, 12, 17, 16]}});',
+    '    map.addLayer({id: "route2-line", type: "line", source: "route2",',
+    '      layout: {"line-cap": "round", "line-join": "round"},',
+    '      paint: {"line-color": "#E8232B", "line-opacity": 0.82,',
+    '        "line-width": ["interpolate", ["linear"], ["zoom"], 11, 2.5, 13, 3.5, 15, 5, 17, 7]}});',
     '    map.addSource("route", {type: "geojson", data: {type: "Feature", properties: {}, geometry: {type: "LineString", coordinates: []}}});',
     '    map.addLayer({id: "route-case", type: "line", source: "route",',
     '      layout: {"line-cap": "round", "line-join": "round"},',
@@ -210,13 +222,23 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId, pad }) {
     '      paint: {"line-color": "#E8232B",',
     '        "line-width": ["interpolate", ["linear"], ["zoom"], 11, 3.5, 13, 5, 15, 7, 17, 10]}});',
     '    routeReady = true;',
-    '    if (pendingRoute) { var p = pendingRoute; pendingRoute = null; setRoute(p.points, p.ends, p.color); }',
+    '    if (pendingRoute) { var p = pendingRoute; pendingRoute = null; setRoute(p.points, p.ends, p.color, p.casing); }',
     '  }',
-    '  function setRoute(points, ends, color){',
+    '  function setRoute2(points, color){',
     '    var coords = (points || []).filter(function(p){ return p && typeof p.lat === "number" && typeof p.lng === "number"; })',
     '      .map(function(p){ return [p.lng, p.lat]; });',
-    '    if (!routeReady) { pendingRoute = {points: points, ends: ends, color: color}; return; }',
+    '    if (!routeReady) return;',
+    '    if (color) map.setPaintProperty("route2-line", "line-color", color);',
+    '    map.getSource("route2").setData({type: "Feature", properties: {}, geometry: {type: "LineString", coordinates: coords.length > 1 ? coords : []}});',
+    '    lastRoute2 = coords.length > 1 ? coords : null;',
+    '    if (lastFit) applyFit();',
+    '  }',
+    '  function setRoute(points, ends, color, casing){',
+    '    var coords = (points || []).filter(function(p){ return p && typeof p.lat === "number" && typeof p.lng === "number"; })',
+    '      .map(function(p){ return [p.lng, p.lat]; });',
+    '    if (!routeReady) { pendingRoute = {points: points, ends: ends, color: color, casing: casing}; return; }',
     '    if (color && color !== routeColor) { routeColor = color; map.setPaintProperty("route-line", "line-color", color); }',
+    '    if (casing && casing !== routeCasing) { routeCasing = casing; map.setPaintProperty("route-case", "line-color", casing); }',
     '    map.getSource("route").setData({type: "Feature", properties: {}, geometry: {type: "LineString", coordinates: coords.length > 1 ? coords : []}});',
     '    lastRoute = coords.length > 1 ? coords : null; reportFeatures();',
     '    if (lastFit) applyFit();',
@@ -306,7 +328,7 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId, pad }) {
     '    });',
     '    reportFeatures();',
     '  }',
-    '  var lastFit = null; var lastRoute = null;',
+    '  var lastFit = null; var lastRoute = null; var lastRoute2 = null;',
     '  function symbolCount(){ try { var total=0; (map.getStyle().layers||[]).forEach(function(l){ if (l.type!=="symbol") return; try { total += map.queryRenderedFeatures({layers:[l.id]}).length; } catch(e){} }); return total; } catch(e){ return -1; } }',
 '  function reportFeatures(){ var area=-1; try { area = map.getLayer("area-labels") ? map.queryRenderedFeatures({layers:["area-labels"]}).length : -2; } catch (e) { area = -3; } post({type:"features", engine:"maplibre", zoom:map.getZoom(), pins:Object.keys(pins).length, vehicles:document.querySelectorAll("img.veh").length, headings:Array.from(document.querySelectorAll(".vehpin .ring")).filter(function(r){return r.style.display!=="none";}).length, routePts:lastRoute ? lastRoute.length : 0, area:area, symbols:symbolCount()}); }',
     '  map.on("zoomend", reportFeatures);',
@@ -318,6 +340,7 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId, pad }) {
     '  function applyFit(){',
     '    if (!lastFit) return;',
     '    var pts = lastFit.map(function(p){ return [p.lng, p.lat]; });',
+    '    if (lastRoute2 && lastRoute2.length > 1) pts = pts.concat(lastRoute2);',
     '    if (lastRoute && lastRoute.length > 1) pts = pts.concat(lastRoute);',
     '    if (pts.length === 0) return;',
     '    if (pts.length === 1) { map.jumpTo({center: pts[0], zoom: 15}); return; }',
@@ -447,7 +470,8 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId, pad }) {
     '  var msg; try { msg = JSON.parse(payload); } catch (e) { return; }',
     '  if (!msg || !msg.type) return;',
     '  if (msg.type === "markers") setMarkers(msg.markers);',
-    '  if (msg.type === "route") setRoute(msg.route, msg.ends !== false, msg.color);',
+    '  if (msg.type === "route") setRoute(msg.route, msg.ends !== false, msg.color, msg.casing);',
+    '  if (msg.type === "route2") setRoute2(msg.route, msg.color);',
     '  if (msg.type === "fit") fitTo(msg.points);',
     '  if (msg.type === "center" && msg.center) map.easeTo({center: [msg.center.lng, msg.center.lat], zoom: msg.zoom || map.getZoom(), duration: 400});',
     // Give the WebGL context back before the WebView goes away, so the next
@@ -486,7 +510,7 @@ function buildLeafletHtml({ lat, lng, zoom, interactive, draggableId }) {
     // plain OpenStreetMap tiles come back blank, so this is Esri's light grey.
     'L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",',
     '  {maxZoom: 16, attribution: \'&copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors\'}).addTo(map);',
-    'var pins = {}; var routeCase = null, routeLine = null; var routePoints = [], fitPoints = [];',
+    'var pins = {}; var routeCase = null, routeLine = null; var routeCase2 = null, routeLine2 = null; var routePoints = [], fitPoints = [];',
     'var VEHICLE_IMG = ' + JSON.stringify(VEHICLE_MARKER) + ';',
     'var DRAGGABLE = ' + JSON.stringify(draggableId || '') + ';',
     'function reportFeatures(){ post({type:"features",engine:"leaflet",zoom:map.getZoom(),pins:Object.keys(pins).length,vehicles:document.querySelectorAll("img.veh").length,headings:Array.from(document.querySelectorAll(".vehpin .ring")).filter(function(r){return r.style.display!=="none";}).length,routePts:routePoints.length}); }',
@@ -527,7 +551,7 @@ function buildLeafletHtml({ lat, lng, zoom, interactive, draggableId }) {
     '  Object.keys(pins).forEach(function(id){ if (!seen[id]) { map.removeLayer(pins[id]); delete pins[id]; } });',
     '  reportFeatures();',
     '}',
-    'function setRoute(points, ends, color){',
+    'function setRoute(points, ends, color, casing){',
     '  var latlngs = (points || []).filter(function(p){ return p && typeof p.lat === "number" && typeof p.lng === "number"; })',
     '    .map(function(p){ return [p.lat, p.lng]; });',
     '  routePoints=latlngs;',
@@ -541,7 +565,23 @@ function buildLeafletHtml({ lat, lng, zoom, interactive, draggableId }) {
     '  if (!routeLine) routeLine = L.polyline(latlngs, {color:"#B0131A", weight:6, opacity:.98, lineCap:"round", lineJoin:"round", interactive:false}).addTo(map);',
     '  else routeLine.setLatLngs(latlngs);',
     '  routeLine.setStyle({color: color || "#B0131A"});',
+    '  routeCase.setStyle({color: casing || "#FFFFFF"});',
     '  routeCase.bringToBack(); if(fitPoints.length) applyFit(); reportFeatures();',
+    '}',
+    'function setRoute2(points, color){',
+    '  var latlngs = (points || []).filter(function(p){ return p && typeof p.lat === "number" && typeof p.lng === "number"; })',
+    '    .map(function(p){ return [p.lat, p.lng]; });',
+    '  if (latlngs.length < 2) {',
+    '    if (routeCase2) { map.removeLayer(routeCase2); routeCase2 = null; }',
+    '    if (routeLine2) { map.removeLayer(routeLine2); routeLine2 = null; }',
+    '    return;',
+    '  }',
+    '  if (!routeCase2) routeCase2 = L.polyline(latlngs, {color:"#FFFFFF", weight:9, opacity:.9, lineCap:"round", lineJoin:"round", interactive:false}).addTo(map);',
+    '  else routeCase2.setLatLngs(latlngs);',
+    '  if (!routeLine2) routeLine2 = L.polyline(latlngs, {color:"#B0131A", weight:5, opacity:.9, lineCap:"round", lineJoin:"round", interactive:false}).addTo(map);',
+    '  else routeLine2.setLatLngs(latlngs);',
+    '  routeLine2.setStyle({color: color || "#B0131A"});',
+    '  routeCase2.bringToBack();',
     '}',
     'function fitTo(points){',
     '  var list = (points || []).filter(function(p){ return p && typeof p.lat === "number" && typeof p.lng === "number"; });',
@@ -557,7 +597,8 @@ function buildLeafletHtml({ lat, lng, zoom, interactive, draggableId }) {
     '  var msg; try { msg = JSON.parse(payload); } catch (e) { return; }',
     '  if (!msg || !msg.type) return;',
     '  if (msg.type === "markers") setMarkers(msg.markers);',
-    '  if (msg.type === "route") setRoute(msg.route, msg.ends !== false, msg.color);',
+    '  if (msg.type === "route") setRoute(msg.route, msg.ends !== false, msg.color, msg.casing);',
+    '  if (msg.type === "route2") setRoute2(msg.route, msg.color);',
     '  if (msg.type === "fit") fitTo(msg.points);',
     '  if (msg.type === "center" && msg.center) map.setView([msg.center.lat, msg.center.lng], msg.zoom || map.getZoom());',
     '}',
@@ -577,6 +618,14 @@ export default function LiveMap({
   // The colour the line is drawn in. Red is the trip itself; the approach to
   // the customer is blue, so a rider never mistakes one leg for the other.
   routeColor = '#E8232B',
+  // The journey's own road, drawn under the active one. While the captain is
+  // on his way the rider sees his approach in blue and the way to the
+  // destination in red at the same time.
+  secondaryRoute = [],
+  secondaryColor = '#E8232B',
+  // The edge the active line is drawn on. A light edge lifts the blue approach
+  // off the dark basemap; the trip keeps its dark one.
+  routeCasing = '#0A0A0C',
   // Whether the route draws its own start dot and destination pin. The ride
   // screens already have labelled pickup/drop markers, so they turn this off.
   routeEnds = true,
@@ -661,8 +710,13 @@ export default function LiveMap({
 
   useEffect(() => {
     if (!ready) return;
-    send({ type: 'route', route, ends: routeEnds, color: routeColor });
-  }, [ready, JSON.stringify(route), routeEnds, routeColor]);
+    send({ type: 'route', route, ends: routeEnds, color: routeColor, casing: routeCasing });
+  }, [ready, JSON.stringify(route), routeEnds, routeColor, routeCasing]);
+
+  useEffect(() => {
+    if (!ready) return;
+    send({ type: 'route2', route: secondaryRoute, color: secondaryColor });
+  }, [ready, JSON.stringify(secondaryRoute), secondaryColor]);
 
   // Keep every driver in frame instead of leaving them outside a fixed zoom.
   // The fit is keyed on which markers exist, not on where they are, so drivers
