@@ -3086,6 +3086,30 @@ function crashLoopPass() {
   note(`--- cold start loop done: ${deaths} deaths in ${attempts} launches ---`);
 }
 
+// 7c. The closest zoom, asked for by the link the order screen accepts. This is
+//     the only way a walk can reach the zoom a pinch reaches, so the same view
+//     can be photographed on two builds.
+function labelsZoomPass() {
+  note('--- the map at the zoom the link asks for ---');
+  const show = (name) => {
+    const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
+    shot(name);
+    note(`${name}: ${texts.slice(0, 8).join(' | ') || 'no text nodes'}`);
+    if (!alive()) note(`${name}: APP PROCESS GONE`);
+    return texts;
+  };
+  freshLogin(NEG_CUSTOMER, 'flash123', 'zoom rider');
+  for (const zoom of ['15', '16.5', '18']) {
+    const tag = zoom.replace('.', '_');
+    deepLink(`ride/new?zoom=${zoom}`, `zoom-${tag}`);
+    sleep(10000);
+    show(`lz-zoom-${tag}`);
+    sleep(4000);
+    show(`lz-zoom-${tag}-settled`);
+  }
+  note('--- the asked-for zoom done ---');
+}
+
 // 7b. The zoom the app itself reaches: picking a place fits the map to it, and
 //     that is the closest the order screen ever gets. Double taps do nothing on
 //     this map, so the place picker is the honest way to the same view on both
@@ -3857,6 +3881,8 @@ function main() {
       labelsPass();
     } else if (STAGE === 'labels2') {
       labelsPlacePass();
+    } else if (STAGE === 'labels3') {
+      labelsZoomPass();
     } else if (STAGE === 'e2e') {
       e2ePass();
     } else if (STAGE === 'smoke') {
