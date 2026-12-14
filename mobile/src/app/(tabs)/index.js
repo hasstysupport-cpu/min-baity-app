@@ -17,7 +17,7 @@ import { useDrawer } from '../../components/DrawerProvider';
 import Icon from '../../components/Icon';
 import LiveMap from '../../components/LiveMap';
 import { Empty, SectionHead, StatusPill, Txt } from '../../components/ui';
-import { getMyRides } from '../../lib/api';
+import { getMyRides, getWeekTopDrivers } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { COLORS, ELEVATION, FUWWAH, RADIUS, RIDE_STATUS_LABEL, SPACE } from '../../lib/constants';
 import { formatTime, haversineKm, money } from '../../lib/format';
@@ -58,6 +58,8 @@ export default function HomeScreen() {
 
   const [rides, setRides] = useState([]);
   const [tappedDriver, setTappedDriver] = useState(null);
+  // Who drove best this week, from the ratings of the last seven days.
+  const [weekTop, setWeekTop] = useState([]);
 
   const { markers } = useNearbyDrivers();
 
@@ -74,6 +76,12 @@ export default function HomeScreen() {
   useEffect(() => {
     loadRides();
   }, [loadRides]);
+
+  useEffect(() => {
+    getWeekTopDrivers(3)
+      .then((rows) => setWeekTop(rows || []))
+      .catch(() => setWeekTop([]));
+  }, []);
 
   const name = profile?.full_name ? profile.full_name.split(' ')[0] : 'يا فندم';
 
@@ -147,6 +155,33 @@ export default function HomeScreen() {
             فوه
           </Txt>
         </View>
+
+        {/* The town says out loud who drove best this week. One line, and it
+            opens the driver's page. */}
+        {weekTop.length ? (
+          <Pressable
+            onPress={() => router.push(`/driver/${weekTop[0].id}`)}
+            style={({ pressed }) => [styles.award, pressed && { opacity: 0.9 }]}
+            accessibilityRole="button"
+            accessibilityLabel="سواق الأسبوع"
+            testID="week-top-driver"
+          >
+            <View style={styles.awardStar}>
+              <Icon name="star" size={15} color={COLORS.onAccent} />
+            </View>
+            <View style={{ flex: 1, alignItems: 'flex-end' }}>
+              <Txt variant="micro" color={COLORS.muted}>
+                سواق الأسبوع
+              </Txt>
+              <Txt variant="bodyStrong" numberOfLines={1}>
+                {weekTop[0].name}
+              </Txt>
+            </View>
+            <Txt variant="caption" color={COLORS.accent}>
+              {Number(weekTop[0].average).toFixed(1)} نجمة · {weekTop[0].ratings} تقييم
+            </Txt>
+          </Pressable>
+        ) : null}
 
         {/* map hero */}
         <View style={styles.mapCard}>
@@ -277,6 +312,27 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACE.lg,
     marginTop: SPACE.sm,
     marginBottom: SPACE.md,
+  },
+  award: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.sm,
+    marginHorizontal: SPACE.lg,
+    marginTop: SPACE.sm,
+    paddingVertical: 9,
+    paddingHorizontal: SPACE.md,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.card,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+  },
+  awardStar: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: COLORS.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: COLORS.ok },
   header: {

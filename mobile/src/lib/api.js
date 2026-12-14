@@ -225,7 +225,7 @@ export async function getRide(id) {
   const row = await run(
     supabase
       .from('rides')
-      .select('id, status, vehicle, customer_id, pickup_lat, pickup_lng, pickup_text, drop_lat, drop_lng, drop_text, offered_price, final_price, driver_id, created_at, driver_pinged_at, customer_pinged_at, errand_text, errand_fee, providers(name, vehicle_type, plate, phone, photo_path, vehicle_photo_path, rating, rating_count)')
+      .select('id, status, vehicle, customer_id, pickup_lat, pickup_lng, pickup_text, drop_lat, drop_lng, drop_text, offered_price, final_price, driver_id, created_at, driver_pinged_at, customer_pinged_at, errand_text, errand_fee, errand_status, providers(name, vehicle_type, plate, phone, photo_path, vehicle_photo_path, rating, rating_count)')
       .eq('id', id)
       .maybeSingle(),
   );
@@ -241,6 +241,17 @@ export async function setRideErrand({ rideId, text, fee }) {
     .update({ errand_text: text || null, errand_fee: Number(fee) || 0 })
     .eq('id', rideId);
   if (error) throw new Error(error.message);
+}
+
+// The driver's answer to the errand. The database only lets the driver of that
+// ride write it, and only while the request is still pending.
+export async function answerRideErrand({ rideId, accept }) {
+  const { error } = await supabase
+    .from('rides')
+    .update({ errand_status: accept ? 'accepted' : 'declined' })
+    .eq('id', rideId);
+  if (error) throw new Error(error.message);
+  return accept ? 'accepted' : 'declined';
 }
 
 // --- the thread on one ride ------------------------------------------------
@@ -301,6 +312,17 @@ export async function submitSupportReport({ rideId, category, message, role }) {
   return true;
 }
 
+// His own tickets, newest first, with the status the office put on each.
+export function getMySupportReports(limit = 10) {
+  return run(
+    supabase
+      .from('support_reports')
+      .select('id, created_at, ride_id, role, category, message, status, status_note, updated_at')
+      .order('created_at', { ascending: false })
+      .limit(limit),
+  );
+}
+
 export async function rateRide({ rideId, driverId, stars, comment }) {
   const { data } = await supabase.auth.getSession();
   const customerId = data?.session?.user?.id;
@@ -332,6 +354,11 @@ export async function getDriverProfile(driverId) {
     .eq('driver_id', driverId)
     .eq('status', 'completed');
   return { ...provider, trips: count || 0 };
+}
+
+// The best drivers of the last seven days, from the ratings themselves.
+export function getWeekTopDrivers(limit = 3) {
+  return run(supabase.rpc('week_top_drivers', { lim: limit, days: 7 }));
 }
 
 export function getDriverRatings(driverId, limit = 10) {

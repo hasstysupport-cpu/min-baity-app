@@ -904,13 +904,50 @@ export default function RideScreen() {
                 اكتبها للسواق وحدد أجرة التوصيل، وتتحسب عليه مش عليك
               </Txt>
               {ride.errand_text ? (
-                <View style={{ marginTop: SPACE.sm, alignItems: 'flex-end' }}>
+                <View style={{ marginTop: SPACE.sm, alignItems: 'flex-end' }} testID="errand-asked">
                   <Txt variant="body" color={COLORS.ink}>
                     {ride.errand_text}
                   </Txt>
                   <Txt variant="caption" color={COLORS.accent} style={{ marginTop: 2 }}>
                     أجرة التوصيل {ride.errand_fee} ج.م
                   </Txt>
+                  {/* The driver's answer. A request nobody read must not look
+                      like a request he agreed to. */}
+                  <View style={styles.errandStatus} testID="errand-answer-customer">
+                    <Icon
+                      name={
+                        ride.errand_status === 'accepted'
+                          ? 'checkmark-circle'
+                          : ride.errand_status === 'declined'
+                            ? 'close-circle-outline'
+                            : 'time-outline'
+                      }
+                      size={14}
+                      color={
+                        ride.errand_status === 'accepted'
+                          ? COLORS.ok
+                          : ride.errand_status === 'declined'
+                            ? COLORS.danger
+                            : COLORS.muted
+                      }
+                    />
+                    <Txt
+                      variant="caption"
+                      color={
+                        ride.errand_status === 'accepted'
+                          ? COLORS.ok
+                          : ride.errand_status === 'declined'
+                            ? COLORS.danger
+                            : COLORS.muted
+                      }
+                    >
+                      {ride.errand_status === 'accepted'
+                        ? 'السواق وافق وهيبهولك'
+                        : ride.errand_status === 'declined'
+                          ? 'السواق مش هيعرف يحيبه'
+                          : 'مستنيين رد السواق'}
+                    </Txt>
+                  </View>
                 </View>
               ) : (
                 <>
@@ -1113,6 +1150,7 @@ const styles = StyleSheet.create({
     paddingVertical: SPACE.md,
   },
   errandCard: { padding: SPACE.md, alignItems: 'flex-end' },
+  errandStatus: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
   errandFeeRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginTop: SPACE.sm, width: '100%' },
   errandBtn: {
     flex: 1,

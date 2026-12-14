@@ -5,13 +5,13 @@
 // with the trip in front of it instead of writing back to ask which trip.
 
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Icon from '../components/Icon';
 import { ErrorNote, Txt } from '../components/ui';
-import { submitSupportReport } from '../lib/api';
+import { getMySupportReports, submitSupportReport } from '../lib/api';
 import { COLORS, RADIUS, SPACE } from '../lib/constants';
 
 const CATEGORIES = [
@@ -21,6 +21,20 @@ const CATEGORIES = [
   { id: 'account', label: 'حسابي' },
   { id: 'suggestion', label: 'اقتراح' },
 ];
+
+// What the office's status means, in the person's own words. A ticket with no
+// explanation is worse than no ticket, so the screen always says where it is.
+const STATUS = {
+  open: { label: 'وصلنا', tone: COLORS.warn },
+  fixing: { label: 'بنشتغل عليه', tone: COLORS.orange },
+  closed: { label: 'اتحل', tone: COLORS.ok },
+};
+
+function shortDate(value) {
+  const date = value ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime())) return '';
+  return `${date.getDate()}/${date.getMonth() + 1}`;
+}
 
 export default function Support() {
   const router = useRouter();
@@ -32,6 +46,22 @@ export default function Support() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
+  const [tickets, setTickets] = useState([]);
+
+  // His earlier reports, so a ticket he sent yesterday is not lost the moment he
+  // closes the screen. Read straight from the table he wrote to.
+  const loadTickets = useCallback(async () => {
+    try {
+      const rows = await getMySupportReports(10);
+      setTickets(rows || []);
+    } catch {
+      setTickets([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadTickets();
+  }, [loadTickets]);
 
   const send = async () => {
     setError('');
@@ -39,6 +69,8 @@ export default function Support() {
     try {
       await submitSupportReport({ rideId, category, message, role: role || 'customer' });
       setSent(true);
+      setMessage('');
+      await loadTickets();
     } catch (caught) {
       setError(caught.message || 'مش عارفين نبعت البلاغ دلوقتي، جرّب تاني');
     } finally {
@@ -135,6 +167,43 @@ export default function Support() {
             </Pressable>
           </>
         )}
+
+        {tickets.length ? (
+          <View style={styles.card} testID="support-tickets">
+            <Txt size={13} weight="semi">
+              بلاغاتي
+            </Txt>
+            {tickets.map((ticket) => {
+              const state = STATUS[ticket.status] || STATUS.open;
+              const kind = CATEGORIES.find((item) => item.id === ticket.category);
+              return (
+                <View key={ticket.id} style={styles.ticket} testID={`support-ticket-${ticket.status}`}>
+                  <View style={styles.ticketHead}>
+                    <View style={[styles.statusPill, { borderColor: state.tone }]}>
+                      <Txt size={10} weight="semi" color={state.tone}>
+                        {state.label}
+                      </Txt>
+                    </View>
+                    <Txt size={12} weight="semi" style={{ flex: 1, textAlign: 'right' }}>
+                      {kind ? kind.label : 'بلاغ'}
+                    </Txt>
+                    <Txt size={10} color={COLORS.faint}>
+                      {shortDate(ticket.created_at)}
+                    </Txt>
+                  </View>
+                  <Txt size={12} color={COLORS.muted} numberOfLines={2} style={{ marginTop: 4, textAlign: 'right' }}>
+                    {ticket.message}
+                  </Txt>
+                  {ticket.status_note ? (
+                    <Txt size={11} color={state.tone} style={{ marginTop: 4, textAlign: 'right' }}>
+                      {ticket.status_note}
+                    </Txt>
+                  ) : null}
+                </View>
+              );
+            })}
+          </View>
+        ) : null}
       </ScrollView>
     </View>
   );
@@ -149,4 +218,7 @@ const styles = StyleSheet.create({
   chipActive: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
   input: { marginTop: SPACE.sm, minHeight: 96, borderRadius: RADIUS.md, backgroundColor: COLORS.raised, color: COLORS.ink, padding: SPACE.md, textAlignVertical: 'top' },
   primary: { backgroundColor: COLORS.primary, borderRadius: RADIUS.md, paddingVertical: 14, alignItems: 'center' },
+  ticket: { marginTop: SPACE.md, borderTopWidth: 1, borderTopColor: COLORS.line, paddingTop: SPACE.sm },
+  ticketHead: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm },
+  statusPill: { borderWidth: 1, borderRadius: RADIUS.pill, paddingHorizontal: 8, paddingVertical: 2 },
 });

@@ -29,6 +29,7 @@ import LiveMap from '../../../components/LiveMap';
 import { FIXTURE_SELF_POINT } from '../../../lib/fixtureSelfPoint';
 import { ErrorNote, Txt } from '../../../components/ui';
 import {
+  answerRideErrand,
   getMyDriverProvider,
   getRide,
   getRideCustomerName,
@@ -75,6 +76,7 @@ export default function DriverTrip() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [errandBusy, setErrandBusy] = useState(false);
   // Mount the map once the screen has finished sliding in. A WebView created
   // mid transition can end up with a drawing surface the phone never shows.
   const [mapMounted, setMapMounted] = useState(false);
@@ -189,6 +191,21 @@ export default function DriverTrip() {
       await load();
     } catch (caught) {
       setError(caught.message);
+    }
+  };
+
+  // The customer asked for something on the way. A yes or a no, and the
+  // customer's screen says which.
+  const answerErrand = async (accept) => {
+    setErrandBusy(true);
+    setError('');
+    try {
+      await answerRideErrand({ rideId: ride.id, accept });
+      await load();
+    } catch (caught) {
+      setError(caught.message);
+    } finally {
+      setErrandBusy(false);
     }
   };
 
@@ -392,7 +409,7 @@ export default function DriverTrip() {
         </View>
 
         {ride.errand_text ? (
-          <View style={[styles.card, styles.errandCard]}>
+          <View style={[styles.card, styles.errandCard]} testID="driver-errand">
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs }}>
               <Icon name="bag-handle-outline" size={16} color={COLORS.orange} />
               <Txt variant="bodyStrong">العميل طالب منك حاجة</Txt>
@@ -403,6 +420,53 @@ export default function DriverTrip() {
             <Txt variant="caption" color={COLORS.accent} style={{ marginTop: 2 }}>
               وتاخد عليها {ride.errand_fee} ج.م توصيل
             </Txt>
+
+            {ride.errand_status === 'pending' || !ride.errand_status ? (
+              <View style={styles.errandButtons}>
+                <Pressable
+                  onPress={() => answerErrand(true)}
+                  disabled={errandBusy}
+                  style={({ pressed }) => [
+                    styles.errandYes,
+                    (errandBusy || pressed) && { opacity: 0.85 },
+                  ]}
+                  testID="errand-accept"
+                >
+                  <Txt variant="button" color={COLORS.onPrimary}>
+                    {errandBusy ? '...' : 'هجيبه معايا'}
+                  </Txt>
+                </Pressable>
+                <Pressable
+                  onPress={() => answerErrand(false)}
+                  disabled={errandBusy}
+                  style={({ pressed }) => [
+                    styles.errandNo,
+                    (errandBusy || pressed) && { opacity: 0.85 },
+                  ]}
+                  testID="errand-decline"
+                >
+                  <Txt variant="button" color={COLORS.ink}>
+                    مش هقدر
+                  </Txt>
+                </Pressable>
+              </View>
+            ) : (
+              <View style={styles.errandAnswer} testID="errand-answer">
+                <Icon
+                  name={ride.errand_status === 'accepted' ? 'checkmark-circle' : 'close-circle-outline'}
+                  size={16}
+                  color={ride.errand_status === 'accepted' ? COLORS.ok : COLORS.danger}
+                />
+                <Txt
+                  variant="caption"
+                  color={ride.errand_status === 'accepted' ? COLORS.ok : COLORS.danger}
+                >
+                  {ride.errand_status === 'accepted'
+                    ? 'وافقت على الطلب، العميل عارف'
+                    : 'اعتذرت، العميل عارف إنك مش هتقدر'}
+                </Txt>
+              </View>
+            )}
           </View>
         ) : null}
 
@@ -467,6 +531,10 @@ export default function DriverTrip() {
 
 const styles = StyleSheet.create({
   errandCard: { padding: SPACE.md, alignItems: 'flex-end', borderColor: COLORS.orange },
+  errandButtons: { flexDirection: 'row', gap: SPACE.sm, marginTop: SPACE.sm, width: '100%' },
+  errandYes: { flex: 1, backgroundColor: COLORS.primary, borderRadius: RADIUS.md, paddingVertical: 11, alignItems: 'center' },
+  errandNo: { flex: 1, backgroundColor: COLORS.raised, borderWidth: 1, borderColor: COLORS.line, borderRadius: RADIUS.md, paddingVertical: 11, alignItems: 'center' },
+  errandAnswer: { flexDirection: 'row', alignItems: 'center', gap: SPACE.xs, marginTop: SPACE.sm },
   map: { borderRadius: 0, borderWidth: 0 },
   root: { flex: 1, backgroundColor: COLORS.bg },
   center: { alignItems: 'center', justifyContent: 'center' },

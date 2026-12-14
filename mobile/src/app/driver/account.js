@@ -18,6 +18,7 @@ import {
   getDriverRides,
   getMyDriverDocuments,
   getMyDriverProvider,
+  getWeekTopDrivers,
   reuploadDriverDocument,
   setDriverPublicPhoto,
   signedDriverPhoto,
@@ -68,6 +69,8 @@ export default function DriverAccount() {
   const [busyKind, setBusyKind] = useState(null);
   // The two shots the customer sees on the ride screen, signed for this reader.
   const [publicPhotos, setPublicPhotos] = useState({ photo: null, tuktuk: null });
+  // Where he stands in the week's rating, if he is in it.
+  const [weekPlace, setWeekPlace] = useState(0);
 
   const load = useCallback(async () => {
     // No session is not a reason to spin forever: the screen has a real state
@@ -81,6 +84,14 @@ export default function DriverAccount() {
     try {
       const row = await getMyDriverProvider(user.id);
       setProvider(row || null);
+      if (row?.id) {
+        getWeekTopDrivers(3)
+          .then((top) => {
+            const index = (top || []).findIndex((item) => item.id === row.id);
+            setWeekPlace(index >= 0 ? index + 1 : 0);
+          })
+          .catch(() => setWeekPlace(0));
+      }
       const [ownPhoto, ownTuktuk] = await Promise.all([
         signedDriverPhoto(row?.photo_path).catch(() => null),
         signedDriverPhoto(row?.vehicle_photo_path).catch(() => null),
@@ -246,6 +257,20 @@ export default function DriverAccount() {
                 : 'سواق جديد، لسه من غير تقييم'}
             </Txt>
           </View>
+          {/* The recognition, when it is his week. */}
+          {weekPlace ? (
+            <View style={styles.awardBanner} testID="driver-week-award">
+              <Icon name="star" size={16} color={COLORS.onAccent} />
+              <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                <Txt size={13} weight="bold" color={COLORS.onAccent}>
+                  {weekPlace === 1 ? 'إنت سواق الأسبوع' : `إنت رقم ${weekPlace} في سواقين الأسبوع`}
+                </Txt>
+                <Txt size={11} color={COLORS.onAccent} style={{ marginTop: 2 }}>
+                  أعلى تقييمات آخر 7 أيام في فوه
+                </Txt>
+              </View>
+            </View>
+          ) : null}
           <View style={styles.stateMeta}>
             <Txt size={11} color={COLORS.faint}>
               {VEHICLE_LABEL[provider.vehicle_type] || provider.vehicle_type || '—'} · {provider.plate || 'من غير نمرة'}
@@ -492,6 +517,16 @@ const styles = StyleSheet.create({
   stateTop: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md },
   stateIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   ratingLine: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginTop: SPACE.sm },
+  awardBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.xs,
+    backgroundColor: COLORS.accent,
+    borderRadius: RADIUS.md,
+    paddingVertical: 8,
+    paddingHorizontal: SPACE.md,
+    marginTop: SPACE.sm,
+  },
   ratingStars: { flexDirection: 'row', gap: 2 },
   rideStars: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   stateMeta: {
