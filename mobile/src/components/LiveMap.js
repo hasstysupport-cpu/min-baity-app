@@ -362,13 +362,13 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId, pad }) {
     '        map.setLayoutProperty(layer.id, "text-field", ["coalesce", ["get", "name:ar"], ["get", "name:nonlatin"], ["get", "name:latin"], ["get", "name"]]);',
     '        return;',
     '      }',
-    '      if (layer.type === "line" && ROAD_TWEAKS[layer.id]) map.setPaintProperty(layer.id, "line-color", ROAD_TWEAKS[layer.id]);
-      // At street zoom the basemap names every alley, and on a card this size
-      // they pile up on each other. More padding between them keeps the few
-      // that matter readable.
-      if (layer.type === "symbol" && /highway_name|street|road/.test(layer.id)) {
-        map.setLayoutProperty(layer.id, "text-padding", 7);
-      }',
+    '      if (layer.type === "line" && ROAD_TWEAKS[layer.id]) map.setPaintProperty(layer.id, "line-color", ROAD_TWEAKS[layer.id]);',
+    // At street zoom the basemap names every alley, and on a card this size
+    // they pile up on each other. More padding between them keeps the few that
+    // matter readable.
+    '      if (layer.type === "symbol" && /highway_name|street|road/.test(layer.id)) {',
+    '        map.setLayoutProperty(layer.id, "text-padding", 7);',
+    '      }',
     '      if (layer.type === "symbol" && LABEL_TWEAKS[layer.id]) {',
     '        map.setPaintProperty(layer.id, "text-color", LABEL_TWEAKS[layer.id]);',
     '        map.setPaintProperty(layer.id, "text-halo-color", "#0C0C0C");',
