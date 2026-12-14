@@ -3086,6 +3086,69 @@ function crashLoopPass() {
   note(`--- cold start loop done: ${deaths} deaths in ${attempts} launches ---`);
 }
 
+// 6b. The launch that has actually crashed: the first one after the package is
+//     installed, not the first one after its data is cleared. This uninstalls
+//     and installs again for every attempt, so each launch is a real first
+//     launch, with the log reader already attached.
+function crashInstallPass() {
+  const attempts = Number(process.env.DRIVE_CRASH_ATTEMPTS || 3);
+  let deaths = 0;
+  note(`--- first launch after install: ${attempts} attempts ---`);
+  for (let i = 1; i <= attempts; i += 1) {
+    adb(['shell', 'pm', 'uninstall', PKG], { allowFail: true });
+    sleep(2000);
+    const installed = adb(['install', '-r', 'apk/app-release.apk'], { allowFail: true });
+    note(`install ${i}: ${String(installed).split('\n').filter(Boolean).slice(-1)[0] || '(no output)'}`);
+    adb(['shell', 'logcat', '-b', 'all', '-c'], { allowFail: true });
+    const out = `${OUT}/install-${i}-logcat.txt`;
+    let reader = null;
+    try {
+      reader = spawn('adb', ['logcat', '-b', 'all', '-v', 'threadtime'], {
+        stdio: ['ignore', openSync(out, 'w'), openSync(`${OUT}/install-${i}-logcat.err.txt`, 'w')],
+      });
+    } catch (caught) {
+      note(`install ${i}: the reader did not start: ${caught.message}`);
+    }
+    sleep(1500);
+    const began = Date.now();
+    adb(['shell', 'am', 'start', '-n', `${PKG}/.MainActivity`], { allowFail: true });
+    let diedAfter = 0;
+    for (let t = 0; t < 20; t += 1) {
+      sleep(2000);
+      if (!alive()) {
+        diedAfter = Math.round((Date.now() - began) / 1000);
+        break;
+      }
+    }
+    const up = diedAfter === 0;
+    if (!up) deaths += 1;
+    note(`install ${i}: ${up ? 'still running after 40s' : `THE PROCESS WAS GONE AFTER ${diedAfter}s`}`);
+    shot(`install${i}-${up ? 'up' : 'died'}`);
+    const exitInfo = adb(['shell', 'dumpsys', 'activity', 'exit-info', PKG], { allowFail: true }) || '(empty)';
+    writeFileSync(`${OUT}/install-${i}-exit-info.txt`, exitInfo);
+    const reasons = exitInfo
+      .split('\n')
+      .filter((line) => /reason=|description=|trace=/i.test(line))
+      .slice(0, 8)
+      .join(' / ');
+    note(`install ${i}: exit-info ${reasons || '(nothing)'}`);
+    if (reader) reader.kill('SIGTERM');
+    sleep(1200);
+    let text = '';
+    try {
+      text = readFileSync(out, 'utf8');
+    } catch {
+      text = '';
+    }
+    const fatal = text
+      .split('\n')
+      .filter((line) => /FATAL EXCEPTION|Fatal signal|beginning of crash|am_crash|am_anr|lowmemorykiller|has died|E\/ReactNativeJS|E\/SoLoader/i.test(line));
+    note(`install ${i}: ${text.split('\n').length} log lines, ${fatal.length} fatal-ish`);
+    writeFileSync(`${OUT}/install-${i}-fatal.txt`, fatal.join('\n'));
+  }
+  note(`--- first launch after install done: ${deaths} deaths in ${attempts} attempts ---`);
+}
+
 // 7. The map at its closest zoom, where the alley names crowded the card.
 //    Double taps on the destination picker's map walk the zoom in one step at
 //    a time, and every step gets a frame.
@@ -3734,6 +3797,8 @@ function main() {
       ratingCardPass();
     } else if (STAGE === 'crashloop') {
       crashLoopPass();
+    } else if (STAGE === 'crashinstall') {
+      crashInstallPass();
     } else if (STAGE === 'labels') {
       labelsPass();
     } else if (STAGE === 'e2e') {
