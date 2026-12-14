@@ -940,17 +940,37 @@ export function suggestRidePrice(rideId, price) {
 }
 
 // The other half: a driver names his own number, or replaces an earlier one.
-export function sendRideOffer(rideId, driverId, price, etaMin = 5) {
-  return run(
-    supabase
-      .from('ride_offers')
-      .upsert(
-        { ride_id: rideId, driver_id: driverId, price: Number(price), eta_min: etaMin },
-        { onConflict: 'ride_id,driver_id' },
-      )
-      .select()
-      .maybeSingle(),
-  );
+export async function sendRideOffer(rideId, driverId, price, etaMin = 5) {
+  const row = { ride_id: rideId, driver_id: driverId, price: Number(price), eta_min: etaMin };
+
+  // The demo driver can have written an offer on this driver's row before he
+  // named his own price. The number on the row has to be the driver's, because
+  // the rider reads it as his: try the upsert, and when the row does not come
+  // back holding his number, replace the row outright rather than leave the
+  // demo's figure under his name.
+  let saved = null;
+  try {
+    saved = await run(
+      supabase
+        .from('ride_offers')
+        .upsert(row, { onConflict: 'ride_id,driver_id' })
+        .select()
+        .maybeSingle(),
+    );
+  } catch {
+    saved = null;
+  }
+  if (saved && Number(saved.price) === Number(price)) return saved;
+
+  try {
+    await run(
+      supabase.from('ride_offers').delete().eq('ride_id', rideId).eq('driver_id', driverId),
+    );
+  } catch {
+    // If the row cannot be removed either, the insert below says so loudly
+    // instead of the driver's price disappearing without a word.
+  }
+  return run(supabase.from('ride_offers').insert(row).select().maybeSingle());
 }
 
 export function getMyOffers(driverId) {
