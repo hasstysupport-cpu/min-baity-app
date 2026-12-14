@@ -2750,7 +2750,10 @@ function mapPass() {
 // takes it, the trip finishes, the rider rates it, and the next request shows
 // that rating on the driver's offer and on his own page.
 function scrollSheetOnce() {
-  adb(['shell', 'input', 'swipe', '60', '640', '60', '320', '320'], { allowFail: true });
+  // Down the middle, not from the edge: a swipe that starts at the left edge is
+  // Android's back gesture on a gesture-navigation phone, and it threw the ride
+  // screen away and landed on home.
+  adb(['shell', 'input', 'swipe', '200', '700', '200', '350', '300'], { allowFail: true });
   sleep(1200);
 }
 
