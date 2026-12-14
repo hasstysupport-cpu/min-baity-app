@@ -3086,6 +3086,39 @@ function crashLoopPass() {
   note(`--- cold start loop done: ${deaths} deaths in ${attempts} launches ---`);
 }
 
+// 7b. The zoom the app itself reaches: picking a place fits the map to it, and
+//     that is the closest the order screen ever gets. Double taps do nothing on
+//     this map, so the place picker is the honest way to the same view on both
+//     builds.
+function labelsPlacePass() {
+  note('--- the map after picking a place, which is the closest it gets ---');
+  const show = (name) => {
+    const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
+    shot(name);
+    note(`${name}: ${texts.slice(0, 8).join(' | ') || 'no text nodes'}`);
+    if (!alive()) note(`${name}: APP PROCESS GONE`);
+    return texts;
+  };
+  freshLogin(NEG_CUSTOMER, 'flash123', 'labels rider');
+  goHome();
+  if (!tapText('اطلب', { label: 'lz-open-ride' })) deepLink('ride/new', 'lz-ride');
+  sleep(4500);
+  show('lz00-order-screen');
+  if (!tapText('رايح فين', { label: 'lz-open-search', optional: true })) note('lz: the destination field was not found');
+  waitForText('دوّر على المنطقة', 8000);
+  sleep(1500);
+  show('lz01-place-list');
+  const area = uiNodes().map((n) => n.text).find((t) => t === 'مدينة فوه')
+    || uiNodes().map((n) => n.text).find((t) => t === 'أبو دراز');
+  note(`lz: the place row is ${area || 'nothing'}`);
+  if (area && tapText(area, { label: 'lz-pick-place', optional: true })) sleep(6000);
+  else note('lz: no place row could be tapped');
+  show('lz02-map-zoomed');
+  sleep(4000);
+  show('lz03-settled');
+  note('--- the closest zoom done ---');
+}
+
 // 6b. The launch that has actually crashed: the first one after the package is
 //     installed, not the first one after its data is cleared. This uninstalls
 //     and installs again for every attempt, so each launch is a real first
@@ -3822,6 +3855,8 @@ function main() {
       crashInstallPass();
     } else if (STAGE === 'labels') {
       labelsPass();
+    } else if (STAGE === 'labels2') {
+      labelsPlacePass();
     } else if (STAGE === 'e2e') {
       e2ePass();
     } else if (STAGE === 'smoke') {
