@@ -3724,6 +3724,23 @@ function main() {
     ['-lc', 'ls apk/*.apk mobile/android/app/build/outputs/apk/release/*.apk 2>/dev/null | head -1'],
     { encoding: 'utf8' },
   ).trim();
+  // The crash we are chasing happens on the launch right after the install, on
+  // an emulator that has just booted. Clearing the buffers first, as this did,
+  // is what left nothing to read: by the time the buffers were read the process
+  // was already gone. The reader now starts before the install and stays
+  // attached through the launch.
+  const bootLog = `${OUT}/boot-logcat.txt`;
+  let bootReader = null;
+  try {
+    bootReader = spawn('adb', ['logcat', '-b', 'all', '-v', 'threadtime'], {
+      stdio: ['ignore', openSync(bootLog, 'w'), openSync(`${OUT}/boot-logcat.err.txt`, 'w')],
+    });
+    note('boot: the log reader is attached before the install');
+  } catch (caught) {
+    note(`boot: the reader did not start: ${caught.message}`);
+  }
+  sleep(1200);
+
   log('installing', apk);
   log(adb(['install', '-r', '-g', apk]));
 
@@ -3740,6 +3757,10 @@ function main() {
   adb(['shell', 'am', 'start', '-n', `${PKG}/.MainActivity`]);
   if (!waitForText('دخول', 30000)) {
     note('login screen did not appear in 30s, relaunching once');
+    const exitInfo = adb(['shell', 'dumpsys', 'activity', 'exit-info', PKG], { allowFail: true }) || '(empty)';
+    writeFileSync(`${OUT}/launch-exit-info.txt`, exitInfo);
+    const why = exitInfo.split('\n').filter((line) => /reason=|description=|trace=/i.test(line)).slice(0, 6).join(' / ');
+    note(`launch exit-info: ${why || '(nothing)'}`);
     adb(['shell', 'am', 'start', '-n', `${PKG}/.MainActivity`], { allowFail: true });
     sleep(12000);
   }
@@ -3814,6 +3835,18 @@ function main() {
       fixturePass();
     }
   } finally {
+    if (bootReader) bootReader.kill('SIGTERM');
+    sleep(800);
+    try {
+      const bootText = readFileSync(bootLog, 'utf8');
+      const bootFatal = bootText
+        .split('\n')
+        .filter((line) => /FATAL EXCEPTION|Fatal signal|beginning of crash|am_crash|am_anr|lowmemorykiller|has died|E\/ReactNativeJS|E\/SoLoader|reason=/i.test(line));
+      writeFileSync(`${OUT}/boot-fatal.txt`, bootFatal.join('\n'));
+      note(`boot log: ${bootText.split('\n').length} lines, ${bootFatal.length} fatal-ish`);
+    } catch (caught) {
+      note(`boot log could not be read: ${caught.message}`);
+    }
     const logcat=adb(['shell','logcat','-d','-v','time'],{allowFail:true});
     writeFileSync(`${OUT}/diagnostics.txt`,logcat.split('\n').filter(x=>/\[fixture\]|\[map diag\]|rendered more hooks|AndroidRuntime/i.test(x)).join('\n'));
     writeFileSync(`${OUT}/NOTES.md`, `${notes.join('\n')}\n`);
