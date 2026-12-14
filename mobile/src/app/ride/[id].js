@@ -499,6 +499,10 @@ export default function RideScreen() {
     try {
       await rateRide({ rideId: ride.id, driverId: ride.driver_id, stars, comment: ratingNote.trim() });
       setRating({ stars, comment: ratingNote.trim() });
+      // His card on this same screen still said «سواق جديد» the moment the
+      // rating went in. Reload so the line he is looking at is the one that
+      // was just written.
+      await load();
     } catch (caught) {
       setError(caught.message);
     } finally {
