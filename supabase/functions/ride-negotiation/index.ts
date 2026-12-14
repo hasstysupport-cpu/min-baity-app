@@ -358,13 +358,29 @@ async function counter(rideId: string, retry = false) {
 
   try {
     const floor = Number(neg.driver_floor);
-    const last = Number(neg.driver_price);
+    // A driver who has named his own price owns that number. The model may still
+    // answer the rider on the thread, but it never writes over his row: his
+    // number is the one on the table, and the one the rider has to meet.
+    const offerRow = await rest(`ride_offers?select=price&ride_id=eq.${rideId}&driver_id=eq.${neg.driver_id}`);
+    const hisNumber = offerRow?.[0] ? Number(offerRow[0].price) : null;
+    const hisOwn = hisNumber !== null && hisNumber !== Number(neg.driver_price);
+    const last = hisOwn ? hisNumber : Number(neg.driver_price);
+    const bar = hisOwn ? Math.max(floor, last) : floor;
     const round = Number(neg.round) + 1;
     const transcript = Array.isArray(neg.transcript) ? neg.transcript : [];
 
     let decision: { action: string; price: number; message: string };
-    if (customerPrice >= floor) {
+    if (customerPrice >= bar) {
       decision = { action: "accept", price: customerPrice, message: "" };
+    } else if (hisOwn) {
+      // He named this number himself, so the answer is his number and only his
+      // number. The model is not asked: a line that names anything else would
+      // contradict the price under his name on the rider's card.
+      decision = {
+        action: "counter",
+        price: last,
+        message: `أنا قلت ${Math.round(last)} جنيه يا باشا، ومش بنزل عن كده. لو يناسبك أنا جاهز.`,
+      };
     } else {
       let answer: any;
       try {
@@ -382,8 +398,9 @@ async function counter(rideId: string, retry = false) {
             رقم: t.price ?? null,
           })),
           الزبون_قايل_دلوقتي: { رقم: customerPrice },
-          المطلوب:
-            round > MAX_ROUNDS
+          المطلوب: hisOwn
+            ? `السعر اللي انت قلته بنفسك هو ${Math.round(last)} جنيه، وهو اللي مكتوب على الشاشة، ومش بتنزل عنه. رد على الزبون على طول: لو رقمه قليل قوله إن ده سعرك وخلاص، ومتكتبش رقم أقل من رقمك.`
+            : round > MAX_ROUNDS
               ? "الجولات خلصت: قول إن ده آخر كلامك وثبّت على رقمك، ومتنزلش تاني."
               : "قرر: توافق على رقم الزبون (accept)، أو تنزل شوية وتقول رقمك الجديد (counter)، أو ترفض (decline). واكتب اللي هتقوله.",
         },
@@ -409,10 +426,12 @@ async function counter(rideId: string, retry = false) {
     if (decision.action === "accept") {
       const price = customerPrice;
       const words = decision.message || `تمام يا باشا، خلاص على ${Math.round(price)} جنيه. أنا جاي.`;
-      await rest(`ride_offers?ride_id=eq.${rideId}&driver_id=eq.${driver.id}`, {
-        method: "PATCH",
-        body: JSON.stringify({ price }),
-      });
+      if (!hisOwn) {
+        await rest(`ride_offers?ride_id=eq.${rideId}&driver_id=eq.${driver.id}`, {
+          method: "PATCH",
+          body: JSON.stringify({ price }),
+        });
+      }
       await rest(`rides?id=eq.${rideId}&status=eq.requested`, {
         method: "PATCH",
         body: JSON.stringify({
@@ -458,12 +477,15 @@ async function counter(rideId: string, retry = false) {
     if (round > MAX_ROUNDS) next = last;
     next = Math.max(ceiling, Math.min(next, Math.max(floor, last)));
     if (round > MAX_ROUNDS) next = Math.max(floor, last);
+    if (hisOwn) next = last;
 
     const words = decision.message || `أقرب حاجة عندي ${next} جنيه يا باشا.`;
-    await rest(`ride_offers?ride_id=eq.${rideId}&driver_id=eq.${driver.id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ price: next }),
-    });
+    if (!hisOwn) {
+      await rest(`ride_offers?ride_id=eq.${rideId}&driver_id=eq.${driver.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ price: next }),
+      });
+    }
     await rest(`ride_negotiations?ride_id=eq.${rideId}`, {
       method: "PATCH",
       body: JSON.stringify({
@@ -509,7 +531,10 @@ async function chat(rideId: string, messageId: string) {
   if (!driver) return json({ ok: false, reason: "no-driver" });
 
   const floor = Number(neg.driver_floor);
-  const last = Number(neg.driver_price);
+  const offerRow = await rest(`ride_offers?select=price&ride_id=eq.${rideId}&driver_id=eq.${neg.driver_id}`);
+  const hisNumber = offerRow?.[0] ? Number(offerRow[0].price) : null;
+  const hisOwn = hisNumber !== null && hisNumber !== Number(neg.driver_price);
+  const last = hisOwn ? hisNumber : Number(neg.driver_price);
   const transcript = Array.isArray(neg.transcript) ? neg.transcript : [];
   const history = await rest(
     `ride_messages?select=sender_role,body,created_at&ride_id=eq.${rideId}&order=created_at.asc&limit=20`,
@@ -560,7 +585,7 @@ async function chat(rideId: string, messageId: string) {
   // A number the driver names in the chat is a real number: if it meets his own
   // floor the deal is done, and the ride moves on like any other acceptance.
   const counterPrice = stillOpen ? Number(reply.counter_price) || 0 : 0;
-  if (counterPrice >= floor && counterPrice > 0) {
+  if (!hisOwn && counterPrice >= floor && counterPrice > 0) {
     await rest(`ride_offers?ride_id=eq.${rideId}&driver_id=eq.${driver.id}`, {
       method: "PATCH",
       body: JSON.stringify({ price: counterPrice }),
@@ -588,7 +613,7 @@ async function chat(rideId: string, messageId: string) {
     return json({ ok: true, replied: text, agreed: counterPrice });
   }
 
-  if (counterPrice > 0 && counterPrice < floor) {
+  if (!hisOwn && counterPrice > 0 && counterPrice < floor) {
     await rest(`ride_offers?ride_id=eq.${rideId}&driver_id=eq.${driver.id}`, {
       method: "PATCH",
       body: JSON.stringify({ price: counterPrice }),
