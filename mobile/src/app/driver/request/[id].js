@@ -21,6 +21,7 @@ import {
   getMyDriverProvider,
   getRide,
   getRideCustomerContact,
+  sendRideMessage,
   sendRideOffer,
 } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth';
@@ -140,6 +141,14 @@ export default function DriverRequestScreen() {
     setError('');
     try {
       await sendRideOffer(ride.id, provider.id, value);
+      // His own line in his own thread. Without it the rider opened a chat with
+      // a driver who had named a price and found an empty page, and the only
+      // words in the conversation belonged to the demo driver.
+      await sendRideMessage({
+        rideId: ride.id,
+        role: 'driver',
+        body: `أنا أوديك بـ ${value} جنيه يا باشا.`,
+      }).catch(() => {});
       router.back();
     } catch (caught) {
       setError(caught.message);
