@@ -3101,6 +3101,11 @@ function labelsZoomPass() {
   freshLogin(NEG_CUSTOMER, 'flash123', 'zoom rider');
   for (const zoom of ['15', '16.5', '18']) {
     const tag = zoom.replace('.', '_');
+    // The screen keeps its map when a link only changes its params, and the map
+    // keeps the zoom it was built with. Going home first forces a fresh screen,
+    // so the zoom in the link is the zoom the map is built at.
+    goHome();
+    sleep(2500);
     deepLink(`ride/new?zoom=${zoom}`, `zoom-${tag}`);
     sleep(10000);
     show(`lz-zoom-${tag}`);
