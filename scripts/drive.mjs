@@ -2744,6 +2744,176 @@ function mapPass() {
   note('--- map done ---');
 }
 
+
+// --- ratings: a finished ride is rated, and the rating reaches the rider ----
+// The whole chain in one walk: the rider asks, a driver prices, the rider
+// takes it, the trip finishes, the rider rates it, and the next request shows
+// that rating on the driver's offer and on his own page.
+function ratingsPass() {
+  note('--- ratings after a ride ---');
+  const show = (name) => {
+    const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
+    shot(name);
+    note(`${name}: ${texts.slice(0, 10).join(' | ') || 'no text nodes'}`);
+    if (!alive()) note(`${name}: APP PROCESS GONE`);
+    return texts;
+  };
+  if (!SB_URL || !SB_KEY) {
+    note('ratings: no Supabase credentials in this job');
+    return;
+  }
+
+  const askForRide = (tag) => {
+    goHome();
+    if (!tapText('اطلب', { label: 'open-ride' })) deepLink('ride/new', `${tag}-ride`);
+    sleep(2500);
+    tapText('رايح فين', { label: 'pick-drop' });
+    waitForText('دوّر على المنطقة', 8000);
+    sleep(1200);
+    const area = uiNodes().map((n) => n.text).find((t) => t === 'أبو دراز')
+      || uiNodes().map((n) => n.text).find((t) => t === 'مدينة فوه');
+    if (area) tapText(area, { label: 'pick-area', optional: true });
+    sleep(2500);
+    const field = uiNodes().find((n) => n.cls.includes('EditText'));
+    if (field) {
+      adb(['shell', 'input', 'tap', String(field.x), String(field.y)]);
+      sleep(500);
+      adb(['shell', 'input', 'text', '15']);
+      sleep(500);
+      hideKeyboard();
+      sleep(500);
+      tapText('حدد', { label: 'set-price', optional: true });
+      sleep(2000);
+    }
+    tapText('اطلب توك توك', { label: 'request-ride', optional: true });
+    return Boolean(waitForText('بندور على سواق', 20000));
+  };
+
+  const driverPrices = (price) => {
+    freshLogin(NEG_DRIVER_A, 'flash123', 'ratings driver');
+    deepLink('driver', 'ratings-driver');
+    sleep(5000);
+    let card = null;
+    for (let i = 0; i < 8 && !card; i += 1) {
+      sleep(5000);
+      adb(['shell', 'input', 'swipe', '195', '700', '195', '330', '300'], { allowFail: true });
+      sleep(1200);
+      card = uiNodes().find((n) => (n.desc || '').includes('افتح الطلب'));
+    }
+    if (!card) {
+      note('ratings: the request never reached the driver');
+      return false;
+    }
+    adb(['shell', 'input', 'tap', String(card.x), String(card.y)]);
+    sleep(4500);
+    adb(['shell', 'input', 'swipe', '195', '650', '195', '380', '260'], { allowFail: true });
+    sleep(1500);
+    const field = uiNodes().find((n) => n.cls.includes('EditText'));
+    if (field) {
+      adb(['shell', 'input', 'tap', String(field.x), String(field.y)]);
+      sleep(500);
+      adb(['shell', 'input', 'text', String(price)]);
+      sleep(500);
+      hideKeyboard();
+      sleep(600);
+    }
+    const sent = tapBelow('ابعت سعرك', { label: 'ratings-send-price' });
+    note(`ratings: driver priced ${price}: ${sent}`);
+    return sent;
+  };
+
+  // 1. a ride that runs to the end
+  freshLogin(NEG_CUSTOMER, 'flash123', 'ratings rider');
+  note(`ratings: request one sent: ${askForRide('ratings-1')}`);
+  note(`ratings: driver priced: ${driverPrices(18)}`);
+
+  freshLogin(NEG_CUSTOMER, 'flash123', 'ratings rider again');
+  sleep(2000);
+  deepLink('orders', 'ratings-orders');
+  sleep(3000);
+  const openRide = uiNodes().find((n) => (n.text || '').includes('بندور') || (n.desc || '').includes('افتح المشوار'));
+  if (openRide) {
+    adb(['shell', 'input', 'tap', String(openRide.x), String(openRide.y)]);
+    sleep(4000);
+  }
+  const accepted = tapBelow('اقبل عرض محمد فتحي', { label: 'ratings-accept' })
+    || tapBelow('اقبل', { label: 'ratings-accept-first' });
+  note(`ratings: accepted: ${accepted}`);
+  sleep(5000);
+
+  // 2. the trip finishes, by the driver's own hand in the row
+  const rider = apiSignIn(NEG_CUSTOMER);
+  const driver = apiSignIn(NEG_DRIVER_A);
+  if (!rider || !driver) return;
+  const rows = rest(
+    `/rest/v1/rides?select=id,status,driver_id,final_price&customer_id=eq.${rider.userId}&order=created_at.desc&limit=1`,
+    { token: rider.token },
+  );
+  const ride = Array.isArray(rows) ? rows[0] : null;
+  if (!ride) {
+    note('ratings: no ride row to finish');
+    return;
+  }
+  note(`ratings: ride ${ride.id} is ${ride.status} with driver ${ride.driver_id} at ${ride.final_price}`);
+  rest(`/rest/v1/rides?id=eq.${ride.id}`, { method: 'PATCH', token: driver.token, body: { status: 'started' } });
+  sleep(2000);
+  rest(`/rest/v1/rides?id=eq.${ride.id}`, { method: 'PATCH', token: driver.token, body: { status: 'completed' } });
+  note('ratings: ride set to completed');
+
+  // 3. the rider rates him
+  freshLogin(NEG_CUSTOMER, 'flash123', 'ratings rider rating');
+  deepLink(`ride/${ride.id}`, 'ratings-completed-ride');
+  sleep(9000);
+  show('rate01-rating-card');
+  const star = uiNodes().find((n) => (n.desc || '').includes('5 نجوم'));
+  if (star) {
+    adb(['shell', 'input', 'tap', String(star.x), String(star.y)]);
+    sleep(800);
+    note('ratings: tapped five stars');
+  } else note('ratings: no five-star control on the completed ride');
+  const noteField = uiNodes().find((n) => n.cls.includes('EditText'));
+  if (noteField) {
+    adb(['shell', 'input', 'tap', String(noteField.x), String(noteField.y)]);
+    sleep(500);
+    adb(['shell', 'input', 'text', 'سواق محترم']);
+    sleep(500);
+    hideKeyboard();
+    sleep(600);
+  }
+  show('rate02-filled');
+  const sentRating = tapBelow('ابعت التقييم', { label: 'ratings-send' });
+  sleep(4000);
+  note(`ratings: rating sent: ${sentRating}`);
+  show('rate03-rated');
+
+  // 4. what the database now says about him
+  const ratings = rest(`/rest/v1/ride_ratings?select=stars,comment&ride_id=eq.${ride.id}`, { token: rider.token });
+  note(`ratings: row for the ride ${JSON.stringify(ratings)}`);
+  const providers = rest(`/rest/v1/providers?select=id,name,rating,rating_count&id=eq.${ride.driver_id}`, { token: rider.token });
+  note(`ratings: driver now ${JSON.stringify(providers)}`);
+
+  // 5. the next request shows it before the rider accepts
+  note(`ratings: request two sent: ${askForRide('ratings-2')}`);
+  note(`ratings: driver priced again: ${driverPrices(20)}`);
+  freshLogin(NEG_CUSTOMER, 'flash123', 'ratings rider sees the rating');
+  sleep(2000);
+  deepLink('orders', 'ratings-orders-2');
+  sleep(3000);
+  const openRide2 = uiNodes().find((n) => (n.text || '').includes('بندور') || (n.desc || '').includes('افتح المشوار'));
+  if (openRide2) {
+    adb(['shell', 'input', 'tap', String(openRide2.x), String(openRide2.y)]);
+    sleep(5000);
+  }
+  show('rate04-offer-with-rating');
+  const driverLink = uiNodes().find((n) => (n.desc || '').includes('بيانات السواق'));
+  if (driverLink) {
+    adb(['shell', 'input', 'tap', String(driverLink.x), String(driverLink.y)]);
+    sleep(5000);
+    show('rate05-driver-profile');
+  } else note('ratings: no driver card to open on the offers screen');
+  note('--- ratings done ---');
+}
+
 // The real-transport build: sign in with a real test account and open the
 // screens that read the live database. No fixture ids, so nothing here depends
 // on the QA transport.
@@ -2997,6 +3167,8 @@ function main() {
       negotiatePass();
     } else if (STAGE === 'map') {
       mapPass();
+    } else if (STAGE === 'ratings') {
+      ratingsPass();
     } else if (STAGE === 'e2e') {
       e2ePass();
     } else if (STAGE === 'smoke') {
