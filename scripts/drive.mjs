@@ -2897,13 +2897,10 @@ function ratingsPass() {
   deepLink(`ride/${ride.id}`, 'ratings-completed-ride');
   sleep(9000);
   show('rate01-rating-card');
-  const star = uiNodes().find((n) => (n.desc || '').includes('5 نجوم'));
-  if (star) {
-    adb(['shell', 'input', 'tap', String(star.x), String(star.y)]);
-    sleep(800);
-    note('ratings: tapped five stars');
-  } else note('ratings: no five-star control on the completed ride');
-  const noteField = uiNodes().find((n) => n.cls.includes('EditText'));
+  const star = tapBelow('5 نجوم', { label: 'ratings-five-stars' });
+  sleep(800);
+  note(`ratings: five stars tapped: ${star}`);
+  const noteField = uiNodes().find((n) => n.cls.includes('EditText') && n.y > 60 && n.y < 800);
   if (noteField) {
     adb(['shell', 'input', 'tap', String(noteField.x), String(noteField.y)]);
     sleep(500);
@@ -2927,14 +2924,20 @@ function ratingsPass() {
   // 5. the next request shows it before the rider accepts
   note(`ratings: request two sent: ${askForRide('ratings-2')}`);
   note(`ratings: driver priced again: ${driverPrices(20)}`);
+  const second = rest(
+    `/rest/v1/rides?select=id,status&customer_id=eq.${rider.userId}&order=created_at.desc&limit=1`,
+    { token: rider.token },
+  );
+  const secondRide = Array.isArray(second) ? second[0] : null;
+  note(`ratings: second ride ${secondRide && secondRide.id} (${secondRide && secondRide.status})`);
   freshLogin(NEG_CUSTOMER, 'flash123', 'ratings rider sees the rating');
   sleep(2000);
-  deepLink('orders', 'ratings-orders-2');
-  sleep(3000);
-  const openRide2 = uiNodes().find((n) => (n.text || '').includes('بندور') || (n.desc || '').includes('افتح المشوار'));
-  if (openRide2) {
-    adb(['shell', 'input', 'tap', String(openRide2.x), String(openRide2.y)]);
-    sleep(5000);
+  if (secondRide) deepLink(`ride/${secondRide.id}`, 'ratings-second-ride');
+  sleep(6000);
+  for (let i = 0; i < 5; i += 1) {
+    if (uiNodes().find((n) => (n.desc || '').includes('اقبل'))) break;
+    sleep(3000);
+    scrollSheetOnce();
   }
   show('rate04-offer-with-rating');
   const driverLink = uiNodes().find((n) => (n.desc || '').includes('بيانات السواق'));
