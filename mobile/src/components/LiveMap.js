@@ -76,7 +76,10 @@ const PIN_CSS = [
   // them. The 3/4 artwork is never rotated: tipping it over made the tuk-tuk look
   // like it was lying on its side, so the arrow carries the heading instead.
   '.vehpin{position:absolute;width:0;height:0;direction:ltr;z-index:4}',
-  '.vehpin img.veh{position:absolute;left:0;top:0;display:block;transform:translate(-50%,-50%);',
+  // The car is lifted off its own point by about a fifth of its height, so the
+  // road it is driving on stays visible under it. A short approach leg used to
+  // disappear behind the vehicle that was on it.
+  '.vehpin img.veh{position:absolute;left:0;top:0;display:block;transform:translate(-50%,-72%);',
   'filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}',
   // The ring is painted before the vehicle image, so without its own stacking
   // order the sprite covers the arrow exactly when it points sideways: at 90 and
@@ -213,6 +216,10 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId, pad }) {
     '      paint: {"line-color": "#E8232B", "line-opacity": 0.82,',
     '        "line-width": ["interpolate", ["linear"], ["zoom"], 11, 2.5, 13, 3.5, 15, 5, 17, 7]}});',
     '    map.addSource("route", {type: "geojson", data: {type: "Feature", properties: {}, geometry: {type: "LineString", coordinates: []}}});',
+    '    map.addLayer({id: "route-glow", type: "line", source: "route",',
+    '      layout: {"line-cap": "round", "line-join": "round"},',
+    '      paint: {"line-color": "#E8232B", "line-opacity": 0.22,',
+    '        "line-width": ["interpolate", ["linear"], ["zoom"], 11, 18, 13, 24, 15, 32, 17, 42]}});',
     '    map.addLayer({id: "route-case", type: "line", source: "route",',
     '      layout: {"line-cap": "round", "line-join": "round"},',
     '      paint: {"line-color": "#0A0A0C", "line-opacity": 0.9,',
@@ -220,7 +227,7 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId, pad }) {
     '    map.addLayer({id: "route-line", type: "line", source: "route",',
     '      layout: {"line-cap": "round", "line-join": "round"},',
     '      paint: {"line-color": "#E8232B",',
-    '        "line-width": ["interpolate", ["linear"], ["zoom"], 11, 4.5, 13, 6.5, 15, 9, 17, 12]}});',
+    '        "line-width": ["interpolate", ["linear"], ["zoom"], 11, 6, 13, 8.5, 15, 11.5, 17, 15]}});',
     '    routeReady = true;',
     '    if (pendingRoute) { var p = pendingRoute; pendingRoute = null; setRoute(p.points, p.ends, p.color, p.casing); }',
     '  }',
@@ -237,7 +244,7 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId, pad }) {
     '    var coords = (points || []).filter(function(p){ return p && typeof p.lat === "number" && typeof p.lng === "number"; })',
     '      .map(function(p){ return [p.lng, p.lat]; });',
     '    if (!routeReady) { pendingRoute = {points: points, ends: ends, color: color, casing: casing}; return; }',
-    '    if (color && color !== routeColor) { routeColor = color; map.setPaintProperty("route-line", "line-color", color); }',
+    '    if (color && color !== routeColor) { routeColor = color; map.setPaintProperty("route-line", "line-color", color); map.setPaintProperty("route-glow", "line-color", color); }',
     '    if (casing && casing !== routeCasing) { routeCasing = casing; map.setPaintProperty("route-case", "line-color", casing); }',
     '    map.getSource("route").setData({type: "Feature", properties: {}, geometry: {type: "LineString", coordinates: coords.length > 1 ? coords : []}});',
     '    lastRoute = coords.length > 1 ? coords : null; reportFeatures();',
