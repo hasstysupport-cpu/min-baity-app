@@ -2918,6 +2918,82 @@ function errandPass() {
   note('--- errand done ---');
 }
 
+// 9. A driver who already has a ride tries to take a second one. Before, the
+//    app let him, and the second ride then vanished from his home because the
+//    home only ever shows one active trip. The refusal has to be on the screen.
+function doubleAcceptPass() {
+  note('--- the second ride while one is running ---');
+  const show = (name) => {
+    const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
+    shot(name);
+    note(`${name}: ${texts.slice(0, 12).join(' | ') || 'no text nodes'}`);
+    if (!alive()) note(`${name}: APP PROCESS GONE`);
+    return texts;
+  };
+  if (!SB_URL || !SB_KEY) {
+    note('double: no Supabase credentials in this job');
+    return;
+  }
+  const rider = apiSignIn(NEG_CUSTOMER);
+  const driver = apiSignIn(NEG_DRIVER_A);
+  if (!rider || !driver) {
+    note('double: a sign-in through the API failed');
+    return;
+  }
+  const providers = rest(`/rest/v1/providers?select=id,name&phone=eq.${NEG_DRIVER_A}`, { token: rider.token });
+  const provider = Array.isArray(providers) ? providers[0] : null;
+  if (!provider) {
+    note('double: the driver has no provider row');
+    return;
+  }
+  const base = {
+    customer_id: rider.userId,
+    vehicle: 'tuktuk',
+    pickup_lat: 31.2049412,
+    pickup_lng: 30.5487811,
+    pickup_text: 'مدينة فوه',
+    drop_lat: 31.225,
+    drop_lng: 30.613,
+    drop_text: 'أبو دراز',
+    offered_price: 15,
+  };
+  // the ride he is already on
+  rest('/rest/v1/rides', {
+    method: 'POST',
+    token: rider.token,
+    body: { ...base, driver_id: provider.id, status: 'accepted', final_price: 15 },
+  });
+  const runningRows = rest(
+    `/rest/v1/rides?select=id&customer_id=eq.${rider.userId}&driver_id=eq.${provider.id}&status=eq.accepted&order=created_at.desc&limit=1`,
+    { token: rider.token },
+  );
+  const runningId = Array.isArray(runningRows) && runningRows[0] ? runningRows[0].id : null;
+  // and a fresh request he should not be able to take
+  rest('/rest/v1/rides', { method: 'POST', token: rider.token, body: { ...base, status: 'requested' } });
+  const openRows = rest(
+    `/rest/v1/rides?select=id&customer_id=eq.${rider.userId}&driver_id=is.null&status=eq.requested&order=created_at.desc&limit=1`,
+    { token: rider.token },
+  );
+  const openId = Array.isArray(openRows) && openRows[0] ? openRows[0].id : null;
+  note(`double: he is on ${runningId}, the new request is ${openId}`);
+  if (!runningId || !openId) return;
+
+  freshLogin(NEG_DRIVER_A, 'flash123', 'double driver');
+  deepLink(`driver/request/${openId}`, 'double-request-detail');
+  sleep(10000);
+  show('da1-request-while-busy');
+  tapText('اقبل سعره', { label: 'double-accept', optional: true });
+  sleep(6000);
+  show('da2-refused');
+  const row = rest(`/rest/v1/rides?select=status,driver_id&id=eq.${openId}`, { token: driver.token });
+  note(`double: the request row after the tap ${JSON.stringify(row)}`);
+
+  // leave the demo database as it was found
+  rest(`/rest/v1/rides?id=in.(${runningId},${openId})`, { method: 'PATCH', token: rider.token, body: { status: 'cancelled' } });
+  note('double: both walk rides cancelled');
+  note('--- second ride done ---');
+}
+
 // 8. The driver's whole trip, start to finish, on one ride: accept, arrive,
 //    start, finish, and the screen he lands on after. Frames at every step,
 //    because "rough to someone using it for the first time" is only visible on
@@ -4153,6 +4229,8 @@ function main() {
       badgePass();
     } else if (STAGE === 'trip') {
       tripPass();
+    } else if (STAGE === 'doubleaccept') {
+      doubleAcceptPass();
     } else if (STAGE === 'award') {
       weekAwardPass();
     } else if (STAGE === 'crashprobe') {
