@@ -1027,7 +1027,23 @@ export function getMyOffers(driverId) {
 
 // A driver taking the rider's own suggested number. The platform adds nothing
 // to it and keeps none of it.
-export function acceptRideAsDriver(rideId, providerId, price) {
+// One ride at a time. Without this a driver could accept a second request
+// while he was still on his way to the first, and his home screen only ever
+// shows one active trip, so the other one disappeared from his view.
+export async function acceptRideAsDriver(rideId, providerId, price) {
+  const active = await run(
+    supabase
+      .from('rides')
+      .select('id, status')
+      .eq('driver_id', providerId)
+      .in('status', ['accepted', 'arriving', 'started'])
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  );
+  if (active && active.id && active.id !== rideId) {
+    throw new Error('عندك مشوار شغال دلوقتي، خلصه الأول وبعدين استقبل طلب جديد');
+  }
   return run(
     supabase
       .from('rides')

@@ -268,7 +268,13 @@ export default function DriverTrip() {
     try {
       await setRideStatus(ride.id, step.to);
       if (step.to === 'completed') {
-        router.replace('/driver');
+        // He lands on his home with the ride behind him and nothing said about
+        // it. The fare travels with him so the home can say what he just
+        // finished instead of only adding to a number.
+        router.replace({
+          pathname: '/driver',
+          params: { finished: ride.id, fare: String(ride.final_price ?? ride.offered_price ?? '') },
+        });
         return;
       }
       await load();

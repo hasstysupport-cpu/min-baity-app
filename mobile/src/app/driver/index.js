@@ -6,7 +6,7 @@
 // captain appears on the customer's home card the moment he flips the switch.
 
 import * as Location from 'expo-location';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -55,6 +55,7 @@ function distanceText(metres) {
 
 export default function DriverHome() {
   const router = useRouter();
+  const params = useLocalSearchParams();
   const insets = useSafeAreaInsets();
   const { user, profile } = useAuth();
 
@@ -76,6 +77,11 @@ export default function DriverHome() {
   // invisible until he opened the trip, so the request could sit unanswered.
   const [errandAlert, setErrandAlert] = useState(null);
   const seenErrandRef = useRef(null);
+  // The trip he just finished. The trip screen hands the fare over on the way
+  // back, so finishing a ride is not silent.
+  const [finished, setFinished] = useState(() =>
+    params?.finished ? { fare: params.fare || '' } : null,
+  );
 
   const approved = provider?.status === 'approved';
 
@@ -587,6 +593,31 @@ export default function DriverHome() {
           </View>
         </View>
 
+        {/* the ride he just finished, said out loud */}
+        {finished ? (
+          <Pressable
+            onPress={() => setFinished(null)}
+            style={[styles.card, styles.finishedCard]}
+            testID="ride-finished"
+          >
+            <View style={styles.errandAlertHead}>
+              <Icon name="checkmark-circle" size={16} color={COLORS.ok} />
+              <Txt variant="bodyStrong" color={COLORS.ok} style={{ flex: 1, marginRight: 6 }}>
+                خلصت المشوار
+              </Txt>
+              <Txt variant="caption" color={COLORS.muted}>
+                اقفل
+              </Txt>
+            </View>
+            <Txt variant="body" color={COLORS.ink} style={{ marginTop: SPACE.xs }}>
+              {finished.fare ? `${finished.fare} ج.م في حسابك النهاردة` : 'المشوار اتقفل'}
+            </Txt>
+            <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 2 }}>
+              العميل هيقيّمك، والتقييم بيوصل على صفحتك على طول
+            </Txt>
+          </Pressable>
+        ) : null}
+
         {/* an errand that just landed while he is on a trip */}
         {errandAlert ? (
           <Pressable
@@ -670,6 +701,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACE.lg,
     marginTop: SPACE.md,
   },
+  finishedCard: { borderColor: COLORS.ok },
   errandAlertCard: { borderColor: COLORS.orange, borderWidth: 2 },
   errandAlertHead: { flexDirection: 'row', alignItems: 'center', gap: 6, width: '100%' },
   earnCard: { flex: 1, alignItems: 'flex-end' },
