@@ -36,6 +36,7 @@ import {
 import { useAuth } from '../../lib/auth';
 import { COLORS, FUWWAH, RADIUS, SPACE } from '../../lib/constants';
 import { realtimeChannel, supabase } from '../../lib/supabase';
+import { alertNow, askToBeAlerted } from '../../lib/alerts';
 import { haversineKm, shortId } from '../../lib/format';
 
 const LOGO = require('../../../assets/images/logo.png');
@@ -71,6 +72,10 @@ export default function DriverHome() {
   // customer's answer, and can raise or lower it until they agree.
   const [myOffers, setMyOffers] = useState({});
   const [drafts, setDrafts] = useState({});
+  // An errand the customer adds mid-trip. On his home screen it used to be
+  // invisible until he opened the trip, so the request could sit unanswered.
+  const [errandAlert, setErrandAlert] = useState(null);
+  const seenErrandRef = useRef(null);
 
   const approved = provider?.status === 'approved';
 
@@ -117,6 +122,24 @@ export default function DriverHome() {
       );
       setOpenRides((rides || []).filter((ride) => ride.customer_id !== user?.id));
       setActiveRide(active || null);
+      const errandText = active?.errand_text || '';
+      const errandPending =
+        Boolean(errandText) && (!active?.errand_status || active.errand_status === 'pending');
+      const firstLook = seenErrandRef.current === null;
+      if (firstLook) {
+        seenErrandRef.current = errandText;
+        if (errandPending) setErrandAlert({ text: errandText, fee: active.errand_fee, rideId: active.id });
+      } else if (!errandPending) {
+        seenErrandRef.current = errandText;
+        setErrandAlert(null);
+      } else if (errandText !== seenErrandRef.current) {
+        seenErrandRef.current = errandText;
+        setErrandAlert({ text: errandText, fee: active.errand_fee, rideId: active.id });
+        alertNow({
+          title: 'العميل طالب منك حاجة في السكة',
+          body: `${errandText} · وتاخد عليها ${active.errand_fee || 0} ج.م`,
+        });
+      }
       setToday({
         count: (done || []).length,
         total: (done || []).reduce(
@@ -246,6 +269,9 @@ export default function DriverHome() {
     setConnecting(true);
     try {
       await startOnline();
+      // One ask, the first time he opens reception: this is the screen where he
+      // says he is available for requests.
+      askToBeAlerted().catch(() => {});
     } finally {
       setConnecting(false);
     }
@@ -561,6 +587,28 @@ export default function DriverHome() {
           </View>
         </View>
 
+        {/* an errand that just landed while he is on a trip */}
+        {errandAlert ? (
+          <Pressable
+            onPress={() => router.push(`/driver/trip/${errandAlert.rideId}`)}
+            style={[styles.card, styles.errandAlertCard]}
+            testID="home-errand-alert"
+          >
+            <View style={styles.errandAlertHead}>
+              <Icon name="megaphone" size={16} color={COLORS.orange} />
+              <Txt variant="bodyStrong" color={COLORS.orange} style={{ flex: 1, marginRight: 6 }}>
+                العميل طالب منك حاجة في السكة
+              </Txt>
+            </View>
+            <Txt variant="body" color={COLORS.ink} numberOfLines={2} style={{ marginTop: SPACE.xs }}>
+              {errandAlert.text}
+            </Txt>
+            <Txt variant="caption" color={COLORS.accent} style={{ marginTop: 2 }}>
+              وتاخد عليها {errandAlert.fee} ج.م توصيل — افتح المشوار ورد
+            </Txt>
+          </Pressable>
+        ) : null}
+
         {/* the trip he is on */}
         {activeRide && ['accepted', 'arriving', 'started'].includes(activeRide.status) ? (
           <Pressable
@@ -622,6 +670,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACE.lg,
     marginTop: SPACE.md,
   },
+  errandAlertCard: { borderColor: COLORS.orange, borderWidth: 2 },
+  errandAlertHead: { flexDirection: 'row', alignItems: 'center', gap: 6, width: '100%' },
   earnCard: { flex: 1, alignItems: 'flex-end' },
   activeCard: {
     marginHorizontal: SPACE.lg,

@@ -41,6 +41,8 @@ import {
 import { useAuth } from '../../../lib/auth';
 import { COLORS, FUWWAH, RADIUS, SPACE } from '../../../lib/constants';
 import { fetchRoute, formatDistance, formatDuration } from '../../../lib/route';
+import { alertNow } from '../../../lib/alerts';
+import { realtimeChannel, supabase } from '../../../lib/supabase';
 
 const NEXT = {
   accepted: { label: 'وصلت للعميل', to: 'arriving', hint: 'اضغط لما تكون عند العميل' },
@@ -77,6 +79,12 @@ export default function DriverTrip() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [errandBusy, setErrandBusy] = useState(false);
+  // An errand the customer adds while the driver is already on his way. It used
+  // to reach him only by opening this screen again, so it could sit unseen for
+  // the whole trip; now it lands here by itself and raises the phone.
+  const [errandAlert, setErrandAlert] = useState(null);
+  const seenErrandRef = useRef(null);
+  const scrollRef = useRef(null);
   // Mount the map once the screen has finished sliding in. A WebView created
   // mid transition can end up with a drawing surface the phone never shows.
   const [mapMounted, setMapMounted] = useState(false);
@@ -87,11 +95,38 @@ export default function DriverTrip() {
 
   const watchRef = useRef(null);
 
+  const watchErrand = useCallback((row) => {
+    const text = row?.errand_text || '';
+    const pending = Boolean(text) && (!row?.errand_status || row.errand_status === 'pending');
+    const first = seenErrandRef.current === null;
+    if (first) {
+      // He opened the screen with the errand already on it: show the card, but
+      // do not buzz him for something he is looking at.
+      seenErrandRef.current = text;
+      if (pending) setErrandAlert({ text, fee: row.errand_fee });
+      return;
+    }
+    if (!pending) {
+      seenErrandRef.current = text;
+      setErrandAlert(null);
+      return;
+    }
+    if (text === seenErrandRef.current) return;
+    seenErrandRef.current = text;
+    setErrandAlert({ text, fee: row.errand_fee });
+    alertNow({
+      title: 'العميل طالب منك حاجة في السكة',
+      body: `${text} · وتاخد عليها ${row.errand_fee || 0} ج.م`,
+    });
+    if (scrollRef.current) scrollRef.current.scrollTo({ y: 0, animated: true });
+  }, []);
+
   const load = useCallback(async () => {
     if (!id) return;
     try {
       const row = await getRide(id);
       setRide(row || null);
+      watchErrand(row);
       if (row?.id) {
         // The number the database allows him to see for his own ride. It used
         // to be replaced by «رقمه مش ظاهر لحسابك» on this screen, which told
@@ -114,6 +149,22 @@ export default function DriverTrip() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // The errand arrives while this screen is open. Realtime is the path that
+  // matters; the slower poll is there for a dropped socket.
+  useEffect(() => {
+    if (!id) return undefined;
+    const channel = realtimeChannel(`driver-trip-${id}`)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'rides', filter: `id=eq.${id}` }, () => {
+        load();
+      })
+      .subscribe();
+    const timer = setInterval(load, 20000);
+    return () => {
+      clearInterval(timer);
+      supabase.removeChannel(channel);
+    };
+  }, [id, load]);
 
   useEffect(() => {
     if (!user?.id) return undefined;
@@ -323,10 +374,55 @@ export default function DriverTrip() {
       </View>
 
       <ScrollView
+        ref={scrollRef}
         style={{ flex: 1 }}
         contentContainerStyle={{ padding: SPACE.lg, paddingBottom: SPACE.md }}
         showsVerticalScrollIndicator={false}
       >
+        {/* the errand that just landed, at the top where he cannot miss it */}
+        {errandAlert ? (
+          <View style={[styles.card, styles.errandAlertCard]} testID="errand-alert">
+            <View style={styles.errandAlertHead}>
+              <Icon name="megaphone" size={16} color={COLORS.orange} />
+              <Txt variant="bodyStrong" color={COLORS.orange} style={{ flex: 1, marginRight: 6 }}>
+                العميل طلب منك حاجة في السكة
+              </Txt>
+            </View>
+            <Txt variant="body" color={COLORS.ink} style={{ marginTop: SPACE.xs }}>
+              {errandAlert.text}
+            </Txt>
+            <Txt variant="caption" color={COLORS.accent} style={{ marginTop: 2 }}>
+              وتاخد عليها {errandAlert.fee} ج.م توصيل
+            </Txt>
+            <View style={styles.errandButtons}>
+              <Pressable
+                onPress={() => answerErrand(true)}
+                disabled={errandBusy}
+                style={({ pressed }) => [styles.errandYes, (errandBusy || pressed) && { opacity: 0.85 }]}
+                accessibilityRole="button"
+                accessibilityLabel="هجيبه معايا"
+                testID="errand-alert-accept"
+              >
+                <Txt variant="button" color={COLORS.onPrimary}>
+                  {errandBusy ? '...' : 'هجيبه معايا'}
+                </Txt>
+              </Pressable>
+              <Pressable
+                onPress={() => answerErrand(false)}
+                disabled={errandBusy}
+                style={({ pressed }) => [styles.errandNo, (errandBusy || pressed) && { opacity: 0.85 }]}
+                accessibilityRole="button"
+                accessibilityLabel="مش هقدر"
+                testID="errand-alert-decline"
+              >
+                <Txt variant="button" color={COLORS.ink}>
+                  مش هقدر
+                </Txt>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
+
         {/* steps: the rail connects the dots, and the step he is on is the only
             one in the amber */}
         <View style={styles.steps}>
@@ -531,6 +627,8 @@ export default function DriverTrip() {
 
 const styles = StyleSheet.create({
   errandCard: { padding: SPACE.md, alignItems: 'flex-end', borderColor: COLORS.orange },
+  errandAlertCard: { padding: SPACE.md, alignItems: 'flex-end', borderColor: COLORS.orange, borderWidth: 2 },
+  errandAlertHead: { flexDirection: 'row', alignItems: 'center', gap: 6, width: '100%' },
   errandButtons: { flexDirection: 'row', gap: SPACE.sm, marginTop: SPACE.sm, width: '100%' },
   errandYes: { flex: 1, backgroundColor: COLORS.primary, borderRadius: RADIUS.md, paddingVertical: 11, alignItems: 'center' },
   errandNo: { flex: 1, backgroundColor: COLORS.raised, borderWidth: 1, borderColor: COLORS.line, borderRadius: RADIUS.md, paddingVertical: 11, alignItems: 'center' },

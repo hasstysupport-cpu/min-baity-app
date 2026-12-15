@@ -4,10 +4,16 @@
 // standing in the street with his phone: a high average over enough rides. One
 // five-star ride must never make a best driver, and a driver nobody has rated
 // yet is not one either.
+//
+// The bar was twenty ratings at 4.6. Twenty is not a recognition, it is a wall:
+// no driver in this town reaches twenty ratings in his first month, so the badge
+// existed and nobody could ever see it, and the demo could not show it at all.
+// Five ratings at 4.5 is a driver's first good week: still impossible on one
+// lucky ride, and the weekly award stays the higher honour above it.
 
 export const TOP_DRIVER = {
-  minRating: 4.6,
-  minRatings: 20,
+  minRating: 4.5,
+  minRatings: 5,
 };
 
 // The ride list and the driver page both read this, so the badge and the lift
