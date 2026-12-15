@@ -2918,6 +2918,102 @@ function errandPass() {
   note('--- errand done ---');
 }
 
+// 6. The errand alert. The customer adds an errand while the driver is already
+//    on the way. Before this the only place it existed was inside the trip
+//    screen, so a driver sitting on his home screen, or with the phone in his
+//    pocket, never learned about it. The screen must say so where he is, and the
+//    phone must raise a notification.
+function errandAlertPass() {
+  note('--- the errand alert: does it reach the driver where he is ---');
+  const show = (name) => {
+    const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
+    shot(name);
+    note(`${name}: ${texts.slice(0, 10).join(' | ') || 'no text nodes'}`);
+    if (!alive()) note(`${name}: APP PROCESS GONE`);
+    return texts;
+  };
+  if (!SB_URL || !SB_KEY) {
+    note('alert: no Supabase credentials in this job');
+    return;
+  }
+  // The emulator never taps the permission dialog, so the notification
+  // permission is granted here. The app still asks its own way on a real phone.
+  adb(['shell', 'pm', 'grant', 'app.minbaity.demo', 'android.permission.POST_NOTIFICATIONS'], { allowFail: true });
+
+  const rider = apiSignIn(NEG_CUSTOMER);
+  const driver = apiSignIn(NEG_DRIVER_A);
+  if (!rider || !driver) {
+    note('alert: a sign-in through the API failed');
+    return;
+  }
+  const providers = rest(`/rest/v1/providers?select=id,name&phone=eq.${NEG_DRIVER_A}`, { token: rider.token });
+  const provider = Array.isArray(providers) ? providers[0] : null;
+  if (!provider) {
+    note('alert: the driver has no provider row');
+    return;
+  }
+  rest('/rest/v1/rides', {
+    method: 'POST',
+    token: rider.token,
+    body: {
+      customer_id: rider.userId,
+      driver_id: provider.id,
+      vehicle: 'tuktuk',
+      pickup_lat: 31.2049412,
+      pickup_lng: 30.5487811,
+      pickup_text: 'مدينة فوه',
+      drop_lat: 31.225,
+      drop_lng: 30.613,
+      drop_text: 'أبو دراز',
+      offered_price: 15,
+      status: 'accepted',
+    },
+  });
+  const rows = rest(
+    `/rest/v1/rides?select=id&customer_id=eq.${rider.userId}&driver_id=eq.${provider.id}&status=eq.accepted&order=created_at.desc&limit=1`,
+    { token: rider.token },
+  );
+  const rideId = Array.isArray(rows) && rows[0] ? rows[0].id : null;
+  if (!rideId) {
+    note('alert: the ride was not created');
+    return;
+  }
+  note(`alert: ride ${rideId} accepted by ${provider.name}, no errand on it yet`);
+
+  // 1. He is on the trip screen when the customer asks.
+  freshLogin(NEG_DRIVER_A, 'flash123', 'alert driver');
+  deepLink(`driver/trip/${rideId}`, 'alert-driver-trip');
+  sleep(11000);
+  show('ea0-trip-before-the-ask');
+  rest(`/rest/v1/rides?id=eq.${rideId}`, {
+    method: 'PATCH',
+    token: rider.token,
+    body: { errand_text: 'هات معايا عيش من الفرن', errand_fee: 5 },
+  });
+  note('alert: the customer asked while the trip screen was open');
+  sleep(8000);
+  show('ea1-trip-alert-card');
+  adb(['shell', 'cmd', 'statusbar', 'expand-notifications'], { allowFail: true });
+  sleep(3500);
+  show('ea2-notification-shade');
+  adb(['shell', 'cmd', 'statusbar', 'collapse'], { allowFail: true });
+  sleep(2000);
+
+  // 2. He is on his home screen, not the trip, when the next one lands.
+  deepLink('driver', 'alert-driver-home');
+  sleep(9000);
+  show('ea3-home-before-the-ask');
+  rest(`/rest/v1/rides?id=eq.${rideId}`, {
+    method: 'PATCH',
+    token: rider.token,
+    body: { errand_text: 'هات معايا فطار من عند الحاجة أم سمير', errand_fee: 7 },
+  });
+  note('alert: the customer asked again while the driver home was open');
+  sleep(8000);
+  show('ea4-home-alert-card');
+  note('--- errand alert done ---');
+}
+
 // 5. The card the customer is looking at when the stars go in. The defect was
 //    that card still reading «سواق جديد» in the same second the rating landed,
 //    so the frame has to be the same screen before and after.
@@ -3872,6 +3968,8 @@ function main() {
       supportTicketPass();
     } else if (STAGE === 'errand') {
       errandPass();
+    } else if (STAGE === 'errandalert') {
+      errandAlertPass();
     } else if (STAGE === 'award') {
       weekAwardPass();
     } else if (STAGE === 'crashprobe') {
