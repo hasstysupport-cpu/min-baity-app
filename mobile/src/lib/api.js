@@ -949,7 +949,10 @@ export function getDriverActiveRide(providerId) {
   return run(
     supabase
       .from('rides')
-      .select('id, status, vehicle, pickup_lat, pickup_lng, pickup_text, drop_lat, drop_lng, drop_text, offered_price, final_price, customer_id, created_at')
+      // The errand columns are here because the driver home has to show an
+      // errand the customer adds mid-trip. Without them the home could not see
+      // one at all, and the request sat there until he opened the trip.
+      .select('id, status, vehicle, pickup_lat, pickup_lng, pickup_text, drop_lat, drop_lng, drop_text, offered_price, final_price, customer_id, created_at, errand_text, errand_fee, errand_status')
       .eq('driver_id', providerId)
       .in('status', ['accepted', 'arriving', 'started'])
       .order('created_at', { ascending: false })
