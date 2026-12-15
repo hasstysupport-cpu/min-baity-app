@@ -2918,6 +2918,94 @@ function errandPass() {
   note('--- errand done ---');
 }
 
+// 8. The driver's whole trip, start to finish, on one ride: accept, arrive,
+//    start, finish, and the screen he lands on after. Frames at every step,
+//    because "rough to someone using it for the first time" is only visible on
+//    the screens he actually sees.
+function tripPass() {
+  note('--- the driver trip, step by step ---');
+  const show = (name) => {
+    const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
+    shot(name);
+    note(`${name}: ${texts.slice(0, 10).join(' | ') || 'no text nodes'}`);
+    if (!alive()) note(`${name}: APP PROCESS GONE`);
+    return texts;
+  };
+  if (!SB_URL || !SB_KEY) {
+    note('trip: no Supabase credentials in this job');
+    return;
+  }
+  const rider = apiSignIn(NEG_CUSTOMER);
+  const driver = apiSignIn(NEG_DRIVER_A);
+  if (!rider || !driver) {
+    note('trip: a sign-in through the API failed');
+    return;
+  }
+  const providers = rest(`/rest/v1/providers?select=id,name&phone=eq.${NEG_DRIVER_A}`, { token: rider.token });
+  const provider = Array.isArray(providers) ? providers[0] : null;
+  if (!provider) {
+    note('trip: the driver has no provider row');
+    return;
+  }
+  rest('/rest/v1/rides', {
+    method: 'POST',
+    token: rider.token,
+    body: {
+      customer_id: rider.userId,
+      driver_id: provider.id,
+      vehicle: 'tuktuk',
+      pickup_lat: 31.2049412,
+      pickup_lng: 30.5487811,
+      pickup_text: 'مدينة فوه',
+      drop_lat: 31.225,
+      drop_lng: 30.613,
+      drop_text: 'أبو دراز',
+      offered_price: 15,
+      final_price: 15,
+      status: 'accepted',
+    },
+  });
+  const rows = rest(
+    `/rest/v1/rides?select=id&customer_id=eq.${rider.userId}&driver_id=eq.${provider.id}&status=eq.accepted&order=created_at.desc&limit=1`,
+    { token: rider.token },
+  );
+  const rideId = Array.isArray(rows) && rows[0] ? rows[0].id : null;
+  if (!rideId) {
+    note('trip: the ride was not created');
+    return;
+  }
+  note(`trip: ride ${rideId} with ${provider.name}`);
+
+  freshLogin(NEG_DRIVER_A, 'flash123', 'trip driver');
+  deepLink(`driver/trip/${rideId}`, 'trip-accepted-screen');
+  sleep(11000);
+  show('tp1-accepted');
+  const steps = [
+    { tap: 'وصلت للعميل', shot: 'tp2-arriving' },
+    { tap: 'بدأت المشوار', shot: 'tp3-started' },
+    { tap: 'خلصت المشوار', shot: 'tp4-after-finish' },
+  ];
+  for (const step of steps) {
+    if (!tapText(step.tap, { label: `trip-${step.shot}`, optional: true })) {
+      note(`trip: the button «${step.tap}» was not found`);
+      break;
+    }
+    sleep(7000);
+    show(step.shot);
+  }
+  const row = rest(`/rest/v1/rides?select=status,final_price,completed_at&id=eq.${rideId}`, { token: driver.token });
+  note(`trip: the row after the last tap ${JSON.stringify(row)}`);
+
+  // What the customer is left with: the finished ride and its rating prompt.
+  freshLogin(NEG_CUSTOMER, 'flash123', 'trip customer');
+  deepLink(`ride/${rideId}`, 'trip-customer-finished');
+  sleep(10000);
+  adb(['shell', 'input', 'swipe', '195', '650', '195', '400', '300'], { allowFail: true });
+  sleep(1500);
+  show('tp5-customer-finished');
+  note('--- driver trip done ---');
+}
+
 // 7. The best-driver badge. The bar was twenty ratings, which no driver in the
 //    demo could reach, so the badge existed and nobody could see it. The frame
 //    has to be the same driver page before and after he reaches the new bar.
@@ -4063,6 +4151,8 @@ function main() {
       errandAlertPass();
     } else if (STAGE === 'badge') {
       badgePass();
+    } else if (STAGE === 'trip') {
+      tripPass();
     } else if (STAGE === 'award') {
       weekAwardPass();
     } else if (STAGE === 'crashprobe') {
