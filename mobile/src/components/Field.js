@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
 import { COLORS, FONTS, RADIUS, SPACE } from '../lib/constants';
+import { normalizeDigits } from '../lib/rideUi';
 import { Txt } from './ui';
 
 // One field, one shape. The label sits above the box in the muted ink so the
@@ -30,17 +31,21 @@ export default function Field({
     <View style={[{ marginBottom: SPACE.lg }, style]}>
       {label || labelAction ? (
         <View style={styles.labelRow}>
-          {labelAction}
           {label ? (
             <Txt variant="meta" weight="semi" color={COLORS.muted}>
               {label}
             </Txt>
           ) : null}
+          {labelAction}
         </View>
       ) : null}
       <TextInput
         value={value}
-        onChangeText={onChangeText}
+        accessibilityLabel={label || placeholder}
+        accessibilityHint={error || hint}
+        onChangeText={['phone-pad', 'number-pad', 'numeric'].includes(keyboardType)
+          ? (text) => onChangeText?.(normalizeDigits(text))
+          : onChangeText}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         placeholder={placeholder}
@@ -63,7 +68,7 @@ export default function Field({
           {error}
         </Txt>
       ) : hint ? (
-        <Txt variant="caption" color={COLORS.faint} style={{ marginTop: SPACE.xs }}>
+        <Txt variant="meta" color={COLORS.muted} style={{ marginTop: SPACE.xs }}>
           {hint}
         </Txt>
       ) : null}

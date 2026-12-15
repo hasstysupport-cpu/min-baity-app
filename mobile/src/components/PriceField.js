@@ -7,6 +7,7 @@
 
 import { View, TextInput, StyleSheet } from 'react-native';
 
+import { normalizeDigits } from '../lib/rideUi';
 import { Txt } from './ui';
 import { COLORS, RADIUS, SPACE } from '../lib/constants';
 
@@ -38,7 +39,7 @@ export default function PriceField({
           // agreed to 1185. Tapping now selects the whole value, so what the
           // driver types is what he gets.
           selectTextOnFocus
-          onChangeText={(text) => onChangeText?.(String(text).replace(/[^0-9]/g, '').slice(0, 4))}
+          onChangeText={(text) => onChangeText?.(normalizeDigits(text).replace(/[^0-9]/g, '').slice(0, 4))}
           keyboardType="number-pad"
           placeholder={placeholder}
           placeholderTextColor={COLORS.faint}
@@ -51,7 +52,7 @@ export default function PriceField({
         </Txt>
       </View>
       {hint ? (
-        <Txt variant="caption" color={COLORS.muted} style={{ marginTop: SPACE.sm }}>
+        <Txt variant="meta" color={COLORS.muted} style={{ marginTop: SPACE.sm }}>
           {hint}
         </Txt>
       ) : null}
@@ -70,6 +71,7 @@ const styles = StyleSheet.create({
   labelRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     marginBottom: SPACE.sm,
   },

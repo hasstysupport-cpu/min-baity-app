@@ -65,7 +65,8 @@ export default function Screen({
       {header}
       {scroll ? (
         <ScrollView
-          contentContainerStyle={[styles.scrollContent, footer ? styles.scrollWithFooter : null]}
+          contentContainerStyle={[styles.scrollContent, footer ? styles.scrollWithFooter : { paddingBottom: SPACE.xxl + insets.bottom }]}
+          automaticallyAdjustKeyboardInsets
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
           refreshControl={
@@ -94,8 +95,8 @@ const styles = StyleSheet.create({
   leading: { marginEnd: SPACE.md },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md },
   backButton: {
-    width: 38,
-    height: 38,
+    width: 46,
+    height: 46,
     borderRadius: RADIUS.sm,
     backgroundColor: COLORS.card,
     borderWidth: 1,

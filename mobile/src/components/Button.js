@@ -39,7 +39,7 @@ export default function Button({
       accessibilityState={{ disabled: isDisabled, busy: loading }}
       style={({ pressed }) => [
         styles.base,
-        { backgroundColor: bg, borderColor: border, minHeight: box.height, borderRadius: box.radius, paddingHorizontal: box.paddingX },
+        { backgroundColor: bg, borderColor: border, minHeight: Math.max(46, box.height), paddingVertical: SPACE.sm, borderRadius: box.radius, paddingHorizontal: box.paddingX },
         isDisabled ? styles.disabled : pressed ? styles.pressed : null,
         style,
       ]}
@@ -49,7 +49,7 @@ export default function Button({
       ) : (
         <View style={styles.content}>
           {icon ? <Icon name={icon} size={size === 'sm' ? ICON.sm : ICON.md} color={fg} /> : null}
-          <Txt variant={size === 'sm' ? 'micro' : 'button'} align="center" style={{ color: fg }}>
+          <Txt variant={size === 'sm' ? 'meta' : 'button'} align="center" style={{ color: fg, flexShrink: 1 }}>
             {label}
           </Txt>
         </View>
@@ -64,7 +64,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  content: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm },
+  content: { maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: SPACE.sm },
   pressed: { opacity: 0.85 },
   disabled: { opacity: 0.5 },
 });
