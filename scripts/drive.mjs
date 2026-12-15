@@ -3012,6 +3012,11 @@ function customerTwoPass() {
   // 3. Support from his own screen, about this ride.
   deepLink(`ride/${rideId}`, 'customer-support-ride');
   sleep(9000);
+  // The link sits under the trip card, below the fold: the walk has to reach it
+  // before it can tap it. Without this the frame was of the map and the note
+  // said the link was missing, which was the walk's fault, not the screen's.
+  scrollTo('كلّمنا');
+  sleep(1200);
   if (tapText('كلّمنا', { label: 'customer-open-support', optional: true })) {
     sleep(6000);
     show('cv7-support-form');
@@ -3041,7 +3046,7 @@ function customerTwoPass() {
   if (errandRide) {
     deepLink(`ride/${errandRide}`, 'customer-errand-ride');
     sleep(9000);
-    adb(['shell', 'input', 'swipe', '195', '650', '195', '380', '300'], { allowFail: true });
+    scrollTo('محتاج حاجة في السكة');
     sleep(1500);
     show('cv11-errand-form');
     rest(`/rest/v1/rides?id=eq.${errandRide}`, {
@@ -3050,6 +3055,8 @@ function customerTwoPass() {
       body: { errand_text: 'هات معايا عيش من الفرن', errand_fee: 5 },
     });
     sleep(6000);
+    scrollTo('محتاج حاجة في السكة');
+    sleep(1200);
     show('cv12-errand-waiting');
     rest(`/rest/v1/rides?id=eq.${errandRide}`, {
       method: 'PATCH',
@@ -3057,6 +3064,8 @@ function customerTwoPass() {
       body: { errand_status: 'accepted', errand_answered_at: new Date().toISOString() },
     });
     sleep(6000);
+    scrollTo('محتاج حاجة في السكة');
+    sleep(1200);
     show('cv13-errand-answered');
     const answered = rest(`/rest/v1/rides?select=errand_status&id=eq.${errandRide}`, { token: rider.token });
     note(`customer2: the errand row ${JSON.stringify(answered)}`);
