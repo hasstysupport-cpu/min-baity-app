@@ -23,3 +23,9 @@ test('a request needs an explicit pickup and a distinct destination in either or
   assert.equal(bookingStep(pickup, { ...pickup }), 'same');
   assert.equal(bookingStep(pickup, drop), 'ready');
 });
+
+test('booking and routing agree when the destination pin is next to the pickup', () => {
+  const pickup = { lat: 31, lng: 30 };
+  assert.equal(bookingStep(pickup, { ...pickup, lat: 31.00001 }), 'same');
+  assert.equal(bookingStep(pickup, { ...pickup, lat: 31.0002 }), 'ready');
+});

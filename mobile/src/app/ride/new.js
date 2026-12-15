@@ -27,22 +27,10 @@ import { describePoint, searchPlaces } from '../../lib/geocode';
 import { useAuth } from '../../lib/auth';
 import { COLORS, ELEVATION, FUWWAH, RADIUS, SPACE, VEHICLES } from '../../lib/constants';
 import { matchesArabic, money } from '../../lib/format';
-import { fetchRoute, formatDistance, formatDuration } from '../../lib/route';
+import { fetchRoute, formatDistance, formatDuration, metresBetween } from '../../lib/route';
 import { useNearbyDrivers } from '../../lib/useNearbyDrivers';
 
 const ELEV = ELEVATION.e2;
-
-// Flat distance between two points, in metres. Good enough to say how far the
-// nearest captain is without another network call.
-function metresBetween(a, b) {
-  const R = 6371000;
-  const toRad = (deg) => (deg * Math.PI) / 180;
-  const dLat = toRad(b.lat - a.lat);
-  const dLng = toRad(b.lng - a.lng);
-  const lat = toRad((a.lat + b.lat) / 2);
-  const x = dLng * Math.cos(lat);
-  return Math.sqrt(dLat * dLat + x * x) * R;
-}
 
 export default function NewRideScreen() {
   const router = useRouter();
@@ -400,7 +388,7 @@ export default function NewRideScreen() {
           {tripLine || step === 'same' ? (
             <View style={styles.tripSummary}>
               <Txt variant="meta" color={step === 'same' ? COLORS.orange : COLORS.muted} style={{ flex: 1 }}>
-                {step === 'same' ? 'مكان الركوب والوصول واحد. اختار مكان مختلف.' : tripLine}
+                {step === 'same' ? 'المكانين قريبين جدًا. اختار مكان وصول أبعد.' : tripLine}
               </Txt>
             </View>
           ) : null}
