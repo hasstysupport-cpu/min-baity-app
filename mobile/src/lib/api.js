@@ -1030,7 +1030,9 @@ export function getMyOffers(driverId) {
 // One ride at a time. Without this a driver could accept a second request
 // while he was still on his way to the first, and his home screen only ever
 // shows one active trip, so the other one disappeared from his view.
-export async function acceptRideAsDriver(rideId, providerId, price) {
+export async function acceptRideAsDriver(ride, providerId) {
+  const { id: rideId, offered_price: price } = ride;
+  if (!(Number(price) > 0)) throw new Error('مفيش سعر من العميل. ابعت عرضك الأول.');
   const active = await run(
     supabase
       .from('rides')
@@ -1048,6 +1050,7 @@ export async function acceptRideAsDriver(rideId, providerId, price) {
     supabase
       .from('rides')
       .update({ status: 'accepted', driver_id: providerId, final_price: price })
+      .eq('offered_price', price)
       .eq('id', rideId)
       .eq('status', 'requested')
       .select()

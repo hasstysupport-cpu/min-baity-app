@@ -34,7 +34,8 @@ import {
   putDriverLocation,
 } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { COLORS, FUWWAH, RADIUS, SPACE } from '../../lib/constants';
+import { normalizeDigits } from '../../lib/rideUi';
+import { COLORS, RADIUS, SPACE } from '../../lib/constants';
 import { realtimeChannel, supabase } from '../../lib/supabase';
 import { alertNow, askToBeAlerted } from '../../lib/alerts';
 import { haversineKm, shortId } from '../../lib/format';
@@ -42,8 +43,8 @@ import { haversineKm, shortId } from '../../lib/format';
 const LOGO = require('../../../assets/images/logo.png');
 
 const TRIP_LABEL = {
-  accepted: 'جاي للعميل',
-  arriving: 'واصل عند العميل',
+  accepted: 'في الطريق للعميل',
+  arriving: 'مستني العميل يركب',
   started: 'في المشوار',
 };
 
@@ -311,9 +312,9 @@ export default function DriverHome() {
     setBusyId(ride.id);
     setError('');
     try {
-      const accepted = await acceptRideAsDriver(ride.id, provider.id, ride.offered_price);
+      const accepted = await acceptRideAsDriver(ride, provider.id);
       if (!accepted) {
-        setError('حد تاني سبقك على المشوار ده');
+        setError('الطلب اتغيّر أو مبقاش متاح. راجع التفاصيل تاني.');
         await load();
         return;
       }
@@ -345,8 +346,6 @@ export default function DriverHome() {
       setBusyId(null);
     }
   };
-
-  const anchor = myPoint || FUWWAH;
 
   if (loading) {
     return (
@@ -381,10 +380,10 @@ export default function DriverHome() {
 
   return (
     <View style={styles.root}>
-      <ScrollView contentContainerStyle={{ paddingBottom: SPACE.xxl }} showsVerticalScrollIndicator={false}>
+      <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: SPACE.xxl }} showsVerticalScrollIndicator={false}>
         <View style={[styles.header, { paddingTop: insets.top + SPACE.sm }]}>
           <Image source={LOGO} style={styles.logo} resizeMode="contain" />
-          <View style={{ flex: 1, alignItems: 'flex-end' }}>
+          <View style={{ flex: 1 }}>
             <Txt size={12} color={COLORS.muted}>
               وضع السواق
             </Txt>
@@ -394,210 +393,36 @@ export default function DriverHome() {
           </View>
         </View>
 
-        {/* The one action on this screen, and the biggest thing on it. It used
-            to be a switch in the corner of a card, which is where a driver who
-            has just been approved never looks. */}
-        <View style={[styles.card, styles.onlineCard, online && styles.onlineCardOn]}>
-          <View style={styles.onlineHead}>
-            <View style={[styles.statusDot, { backgroundColor: online ? COLORS.ok : COLORS.faint }]} />
-            <Txt
-              variant="subheading"
-              color={online ? COLORS.ink : COLORS.muted}
-              style={{ flex: 1 }}
-            >
-              {!approved ? 'حسابك مستني تفعيل' : online ? 'شغال — بنستقبل طلباتك' : 'قافل دلوقتي'}
-            </Txt>
-          </View>
-          <Txt variant="caption" color={COLORS.muted} style={{ marginTop: SPACE.xs }}>
-            {!approved
-              ? 'الإدارة بتفعّل حسابك، وبعدها تفتح الاستقبال من هنا'
-              : connecting
-                ? 'بنجهّز موقعك، استنى ثانية'
-                : online
-                  ? myPoint
-                    ? 'موقعك بيتبعت للعملاء وأقرب السواقين'
-                    : 'بنجهّز موقعك'
-                  : 'افتح الاستقبال علشان توصلك الطلبات'}
-          </Txt>
-          <Button
-            label={connecting ? 'بنجهّز موقعك...' : online ? 'اقفل الاستقبال' : 'افتح الاستقبال'}
-            variant={online ? 'secondary' : 'primary'}
-            size="lg"
-            onPress={() => (online ? goOffline() : goOnline())}
-            disabled={!approved || connecting}
-            style={{ marginTop: SPACE.md }}
-          />
-          {/* A driver who taps and sees nothing for ten seconds decides the app
-              is broken. The pending state is on the button from the first tap,
-              and a fix that never comes ends in this line, not in silence. */}
-          {error && !online && !connecting ? (
-            <Button
-              label="جرّب تاني"
-              variant="secondary"
-              size="sm"
-              onPress={goOnline}
-              style={{ marginTop: SPACE.sm }}
-            />
-          ) : null}
-        </View>
-
-        {error ? (
-          <View style={{ paddingHorizontal: SPACE.lg, marginTop: SPACE.md }}>
-            <ErrorNote message={error} onRetry={load} />
-          </View>
-        ) : null}
-
-        {/* incoming */}
-        <SectionHead
-          title="طلبات جديدة"
-          action={openRides.length ? `${openRides.length} طلب` : undefined}
-          style={{ paddingHorizontal: SPACE.lg, marginTop: SPACE.xl }}
-        />
-
-        {openRides.length === 0 ? (
-          <View style={[styles.card, { marginHorizontal: SPACE.lg }]}>
-            <Txt variant="bodyStrong">مفيش طلبات دلوقتي</Txt>
-            <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 4 }}>
-              {online ? 'أول ما طلب ييجي هيظهر هنا على طول' : 'افتح الاستقبال علشان توصلك الطلبات'}
-            </Txt>
-          </View>
-        ) : (
-          <View style={{ gap: SPACE.sm, paddingHorizontal: SPACE.lg }}>
-            {openRides.map((ride) => {
-              const metres = haversineKm(anchor, { lat: ride.pickup_lat, lng: ride.pickup_lng }) * 1000;
-              const suggested = Number(ride.offered_price) || 0;
-              const mine = myOffers[ride.id];
-              return (
-                <Pressable
-                  key={ride.id}
-                  style={styles.card}
-                  onPress={() => router.push(`/driver/request/${ride.id}`)}
-                  accessibilityLabel={`افتح الطلب ${shortId(ride.id)}`}
-                >
-                  <View style={styles.requestTop}>
-                    <View style={{ flex: 1, alignItems: 'flex-end' }}>
-                      <Txt variant="bodyStrong" numberOfLines={1}>
-                        {ride.pickup_text || 'الاستلام'}
-                      </Txt>
-                      <Txt variant="caption" color={COLORS.muted} numberOfLines={1} style={{ marginTop: 2 }}>
-                        ← {ride.drop_text || 'الوصول'}
-                      </Txt>
-                      <Txt variant="caption" color={COLORS.faint} style={{ marginTop: 2, writingDirection: 'ltr' }}>
-                        #{shortId(ride.id)}
-                      </Txt>
-                    </View>
-                  </View>
-
-                  <View style={styles.requestMeta}>
-                    <Icon name="navigate" size={12} color={COLORS.orange} />
-                    <Txt variant="micro" color={COLORS.muted}>
-                      {distanceText(metres)}
-                    </Txt>
-                  </View>
-
-                  {/* The customer's own number, when he named one. It is his,
-                      not a fare the app worked out. */}
-                  {suggested > 0 ? (
-                    <View style={styles.suggestedRow}>
-                      <Pressable
-                        onPress={() => accept(ride)}
-                        disabled={busyId === ride.id}
-                        style={[styles.acceptSmall, busyId === ride.id && { opacity: 0.6 }]}
-                        accessibilityLabel="اقبل سعر الزبون"
-                      >
-                        <Txt variant="micro" color={COLORS.onPrimary}>
-                          اقبل سعره
-                        </Txt>
-                      </Pressable>
-                      <Txt variant="micro" color={COLORS.muted} style={{ flex: 1 }}>
-                        الزبون عارض
-                      </Txt>
-                      <Txt variant="price" color={COLORS.ink}>
-                        {suggested}
-                      </Txt>
-                      <Txt variant="caption" color={COLORS.muted} style={{ marginRight: 3 }}>
-                        ج.م
-                      </Txt>
-                    </View>
-                  ) : null}
-
-                  <Txt variant="micro" color={COLORS.muted} style={{ marginTop: SPACE.sm, marginBottom: 4 }}>
-                    سعرك انت (ج.م)
-                  </Txt>
-                  <View style={styles.offerRow}>
-                    <Pressable
-                      onPress={() => offer(ride)}
-                      disabled={busyId === ride.id}
-                      style={[styles.acceptBtn, busyId === ride.id && { opacity: 0.6 }]}
-                      accessibilityLabel="ابعت سعرك"
-                    >
-                      {busyId === ride.id ? (
-                        <ActivityIndicator color={COLORS.onPrimary} />
-                      ) : (
-                        <Txt variant="micro" color={COLORS.onPrimary}>
-                          {mine ? 'عدّل سعرك' : 'ابعت سعرك'}
-                        </Txt>
-                      )}
-                    </Pressable>
-                    <TextInput
-                      value={drafts[ride.id] ?? (mine ? String(mine) : '')}
-                      onChangeText={(text) =>
-                        setDrafts((current) => ({
-                          ...current,
-                          [ride.id]: text.replace(/[^0-9]/g, '').slice(0, 4),
-                        }))
-                      }
-                      keyboardType="number-pad"
-                      placeholder="0"
-                      placeholderTextColor={COLORS.faint}
-                      style={styles.offerInput}
-                      accessibilityLabel="سعرك انت بالجنيه"
-                    />
-                    <Txt variant="caption" color={COLORS.muted}>ج.م</Txt>
-                  </View>
-
-                  {mine ? (
-                    <Txt variant="caption" color={COLORS.orange} style={{ marginTop: SPACE.xs }}>
-                      عرضك الحالي {mine} ج.م — مستني رد الزبون
-                    </Txt>
-                  ) : null}
-                </Pressable>
-              );
-            })}
-          </View>
-        )}
-        {/* today. Two numbers, and each one says what it is: a count of trips,
-            and the money they made. The label used to leave it open whether the
-            number was a count or a fare. */}
-        <View style={styles.earningsRow}>
-          <View style={[styles.card, styles.earnCard]}>
-            <Txt variant="micro" color={COLORS.muted}>
-              مشاوير خلصتها النهاردة
-            </Txt>
-            <Txt variant="title" style={{ marginTop: SPACE.xs }}>
-              {today.count}
-            </Txt>
-          </View>
-          <View style={[styles.card, styles.earnCard]}>
-            <Txt variant="micro" color={COLORS.muted}>
-              أرباحك النهاردة
-            </Txt>
-            <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4, marginTop: SPACE.xs }}>
-              <Txt variant="price" color={COLORS.orange}>
-                {Math.round(today.total)}
+        {/* the trip he is on */}
+        {activeRide && ['accepted', 'arriving', 'started'].includes(activeRide.status) ? (
+          <Pressable
+            onPress={() => router.push(`/driver/trip/${activeRide.id}`)}
+            accessibilityRole="button"
+            style={[styles.card, styles.priority, styles.activeCard]}
+          >
+            <View style={styles.activeHead}>
+              <View style={styles.liveDot} />
+              <Txt variant="meta" color={COLORS.ok}>
+                كمّل المشوار · {TRIP_LABEL[activeRide.status]}
               </Txt>
-              <Txt variant="caption" color={COLORS.muted} style={{ paddingBottom: 3 }}>
-                ج.م
-              </Txt>
+              <View style={{ flex: 1 }} />
+              <Icon name="arrow-back" size={16} color={COLORS.ink} />
             </View>
-          </View>
-        </View>
+            <Txt variant="bodyStrong" numberOfLines={1} style={{ marginTop: SPACE.sm }}>
+              {activeRide.pickup_text || 'الاستلام'} ← {activeRide.drop_text || 'الوصول'}
+            </Txt>
+            <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 3 }}>
+              {activeRide.final_price ? `المتفق عليه ${activeRide.final_price} ج.م · كاش` : 'راجع تفاصيل السعر'}
+            </Txt>
+          </Pressable>
+        ) : null}
 
         {/* the ride he just finished, said out loud */}
         {finished ? (
           <Pressable
             onPress={() => setFinished(null)}
-            style={[styles.card, styles.finishedCard]}
+            accessibilityRole="button"
+            style={[styles.card, styles.priority, styles.finishedCard]}
             testID="ride-finished"
           >
             <View style={styles.errandAlertHead}>
@@ -622,7 +447,8 @@ export default function DriverHome() {
         {errandAlert ? (
           <Pressable
             onPress={() => router.push(`/driver/trip/${errandAlert.rideId}`)}
-            style={[styles.card, styles.errandAlertCard]}
+            accessibilityRole="button"
+            style={[styles.card, styles.priority, styles.errandAlertCard]}
             testID="home-errand-alert"
           >
             <View style={styles.errandAlertHead}>
@@ -634,34 +460,205 @@ export default function DriverHome() {
             <Txt variant="body" color={COLORS.ink} numberOfLines={2} style={{ marginTop: SPACE.xs }}>
               {errandAlert.text}
             </Txt>
-            <Txt variant="caption" color={COLORS.accent} style={{ marginTop: 2 }}>
+            <Txt variant="caption" color={COLORS.orange} style={{ marginTop: 2 }}>
               وتاخد عليها {errandAlert.fee} ج.م توصيل — افتح المشوار ورد
             </Txt>
           </Pressable>
         ) : null}
 
-        {/* the trip he is on */}
-        {activeRide && ['accepted', 'arriving', 'started'].includes(activeRide.status) ? (
-          <Pressable
-            onPress={() => router.push(`/driver/trip/${activeRide.id}`)}
-            style={[styles.card, styles.activeCard]}
-          >
-            <View style={styles.activeHead}>
-              <View style={styles.liveDot} />
-              <Txt variant="micro" color={COLORS.ok}>
-                {TRIP_LABEL[activeRide.status] || 'مشوار شغال'}
-              </Txt>
-              <View style={{ flex: 1 }} />
-              <Icon name="arrow-back" size={16} color={COLORS.ink} />
-            </View>
-            <Txt variant="bodyStrong" numberOfLines={1} style={{ marginTop: SPACE.sm }}>
-              {activeRide.pickup_text || 'الاستلام'} ← {activeRide.drop_text || 'الوصول'}
+        {/* The one action on this screen, and the biggest thing on it. It used
+            to be a switch in the corner of a card, which is where a driver who
+            has just been approved never looks. */}
+        <View style={[styles.card, styles.onlineCard, online && styles.onlineCardOn]}>
+          <View style={styles.onlineHead}>
+            <View style={[styles.statusDot, { backgroundColor: online ? COLORS.ok : COLORS.faint }]} />
+            <Txt
+              variant="subheading"
+              color={online ? COLORS.ink : COLORS.muted}
+              style={{ flex: 1 }}
+            >
+              {!approved ? 'حسابك مستني تفعيل' : online ? 'استقبال الطلبات شغّال' : 'استقبال الطلبات مقفول'}
             </Txt>
-            <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 3 }}>
-              {activeRide.final_price} ج.م
-            </Txt>
-          </Pressable>
+          </View>
+          <Txt variant="meta" color={COLORS.muted} style={{ marginTop: SPACE.xs }}>
+            {!approved
+              ? 'الإدارة بتفعّل حسابك، وبعدها تفتح الاستقبال من هنا'
+              : connecting
+                ? 'بنجهّز موقعك، استنى ثانية'
+                : online
+                  ? myPoint
+                    ? 'موقعك بيتبعت للعملاء وأقرب السواقين'
+                    : 'بنجهّز موقعك'
+                  : 'افتح الاستقبال علشان توصلك الطلبات'}
+          </Txt>
+          <Button
+            label={connecting ? 'بنجهّز موقعك...' : online ? 'اقفل الاستقبال' : 'افتح الاستقبال'}
+            variant={online ? 'secondary' : 'primary'}
+            size="lg"
+            onPress={() => (online ? goOffline() : goOnline())}
+            disabled={!approved || connecting}
+            style={{ marginTop: SPACE.md }}
+          />
+        </View>
+
+        {error ? (
+          <View style={{ paddingHorizontal: SPACE.lg, marginTop: SPACE.md }}>
+            <ErrorNote message={error} onRetry={() => { setError(''); load(); }} />
+          </View>
         ) : null}
+
+        {/* incoming */}
+        <SectionHead
+          title="طلبات جديدة"
+          action={openRides.length ? `${openRides.length} طلب` : undefined}
+          style={{ paddingHorizontal: SPACE.lg, marginTop: SPACE.xl }}
+        />
+
+        {activeRide && openRides.length ? (
+          <Txt variant="meta" color={COLORS.muted} style={{ marginHorizontal: SPACE.lg, marginBottom: SPACE.sm }}>
+            خلّص مشوارك الحالي الأول عشان تقدر تقبل طلب جديد.
+          </Txt>
+        ) : null}
+        {openRides.length === 0 ? (
+          <View style={[styles.card, { marginHorizontal: SPACE.lg }]}>
+            <Txt variant="bodyStrong">{!approved ? 'في انتظار التفعيل' : online ? 'مفيش طلبات جديدة دلوقتي' : 'الاستقبال مقفول'}</Txt>
+            <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 4 }}>
+              {!approved ? 'بعد التفعيل هتقدر تستقبل طلبات هنا' : online ? 'أول ما طلب ييجي هيظهر هنا على طول' : 'افتح الاستقبال علشان توصلك الطلبات'}
+            </Txt>
+          </View>
+        ) : (
+          <View style={{ gap: SPACE.sm, paddingHorizontal: SPACE.lg }}>
+            {openRides.map((ride) => {
+              const metres = myPoint ? haversineKm(myPoint, { lat: ride.pickup_lat, lng: ride.pickup_lng }) * 1000 : null;
+              const suggested = Number(ride.offered_price) || 0;
+              const mine = myOffers[ride.id];
+              return (
+                <View key={ride.id} style={styles.card}>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => router.push(`/driver/request/${ride.id}`)}
+                    accessibilityLabel={`افتح الطلب ${shortId(ride.id)}`}
+                  >
+                    <View style={styles.requestTop}>
+                      <View style={{ flex: 1 }}>
+                        <Txt variant="bodyStrong" numberOfLines={2}>
+                          {ride.pickup_text || 'الاستلام'}
+                        </Txt>
+                        <Txt variant="caption" color={COLORS.muted} numberOfLines={2} style={{ marginTop: 2 }}>
+                          ← {ride.drop_text || 'الوصول'}
+                        </Txt>
+                        <Txt variant="caption" color={COLORS.faint} style={{ marginTop: 2, writingDirection: 'ltr' }}>
+                          #{shortId(ride.id)}
+                        </Txt>
+                      </View>
+                      <Icon name="chevron-back" size={18} color={COLORS.muted} />
+                    </View>
+                  </Pressable>
+
+                  <View style={styles.requestMeta}>
+                    <Icon name="navigate" size={12} color={COLORS.orange} />
+                    <Txt variant="meta" color={COLORS.muted}>
+                      {distanceText(metres) || 'المسافة هتظهر لما نحدد موقعك'}
+                    </Txt>
+                  </View>
+
+                  {/* The customer's own number, when he named one. It is his,
+                      not a fare the app worked out. */}
+                  {suggested > 0 ? (
+                    <View style={styles.suggestedRow}>
+                      <Pressable
+                        onPress={() => accept(ride)}
+                        disabled={busyId === ride.id}
+                        style={[styles.acceptSmall, busyId === ride.id && { opacity: 0.6 }]}
+                        accessibilityRole="button" accessibilityLabel={`اقبل سعر العميل ${suggested} جنيه`}
+                      >
+                        <Txt variant="meta" color={COLORS.onPrimary}>
+                          اقبل السعر
+                        </Txt>
+                      </Pressable>
+                      <Txt variant="meta" color={COLORS.muted} style={{ flex: 1 }}>
+                        سعر العميل
+                      </Txt>
+                      <Txt variant="price" color={COLORS.ink}>
+                        {suggested}
+                      </Txt>
+                      <Txt variant="caption" color={COLORS.muted} style={{ marginRight: 3 }}>
+                        ج.م
+                      </Txt>
+                    </View>
+                  ) : null}
+
+                  <Txt variant="meta" color={COLORS.muted} style={{ marginTop: SPACE.sm, marginBottom: 4 }}>
+                    {suggested ? 'أو ابعت عرض مختلف (ج.م)' : 'اقترح سعر المشوار (ج.م)'}
+                  </Txt>
+                  <View style={styles.offerRow}>
+                    <Pressable
+                      onPress={() => offer(ride)}
+                      disabled={busyId === ride.id}
+                      style={[styles.acceptBtn, busyId === ride.id && { opacity: 0.6 }]}
+                      accessibilityRole="button" accessibilityLabel="ابعت سعرك"
+                    >
+                      {busyId === ride.id ? (
+                        <ActivityIndicator color={COLORS.onPrimary} />
+                      ) : (
+                        <Txt variant="meta" color={COLORS.onPrimary}>
+                          {mine ? 'عدّل سعرك' : 'ابعت سعرك'}
+                        </Txt>
+                      )}
+                    </Pressable>
+                    <TextInput
+                      value={drafts[ride.id] ?? (mine ? String(mine) : '')}
+                      onChangeText={(text) =>
+                        setDrafts((current) => ({
+                          ...current,
+                          [ride.id]: normalizeDigits(text).replace(/[^0-9]/g, '').slice(0, 4),
+                        }))
+                      }
+                      keyboardType="number-pad"
+                      placeholder="0"
+                      placeholderTextColor={COLORS.faint}
+                      style={styles.offerInput}
+                      accessibilityLabel="سعرك انت بالجنيه"
+                    />
+                    <Txt variant="caption" color={COLORS.muted}>ج.م</Txt>
+                  </View>
+
+                  {mine ? (
+                    <Txt variant="caption" color={COLORS.orange} style={{ marginTop: SPACE.xs }}>
+                      عرضك الحالي {mine} ج.م — مستني رد الزبون
+                    </Txt>
+                  ) : null}
+                </View>
+              );
+            })}
+          </View>
+        )}
+        {/* today. Two numbers, and each one says what it is: a count of trips,
+            and the money they made. The label used to leave it open whether the
+            number was a count or a fare. */}
+        <View style={styles.earningsRow}>
+          <View style={[styles.card, styles.earnCard]}>
+            <Txt variant="meta" color={COLORS.muted}>
+              مشاوير خلصتها النهاردة
+            </Txt>
+            <Txt variant="title" style={{ marginTop: SPACE.xs }}>
+              {today.count}
+            </Txt>
+          </View>
+          <View style={[styles.card, styles.earnCard]}>
+            <Txt variant="meta" color={COLORS.muted}>
+              أرباحك النهاردة
+            </Txt>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4, marginTop: SPACE.xs }}>
+              <Txt variant="price" color={COLORS.orange}>
+                {Math.round(today.total)}
+              </Txt>
+              <Txt variant="caption" color={COLORS.muted} style={{ paddingBottom: 3 }}>
+                ج.م
+              </Txt>
+            </View>
+          </View>
+        </View>
 
       </ScrollView>
     </View>
@@ -701,13 +698,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACE.lg,
     marginTop: SPACE.md,
   },
+  priority: { marginHorizontal: SPACE.lg, marginBottom: SPACE.md },
   finishedCard: { borderColor: COLORS.ok },
   errandAlertCard: { borderColor: COLORS.orange, borderWidth: 2 },
   errandAlertHead: { flexDirection: 'row', alignItems: 'center', gap: 6, width: '100%' },
-  earnCard: { flex: 1, alignItems: 'flex-end' },
+  earnCard: { flex: 1 },
   activeCard: {
-    marginHorizontal: SPACE.lg,
-    marginTop: SPACE.md,
     borderColor: COLORS.okBorder,
   },
   activeHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
@@ -734,7 +730,7 @@ const styles = StyleSheet.create({
   },
   acceptSmall: {
     paddingHorizontal: SPACE.md,
-    height: 32,
+    minHeight: 46,
     borderRadius: RADIUS.sm,
     backgroundColor: COLORS.accent,
     alignItems: 'center',
@@ -749,7 +745,7 @@ const styles = StyleSheet.create({
   offerInput: {
     flex: 1,
     minWidth: 0,
-    height: 40,
+    minHeight: 46,
     borderRadius: RADIUS.sm,
     borderWidth: 1,
     borderColor: COLORS.line,
@@ -762,7 +758,7 @@ const styles = StyleSheet.create({
   acceptBtn: {
     flexShrink: 0,
     paddingHorizontal: SPACE.lg,
-    height: 44,
+    minHeight: 46,
     borderRadius: RADIUS.sm,
     backgroundColor: COLORS.accent,
     alignItems: 'center',

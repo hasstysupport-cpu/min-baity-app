@@ -46,8 +46,8 @@ import { realtimeChannel, supabase } from '../../../lib/supabase';
 
 const NEXT = {
   accepted: { label: 'وصلت للعميل', to: 'arriving', hint: 'اضغط لما تكون عند العميل' },
-  arriving: { label: 'بدأت المشوار', to: 'started', hint: 'اضغط لما العميل يركب' },
-  started: { label: 'خلصت المشوار', to: 'completed', hint: 'اضغط لما توصل' },
+  arriving: { label: 'ابدأ المشوار', to: 'started', hint: 'اضغط لما العميل يركب' },
+  started: { label: 'إنهاء المشوار', to: 'completed', hint: 'اضغط بعد الوصول واستلام الأجرة كاش' },
 };
 
 // Blue while he is on his way to the customer, red once the customer is in the
@@ -306,7 +306,7 @@ export default function DriverTrip() {
   // The map takes the room the cards left empty above the action bar. On a
   // phone in a scooter mount the map and the step he is on are what he looks at,
   // and a band of empty screen between them bought him nothing.
-  const mapHeight = Math.max(200, Math.min(300, Math.round(windowHeight * 0.32)));
+  const mapHeight = Math.max(130, Math.min(260, Math.round(windowHeight * 0.28)));
 
   const markers = [
     { id: 'pickup', lat: ride.pickup_lat, lng: ride.pickup_lng, type: 'pickup', label: ride.pickup_text || 'الاستلام' },
@@ -320,7 +320,14 @@ export default function DriverTrip() {
     ride.customer_pinged_at && Date.now() - new Date(ride.customer_pinged_at).getTime() < 3 * 60 * 1000;
   const step = NEXT[ride.status];
   const stepIndex = STEPS.findIndex((item) => item.key === ride.status);
-  const currentLabel = STEPS[Math.max(0, stepIndex)]?.label || 'المشوار';
+  const currentLabel = ride.status === 'cancelled' ? 'المشوار اتلغى' : STEPS[stepIndex]?.label || 'المشوار';
+  const nextStop = {
+    accepted: `اتجه لـ ${ride.pickup_text || 'مكان الركوب'}`,
+    arriving: `استنى العميل عند ${ride.pickup_text || 'مكان الركوب'}`,
+    started: `اتجه لـ ${ride.drop_text || 'مكان الوصول'}`,
+    completed: 'وصلت بالسلامة',
+    cancelled: 'ارجع للرئيسية عشان تتابع الطلبات',
+  }[ride.status];
 
   // Blue to the customer, red for the trip itself.
   const approachShown = headingToCustomer && approach.points.length > 1;
@@ -339,12 +346,12 @@ export default function DriverTrip() {
         >
           <Icon name="chevron-forward" size={20} color={COLORS.ink} />
         </Pressable>
-        <View style={{ flex: 1, alignItems: 'flex-end' }}>
+        <View style={{ flex: 1 }}>
           <Txt variant="title" numberOfLines={1}>
             {currentLabel}
           </Txt>
-          <Txt variant="meta" color={COLORS.muted} style={{ marginTop: 2 }} numberOfLines={1}>
-            {step ? step.hint : 'المشوار خلص'}
+          <Txt variant="meta" color={COLORS.muted} style={{ marginTop: 2 }} numberOfLines={2}>
+            {nextStop}
           </Txt>
         </View>
       </View>
@@ -478,7 +485,7 @@ export default function DriverTrip() {
               {(customer?.full_name || 'ع').slice(0, 1)}
             </Txt>
           </View>
-          <View style={{ flex: 1, alignItems: 'flex-end' }}>
+          <View style={{ flex: 1 }}>
             <Txt variant="bodyStrong">{customer?.full_name || 'العميل'}</Txt>
             <Txt variant="caption" color={customer?.phone ? COLORS.orange : COLORS.muted} style={{ marginTop: 2 }}>
               {customer?.phone || 'رقمه مش ظاهر لحسابك'}
@@ -583,7 +590,7 @@ export default function DriverTrip() {
         ) : null}
 
         <View style={[styles.card, styles.rowCard]}>
-          <View style={{ flex: 1, alignItems: 'flex-end' }}>
+          <View style={{ flex: 1 }}>
             <Txt variant="caption" color={COLORS.muted}>
               المشوار
             </Txt>
@@ -623,7 +630,7 @@ export default function DriverTrip() {
               </Txt>
             )}
           </Pressable>
-          <Txt variant="caption" color={COLORS.faint} align="center" style={{ marginTop: SPACE.xs }}>
+          <Txt variant="meta" color={COLORS.muted} align="center" style={{ marginTop: SPACE.xs }}>
             {step.hint}
           </Txt>
         </View>
@@ -651,8 +658,8 @@ const styles = StyleSheet.create({
     paddingBottom: SPACE.sm,
   },
   back: {
-    width: 38,
-    height: 38,
+    width: 46,
+    height: 46,
     borderRadius: RADIUS.sm,
     backgroundColor: COLORS.card,
     borderWidth: 1,
