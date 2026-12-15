@@ -2918,6 +2918,101 @@ function errandPass() {
   note('--- errand done ---');
 }
 
+// 10. The customer's first ride, state by state, on the screen he is looking
+//     at: nothing yet, an offer, a driver coming, a driver at the door, the ride
+//     itself, and the end. The states are moved through the app's own API so the
+//     frames are the phone reading real rows.
+function customerPass() {
+  note('--- the customer ride, state by state ---');
+  const show = (name) => {
+    const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
+    shot(name);
+    note(`${name}: ${texts.slice(0, 12).join(' | ') || 'no text nodes'}`);
+    if (!alive()) note(`${name}: APP PROCESS GONE`);
+    return texts;
+  };
+  if (!SB_URL || !SB_KEY) {
+    note('customer: no Supabase credentials in this job');
+    return;
+  }
+  const rider = apiSignIn(NEG_CUSTOMER);
+  const driver = apiSignIn(NEG_DRIVER_A);
+  if (!rider || !driver) {
+    note('customer: a sign-in through the API failed');
+    return;
+  }
+  const providers = rest(`/rest/v1/providers?select=id,name&phone=eq.${NEG_DRIVER_A}`, { token: rider.token });
+  const provider = Array.isArray(providers) ? providers[0] : null;
+  if (!provider) {
+    note('customer: the driver has no provider row');
+    return;
+  }
+  // A request with no driver on it, which is what the customer sees first.
+  rest('/rest/v1/rides', {
+    method: 'POST',
+    token: rider.token,
+    body: {
+      customer_id: rider.userId,
+      vehicle: 'tuktuk',
+      pickup_lat: 31.2049412,
+      pickup_lng: 30.5487811,
+      pickup_text: 'مدينة فوه',
+      drop_lat: 31.225,
+      drop_lng: 30.613,
+      drop_text: 'أبو دراز',
+      offered_price: 12,
+      status: 'requested',
+    },
+  });
+  const rows = rest(
+    `/rest/v1/rides?select=id&customer_id=eq.${rider.userId}&status=eq.requested&order=created_at.desc&limit=1`,
+    { token: rider.token },
+  );
+  const rideId = Array.isArray(rows) && rows[0] ? rows[0].id : null;
+  if (!rideId) {
+    note('customer: the request was not created');
+    return;
+  }
+  note(`customer: ride ${rideId} requested, nobody on it yet`);
+
+  freshLogin(NEG_CUSTOMER, 'flash123', 'customer walk');
+  deepLink(`ride/${rideId}`, 'customer-waiting');
+  sleep(12000);
+  show('cu1-waiting-no-offers');
+
+  // The driver names a price, which is what the customer answers first.
+  rest('/rest/v1/ride_offers', {
+    method: 'POST',
+    token: driver.token,
+    body: { ride_id: rideId, driver_id: provider.id, price: 20 },
+  });
+  sleep(9000);
+  show('cu2-offer-arrived');
+
+  // He takes it, and the customer watches him come.
+  rest(`/rest/v1/rides?id=eq.${rideId}`, {
+    method: 'PATCH',
+    token: rider.token,
+    body: { status: 'accepted', driver_id: provider.id, final_price: 20 },
+  });
+  sleep(9000);
+  show('cu3-driver-accepted');
+  for (const step of [
+    { to: 'arriving', shot: 'cu4-driver-arrived' },
+    { to: 'started', shot: 'cu5-in-the-ride' },
+    { to: 'completed', shot: 'cu6-finished' },
+  ]) {
+    rest(`/rest/v1/rides?id=eq.${rideId}`, {
+      method: 'PATCH',
+      token: driver.token,
+      body: { status: step.to },
+    });
+    sleep(9000);
+    show(step.shot);
+  }
+  note('--- customer ride done ---');
+}
+
 // 9. A driver who already has a ride tries to take a second one. Before, the
 //    app let him, and the second ride then vanished from his home because the
 //    home only ever shows one active trip. The refusal has to be on the screen.
@@ -4231,6 +4326,8 @@ function main() {
       tripPass();
     } else if (STAGE === 'doubleaccept') {
       doubleAcceptPass();
+    } else if (STAGE === 'customer') {
+      customerPass();
     } else if (STAGE === 'award') {
       weekAwardPass();
     } else if (STAGE === 'crashprobe') {
