@@ -2918,6 +2918,97 @@ function errandPass() {
   note('--- errand done ---');
 }
 
+// 7. The best-driver badge. The bar was twenty ratings, which no driver in the
+//    demo could reach, so the badge existed and nobody could see it. The frame
+//    has to be the same driver page before and after he reaches the new bar.
+function badgePass() {
+  note('--- the best-driver badge, before and after the new bar ---');
+  const show = (name) => {
+    const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
+    shot(name);
+    note(`${name}: ${texts.slice(0, 12).join(' | ') || 'no text nodes'}`);
+    if (!alive()) note(`${name}: APP PROCESS GONE`);
+    return texts;
+  };
+  if (!SB_URL || !SB_KEY) {
+    note('badge: no Supabase credentials in this job');
+    return;
+  }
+  const rider = apiSignIn(NEG_CUSTOMER);
+  if (!rider) {
+    note('badge: the customer sign-in through the API failed');
+    return;
+  }
+  const top = rest(
+    '/rest/v1/providers?select=id,name,rating,rating_count&status=eq.approved&order=rating_count.desc&limit=1',
+    { token: rider.token },
+  );
+  const provider = Array.isArray(top) ? top[0] : null;
+  if (!provider) {
+    note('badge: no approved provider to work with');
+    return;
+  }
+  note(`badge: driver ${provider.name} starts at ${provider.rating} from ${provider.rating_count} ratings`);
+
+  freshLogin(NEG_CUSTOMER, 'flash123', 'badge customer');
+  deepLink(`driver/${provider.id}`, 'badge-driver-page-before');
+  sleep(9000);
+  show('bd0-driver-page-before');
+
+  // Ratings only come from finished rides, so the rides are finished rides.
+  let count = Number(provider.rating_count || 0);
+  let made = 0;
+  while (count < 5) {
+    rest('/rest/v1/rides', {
+      method: 'POST',
+      token: rider.token,
+      body: {
+        customer_id: rider.userId,
+        driver_id: provider.id,
+        vehicle: 'tuktuk',
+        pickup_lat: 31.2049412,
+        pickup_lng: 30.5487811,
+        pickup_text: 'مدينة فوه',
+        drop_lat: 31.225,
+        drop_lng: 30.613,
+        drop_text: 'أبو دراز',
+        offered_price: 15,
+        final_price: 15,
+        status: 'completed',
+      },
+    });
+    const last = rest(
+      `/rest/v1/rides?select=id&customer_id=eq.${rider.userId}&driver_id=eq.${provider.id}&status=eq.completed&order=created_at.desc&limit=1`,
+      { token: rider.token },
+    );
+    const rideId = Array.isArray(last) && last[0] ? last[0].id : null;
+    if (!rideId) break;
+    const rated = rest('/rest/v1/ride_ratings', {
+      method: 'POST',
+      token: rider.token,
+      body: { ride_id: rideId, customer_id: rider.userId, driver_id: provider.id, stars: 5 },
+    });
+    if (rated && rated.error) note(`badge: the rating was refused: ${JSON.stringify(rated.error)}`);
+    count += 1;
+    made += 1;
+    if (made > 6) break;
+  }
+  const after = rest(`/rest/v1/providers?select=name,rating,rating_count&id=eq.${provider.id}`, { token: rider.token });
+  note(`badge: after ${made} more ratings the row reads ${JSON.stringify(after)}`);
+
+  // Leave the page and come back: a page that only gets a new parameter keeps
+  // the numbers it already drew.
+  deepLink('', 'badge-home-between');
+  sleep(4000);
+  deepLink(`driver/${provider.id}`, 'badge-driver-page-after');
+  sleep(9000);
+  show('bd1-driver-page-after');
+  adb(['shell', 'input', 'swipe', '195', '620', '195', '380', '300'], { allowFail: true });
+  sleep(1500);
+  show('bd2-driver-page-after-scrolled');
+  note('--- best-driver badge done ---');
+}
+
 // 6. The errand alert. The customer adds an errand while the driver is already
 //    on the way. Before this the only place it existed was inside the trip
 //    screen, so a driver sitting on his home screen, or with the phone in his
@@ -3970,6 +4061,8 @@ function main() {
       errandPass();
     } else if (STAGE === 'errandalert') {
       errandAlertPass();
+    } else if (STAGE === 'badge') {
+      badgePass();
     } else if (STAGE === 'award') {
       weekAwardPass();
     } else if (STAGE === 'crashprobe') {
