@@ -610,7 +610,7 @@ export default function DriverHome() {
               </Txt>
             </View>
             <Txt variant="body" color={COLORS.ink} style={{ marginTop: SPACE.xs }}>
-              {finished.fare ? `${finished.fare} ج.م في حسابك النهاردة` : 'المشوار اتقفل'}
+              {finished.fare ? `+${finished.fare} ج.م على أرباحك النهاردة` : 'المشوار اتقفل'}
             </Txt>
             <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 2 }}>
               العميل هيقيّمك، والتقييم بيوصل على صفحتك على طول
