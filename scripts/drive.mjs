@@ -3012,14 +3012,15 @@ function customerTwoPass() {
   // 3. Support from his own screen, about this ride.
   deepLink(`ride/${rideId}`, 'customer-support-ride');
   sleep(9000);
-  // The link sits under the trip card, below the fold: the walk has to reach it
-  // before it can tap it. Without this the frame was of the map and the note
-  // said the link was missing, which was the walk's fault, not the screen's.
-  scrollTo('كلّمنا');
-  sleep(1200);
+  // The link sits under the driver card, below the fold. One swipe puts it in the
+  // middle of the screen; a node sitting on the bottom edge is not tappable by
+  // its reported bounds, which is why the earlier run said the link was missing.
+  adb(['shell', 'input', 'swipe', '195', '650', '195', '300', '400'], { allowFail: true });
+  sleep(1500);
+  show('cv7-ride-lower');
   if (tapText('كلّمنا', { label: 'customer-open-support', optional: true })) {
     sleep(6000);
-    show('cv7-support-form');
+    show('cv8-support-form');
     tapText('مشكلة في المشوار', { label: 'customer-support-category', optional: true });
     sleep(1200);
     const field = uiNodes().find((node) => node.cls.includes('EditText'));
@@ -3031,13 +3032,15 @@ function customerTwoPass() {
       hideKeyboard();
     } else note('customer2: the support message field was not found');
     sleep(1200);
-    show('cv8-support-typed');
+    show('cv9-support-typed');
     if (tapText('ابعت', { label: 'customer-support-send', optional: true })) {
       sleep(5000);
-      show('cv9-support-sent');
-      adb(['shell', 'input', 'swipe', '195', '700', '195', '300', '300'], { allowFail: true });
+      show('cv10-support-sent');
+      adb(['shell', 'input', 'swipe', '195', '650', '195', '260', '400'], { allowFail: true });
+      sleep(1500);
+      adb(['shell', 'input', 'swipe', '195', '650', '195', '260', '400'], { allowFail: true });
       sleep(2000);
-      show('cv10-my-tickets');
+      show('cv10b-my-tickets');
     } else note('customer2: the send button was not found');
   } else note('customer2: the support link was not on the ride screen');
 
@@ -3046,7 +3049,9 @@ function customerTwoPass() {
   if (errandRide) {
     deepLink(`ride/${errandRide}`, 'customer-errand-ride');
     sleep(9000);
-    scrollTo('محتاج حاجة في السكة');
+    adb(['shell', 'input', 'swipe', '195', '650', '195', '260', '400'], { allowFail: true });
+    sleep(1200);
+    adb(['shell', 'input', 'swipe', '195', '650', '195', '300', '400'], { allowFail: true });
     sleep(1500);
     show('cv11-errand-form');
     rest(`/rest/v1/rides?id=eq.${errandRide}`, {
@@ -3055,8 +3060,8 @@ function customerTwoPass() {
       body: { errand_text: 'هات معايا عيش من الفرن', errand_fee: 5 },
     });
     sleep(6000);
-    scrollTo('محتاج حاجة في السكة');
-    sleep(1200);
+    adb(['shell', 'input', 'swipe', '195', '650', '195', '320', '400'], { allowFail: true });
+    sleep(1500);
     show('cv12-errand-waiting');
     rest(`/rest/v1/rides?id=eq.${errandRide}`, {
       method: 'PATCH',
@@ -3064,8 +3069,8 @@ function customerTwoPass() {
       body: { errand_status: 'accepted', errand_answered_at: new Date().toISOString() },
     });
     sleep(6000);
-    scrollTo('محتاج حاجة في السكة');
-    sleep(1200);
+    adb(['shell', 'input', 'swipe', '195', '650', '195', '320', '400'], { allowFail: true });
+    sleep(1500);
     show('cv13-errand-answered');
     const answered = rest(`/rest/v1/rides?select=errand_status&id=eq.${errandRide}`, { token: rider.token });
     note(`customer2: the errand row ${JSON.stringify(answered)}`);
