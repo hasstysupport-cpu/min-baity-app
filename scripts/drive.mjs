@@ -2539,12 +2539,13 @@ function negotiatePass() {
 const SB_URL = process.env.EXPO_PUBLIC_SUPABASE_URL || '';
 const SB_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || '';
 
-function rest(path, { method = 'GET', token, body } = {}) {
+function rest(path, { method = 'GET', token, body, prefer } = {}) {
   const args = [
     '-s', '-X', method, `${SB_URL}${path}`,
     '-H', `apikey: ${SB_KEY}`,
     '-H', `Authorization: Bearer ${token || SB_KEY}`,
   ];
+  if (prefer) args.push('-H', `Prefer: ${prefer}`);
   if (body) args.push('-H', 'Content-Type: application/json', '--data-binary', JSON.stringify(body));
   const out = execFileSync('curl', args, { encoding: 'utf8' });
   try {
@@ -2916,6 +2917,152 @@ function errandPass() {
   sleep(1500);
   show('err04-customer-answer');
   note('--- errand done ---');
+}
+
+// 11. The customer's four: the car moving on his map, his history, support from
+//     his own screen, and asking the driver for something on the way.
+function customerTwoPass() {
+  note('--- the customer: tracking, history, support, the errand ---');
+  const show = (name) => {
+    const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
+    shot(name);
+    note(`${name}: ${texts.slice(0, 14).join(' | ') || 'no text nodes'}`);
+    if (!alive()) note(`${name}: APP PROCESS GONE`);
+    return texts;
+  };
+  if (!SB_URL || !SB_KEY) {
+    note('customer2: no Supabase credentials in this job');
+    return;
+  }
+  const rider = apiSignIn(NEG_CUSTOMER);
+  const driver = apiSignIn(NEG_DRIVER_A);
+  if (!rider || !driver) {
+    note('customer2: a sign-in through the API failed');
+    return;
+  }
+  const providers = rest(`/rest/v1/providers?select=id,name&phone=eq.${NEG_DRIVER_A}`, { token: rider.token });
+  const provider = Array.isArray(providers) ? providers[0] : null;
+  if (!provider) {
+    note('customer2: the driver has no provider row');
+    return;
+  }
+  const setDriverAt = (lat, lng, heading) =>
+    rest('/rest/v1/driver_locations', {
+      method: 'POST',
+      token: driver.token,
+      body: { driver_id: provider.id, lat, lng, heading: heading ?? null, is_online: true, updated_at: new Date().toISOString() },
+      prefer: 'resolution=merge-duplicates',
+    });
+  const makeRide = (status) => {
+    rest('/rest/v1/rides', {
+      method: 'POST',
+      token: rider.token,
+      body: {
+        customer_id: rider.userId,
+        driver_id: provider.id,
+        vehicle: 'tuktuk',
+        pickup_lat: 31.2049412,
+        pickup_lng: 30.5487811,
+        pickup_text: 'مدينة فوه',
+        drop_lat: 31.225,
+        drop_lng: 30.613,
+        drop_text: 'أبو دراز',
+        offered_price: 15,
+        final_price: 15,
+        status,
+      },
+    });
+    const rows = rest(
+      `/rest/v1/rides?select=id&customer_id=eq.${rider.userId}&driver_id=eq.${provider.id}&status=eq.${status}&order=created_at.desc&limit=1`,
+      { token: rider.token },
+    );
+    return Array.isArray(rows) && rows[0] ? rows[0].id : null;
+  };
+
+  // 1. The car on his map, moved three times.
+  const rideId = makeRide('accepted');
+  if (!rideId) {
+    note('customer2: the ride was not created');
+    return;
+  }
+  setDriverAt(31.1960, 30.5600, 45);
+  freshLogin(NEG_CUSTOMER, 'flash123', 'customer two');
+  deepLink(`ride/${rideId}`, 'customer-tracking-start');
+  sleep(12000);
+  show('cv1-tracking-far');
+  setDriverAt(31.2010, 30.5540, 60);
+  sleep(7000);
+  show('cv2-tracking-closer');
+  setDriverAt(31.2045, 30.5490, 90);
+  sleep(7000);
+  show('cv3-tracking-at-pickup');
+  note(`customer2: driver row now ${JSON.stringify(rest(`/rest/v1/driver_locations?select=lat,lng,updated_at&driver_id=eq.${provider.id}`, { token: driver.token }))}`);
+
+  // 2. His history, after the ride is done.
+  rest(`/rest/v1/rides?id=eq.${rideId}`, { method: 'PATCH', token: driver.token, body: { status: 'completed' } });
+  sleep(6000);
+  show('cv4-finished');
+  deepLink('orders', 'customer-history');
+  sleep(9000);
+  show('cv5-history');
+  tapText('مدينة فوه', { label: 'customer-history-open', optional: true });
+  sleep(6000);
+  show('cv6-history-detail');
+
+  // 3. Support from his own screen, about this ride.
+  deepLink(`ride/${rideId}`, 'customer-support-ride');
+  sleep(9000);
+  if (tapText('كلّمنا', { label: 'customer-open-support', optional: true })) {
+    sleep(6000);
+    show('cv7-support-form');
+    tapText('مشكلة في المشوار', { label: 'customer-support-category', optional: true });
+    sleep(1200);
+    const field = uiNodes().find((node) => node.cls.includes('EditText'));
+    if (field) {
+      adb(['shell', 'input', 'tap', String(field.x), String(field.y)]);
+      sleep(800);
+      adb(['shell', 'input', 'text', 'walk%stest%sticket']);
+      sleep(800);
+      hideKeyboard();
+    } else note('customer2: the support message field was not found');
+    sleep(1200);
+    show('cv8-support-typed');
+    if (tapText('ابعت', { label: 'customer-support-send', optional: true })) {
+      sleep(5000);
+      show('cv9-support-sent');
+      adb(['shell', 'input', 'swipe', '195', '700', '195', '300', '300'], { allowFail: true });
+      sleep(2000);
+      show('cv10-my-tickets');
+    } else note('customer2: the send button was not found');
+  } else note('customer2: the support link was not on the ride screen');
+
+  // 4. The errand, asked from his side.
+  const errandRide = makeRide('accepted');
+  if (errandRide) {
+    deepLink(`ride/${errandRide}`, 'customer-errand-ride');
+    sleep(9000);
+    adb(['shell', 'input', 'swipe', '195', '650', '195', '380', '300'], { allowFail: true });
+    sleep(1500);
+    show('cv11-errand-form');
+    rest(`/rest/v1/rides?id=eq.${errandRide}`, {
+      method: 'PATCH',
+      token: rider.token,
+      body: { errand_text: 'هات معايا عيش من الفرن', errand_fee: 5 },
+    });
+    sleep(6000);
+    show('cv12-errand-waiting');
+    rest(`/rest/v1/rides?id=eq.${errandRide}`, {
+      method: 'PATCH',
+      token: driver.token,
+      body: { errand_status: 'accepted', errand_answered_at: new Date().toISOString() },
+    });
+    sleep(6000);
+    show('cv13-errand-answered');
+    const answered = rest(`/rest/v1/rides?select=errand_status&id=eq.${errandRide}`, { token: rider.token });
+    note(`customer2: the errand row ${JSON.stringify(answered)}`);
+    rest(`/rest/v1/rides?id=eq.${errandRide}`, { method: 'PATCH', token: rider.token, body: { status: 'cancelled' } });
+  }
+  note('--- customer four done ---');
 }
 
 // 10. The customer's first ride, state by state, on the screen he is looking
@@ -4328,6 +4475,8 @@ function main() {
       doubleAcceptPass();
     } else if (STAGE === 'customer') {
       customerPass();
+    } else if (STAGE === 'customer2') {
+      customerTwoPass();
     } else if (STAGE === 'award') {
       weekAwardPass();
     } else if (STAGE === 'crashprobe') {
