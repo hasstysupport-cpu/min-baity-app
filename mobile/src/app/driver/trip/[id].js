@@ -303,9 +303,10 @@ export default function DriverTrip() {
     );
   }
 
-  // Same card height rule as the customer's ride screen, so both screens open
-  // on the same size map instead of two different ones.
-  const mapHeight = Math.max(190, Math.min(240, Math.round(windowHeight * 0.26)));
+  // The map takes the room the cards left empty above the action bar. On a
+  // phone in a scooter mount the map and the step he is on are what he looks at,
+  // and a band of empty screen between them bought him nothing.
+  const mapHeight = Math.max(200, Math.min(300, Math.round(windowHeight * 0.32)));
 
   const markers = [
     { id: 'pickup', lat: ride.pickup_lat, lng: ride.pickup_lng, type: 'pickup', label: ride.pickup_text || 'الاستلام' },
@@ -382,7 +383,7 @@ export default function DriverTrip() {
       <ScrollView
         ref={scrollRef}
         style={{ flex: 1 }}
-        contentContainerStyle={{ padding: SPACE.lg, paddingBottom: SPACE.md }}
+        contentContainerStyle={{ padding: SPACE.lg, paddingBottom: SPACE.md, flexGrow: 1 }}
         showsVerticalScrollIndicator={false}
       >
         {/* the errand that just landed, at the top where he cannot miss it */}
