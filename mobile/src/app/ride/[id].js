@@ -49,7 +49,7 @@ import { COLORS, FONTS, FUWWAH, RADIUS, SPACE, vehicleLabel } from '../../lib/co
 import { DEMO_LINE } from '../../lib/legal';
 import { haversineKm } from '../../lib/format';
 import { realtimeChannel, supabase } from '../../lib/supabase';
-import { fetchRoute, formatDistance, formatDuration } from '../../lib/route';
+import { fetchRoute, formatDistance, formatDuration, minutesWord } from '../../lib/route';
 
 // `short` is what fits under the rail; `label` is the full sentence the status
 // block uses. Five anonymous dashes told the rider nothing about which step he
@@ -83,13 +83,6 @@ const STEPS = [
 function minutesFrom(distance) {
   if (distance.seconds > 0) return Math.max(1, Math.round(distance.seconds / 60));
   return Math.max(1, Math.round(distance.metres / 300) + 1);
-}
-
-function minutesWord(count) {
-  if (count === 1) return 'دقيقة';
-  if (count === 2) return 'دقيقتين';
-  if (count <= 10) return `${count} دقايق`;
-  return `${count} دقيقة`;
 }
 
 export default function RideScreen() {
@@ -671,7 +664,7 @@ export default function RideScreen() {
                             </Txt>
                             <Txt variant="caption" color={COLORS.muted} numberOfLines={1}>
                               {vehicleLabel(offer.providers?.vehicle_type)}
-                              {offer.eta_min ? ` · ${offer.eta_min} دقيقة` : ''}
+                              {offer.eta_min ? ` · ${minutesWord(offer.eta_min)}` : ''}
                               {offer.providers?.rating
                                 ? ` · ${Number(offer.providers.rating).toFixed(1)} نجمة${
                                     offer.providers?.rating_count

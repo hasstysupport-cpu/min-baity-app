@@ -100,8 +100,19 @@ export function formatDistance(meters) {
   return `${(meters / 1000).toFixed(1)} كم`;
 }
 
+// Arabic counts the way people say them: one minute is «دقيقة», two are
+// «دقيقتين», three to ten are «دقايق», and above that the plain «دقيقة». The
+// screen used to say «1 دقيقة» and «5 دقيقة» on every driver card, which reads
+// as a machine talking.
+export function minutesWord(minutes) {
+  const count = Math.max(1, Math.round(minutes));
+  if (count === 1) return 'دقيقة';
+  if (count === 2) return 'دقيقتين';
+  if (count <= 10) return `${count} دقايق`;
+  return `${count} دقيقة`;
+}
+
 export function formatDuration(seconds) {
   if (!seconds) return '';
-  const minutes = Math.max(1, Math.round(seconds / 60));
-  return `${minutes} دقيقة`;
+  return minutesWord(seconds / 60);
 }
