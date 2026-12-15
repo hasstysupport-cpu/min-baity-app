@@ -402,18 +402,18 @@ export default function RideScreen() {
 
   // How far the captain is, in words a person reads rather than parses.
   const arrivalWords = useMemo(() => {
-    if (!enRoute || !captainDistance) return '';
+    if (ride?.status !== 'accepted' || !captainDistance) return '';
     if (captainDistance.metres < 100) return 'السواق جنبك';
     return `يوصل في حوالي ${minutesWord(minutesFrom(captainDistance))}`;
-  }, [enRoute, captainDistance]);
+  }, [ride?.status, captainDistance]);
 
   // The line under the status: the answer to "when". It comes from the car's
   // own distance while the captain is on his way, and from the road route once
   // the trip has started. Nothing here is a promise the app makes up.
   const etaLine = useMemo(() => {
     if (!ride) return '';
-    if (ride.status === 'requested') return 'أول عرض من السواقين بيوصل في حوالي دقيقة';
-    if (ride.status === 'accepted' || ride.status === 'arriving') {
+    if (ride.status === 'requested' || ride.status === 'arriving') return '';
+    if (ride.status === 'accepted') {
       if (captainDistance) {
         // Under a hundred metres a number is worse than a word: "٠ م · دقيقة"
         // reads like a broken screen even when the position is right.
@@ -426,10 +426,10 @@ export default function RideScreen() {
     }
     if (ride.status === 'started') {
       return routeInfo.points.length > 1
-        ? `فاضل ${[formatDistance(routeInfo.distanceM), formatDuration(routeInfo.durationS)]
+        ? `المشوار كله · ${[formatDistance(routeInfo.distanceM), formatDuration(routeInfo.durationS)]
             .filter(Boolean)
             .join(' · ')}`
-        : 'إنت في المشوار دلوقتي';
+        : '';
     }
     return '';
   }, [ride, captainDistance, routeInfo.points.length, routeInfo.distanceM, routeInfo.durationS]);
@@ -513,18 +513,19 @@ export default function RideScreen() {
       ? 'المشوار اتلغى'
       : STEPS[Math.max(0, stepIndex)]?.label || 'المشوار';
   const statusLine = {
-    requested: 'بندور على سواق قريب منك',
-    accepted: 'السواق قبل المشوار وهو في السكة عليك',
-    arriving: 'السواق مستنيك في نقطة الاستلام',
+    requested: offers.length ? 'قارن السعر والتقييم واختار عرض مناسب' : 'طلبك اتسجّل. العروض هتظهر هنا',
+    accepted: 'راجع بيانات السواق ومكان الركوب',
+    arriving: 'قابل السواق عند مكان الركوب',
     started: 'إنت في المشوار دلوقتي',
-    completed: 'وصلت بالسلامة',
-    cancelled: 'المشوار اتلغى',
+    completed: rating ? 'شكرًا لتقييمك' : 'وصلت بالسلامة. قيّم مشوارك',
+    cancelled: 'تقدر تطلب مشوار جديد',
   }[ride.status] || '';
 
   // The map keeps a card's height instead of half the screen: the status and
   // the arrival window are what the rider opens this screen for, and the map
   // answers the next question, not the first one.
-  const mapHeight = Math.max(190, Math.min(240, Math.round(windowHeight * 0.26)));
+  const mapRatio = ride.status === 'requested' && offers.length ? 0.18 : 0.25;
+  const mapHeight = Math.max(120, Math.min(240, Math.round(windowHeight * mapRatio)));
 
   return (
     <View style={styles.root}>
@@ -538,11 +539,11 @@ export default function RideScreen() {
           <Icon name="chevron-forward" size={20} color={COLORS.ink} />
         </Pressable>
 
-        <View style={{ flex: 1, alignItems: 'flex-end' }}>
+        <View style={{ flex: 1 }}>
           <Txt variant="title" numberOfLines={1}>
-            {statusLabel}
+            {ride.status === 'requested' && offers.length ? 'وصلت لك عروض' : statusLabel}
           </Txt>
-          <Txt variant="meta" color={COLORS.muted} style={{ marginTop: 2 }} numberOfLines={1}>
+          <Txt variant="meta" color={COLORS.muted} style={{ marginTop: 2 }}>
             {statusLine}
           </Txt>
         </View>
@@ -589,50 +590,56 @@ export default function RideScreen() {
       <View style={styles.sheet}>
         <ScrollView
           style={{ flex: 1 }}
-          contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingBottom: SPACE.md }}
+          automaticallyAdjustKeyboardInsets
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingBottom: SPACE.md + insets.bottom }}
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.progress}>
-            {STEPS.map((item, index) => (
-              <View
-                key={item.key}
-                style={[
-                  styles.segment,
-                  index < stepIndex && styles.segmentDone,
-                  index === stepIndex && styles.segmentActive,
-                ]}
-              />
-            ))}
-          </View>
-          <View style={styles.progressLabels}>
-            {STEPS.map((item, index) => (
-              <Txt
-                key={item.key}
-                variant="caption"
-                align="center"
-                numberOfLines={1}
-                color={index === stepIndex ? COLORS.orange : index < stepIndex ? COLORS.ink : COLORS.faint}
-                style={{ flex: 1 }}
-              >
-                {item.short}
-              </Txt>
-            ))}
-          </View>
+          {stepIndex >= 0 ? (
+            <>
+              <View style={styles.progress}>
+                {STEPS.map((item, index) => (
+                  <View
+                    key={item.key}
+                    style={[
+                      styles.segment,
+                      index < stepIndex && styles.segmentDone,
+                      index === stepIndex && styles.segmentActive,
+                    ]}
+                  />
+                ))}
+              </View>
+              <View style={styles.progressLabels}>
+                {STEPS.map((item, index) => (
+                  <Txt
+                    key={item.key}
+                    variant="caption"
+                    align="center"
+                    numberOfLines={1}
+                    color={index === stepIndex ? COLORS.orange : index < stepIndex ? COLORS.ink : COLORS.faint}
+                    style={{ flex: 1 }}
+                  >
+                    {item.short}
+                  </Txt>
+                ))}
+              </View>
+            </>
+          ) : null}
 
           {ride.status === 'requested' ? (
             <>
-              <View style={styles.card}>
+              {!offers.length ? <View style={styles.card}>
                 <Txt variant="bodyStrong">
                   {nearbyCount == null
                     ? 'بندوّر على السواقين القريبين منك'
                     : nearbyCount > 0
-                      ? `طلبك اتبعت لـ ${nearbyCount} سواق قريبين منك`
+                      ? `عدد السواقين القريبين منك · ${nearbyCount}`
                       : 'مفيش سواق قريب متاح دلوقتي'}
                 </Txt>
                 <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 4 }}>
-                  الطلب بيوصل لكل السواقين الشغالين حواليك، وأول واحد يقبل بيكسب. بعدها تتفقوا على السعر.
+                  {Number(ride.offered_price) > 0 ? 'لو سواق قبل سعرك، المشوار هيتأكد. ممكن كمان تستقبل عروض مختلفة.' : 'اختار العرض المناسب لتأكيد المشوار. الدفع كاش بعد الوصول.'}
                 </Txt>
-              </View>
+              </View> : null}
               {offers.length > 0 ? (
                 <View style={{ gap: SPACE.sm }}>
                   <View style={styles.offersHead}>
@@ -658,7 +665,7 @@ export default function RideScreen() {
                               ج.م
                             </Txt>
                           </View>
-                          <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                          <View style={{ flex: 1 }}>
                             <Txt variant="bodyStrong" numberOfLines={1}>
                               {offer.providers?.name || 'سواق'}
                             </Txt>
@@ -784,7 +791,7 @@ export default function RideScreen() {
                   <Icon name="person" size={22} color={COLORS.muted} />
                 </View>
               )}
-              <View style={{ flex: 1, alignItems: 'flex-end' }}>
+              <View style={{ flex: 1 }}>
                 <Txt variant="bodyStrong">{ride.providers?.name || 'السواق'}</Txt>
                 {isTopDriver({
                   rating: ride.providers?.rating,
@@ -1117,11 +1124,10 @@ export default function RideScreen() {
 
         {/* An empty footer bar was leaving a strip of nothing under a ride that
             is already under way. It only appears when it has an action. */}
-        {!active || ride.status === 'requested' ? (
+        {!active ? (
           <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, SPACE.md) }]}>
-          {!active ? (
             <Pressable
-              onPress={() => router.replace('/')}
+              onPress={() => router.replace('/ride/new')}
               style={styles.primaryBtn}
               accessibilityRole="button"
             >
@@ -1129,7 +1135,6 @@ export default function RideScreen() {
                 مشوار جديد
               </Txt>
             </Pressable>
-            ) : null}
           </View>
         ) : null}
       </View>
@@ -1187,8 +1192,8 @@ const styles = StyleSheet.create({
     paddingBottom: SPACE.sm,
   },
   back: {
-    width: 38,
-    height: 38,
+    width: 46,
+    height: 46,
     borderRadius: RADIUS.sm,
     backgroundColor: COLORS.card,
     borderWidth: 1,

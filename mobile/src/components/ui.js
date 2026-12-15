@@ -11,7 +11,7 @@ export function Txt({
   children,
   variant,
   size = 14,
-  weight = 'regular',
+  weight,
   color = COLORS.ink,
   align = 'right',
   style,
@@ -19,7 +19,7 @@ export function Txt({
 }) {
   const step = variant ? TYPE[variant] : null;
   const face = step
-    ? { fontFamily: step.fontFamily, fontSize: step.fontSize, lineHeight: step.lineHeight }
+    ? { fontFamily: FONTS[weight] || step.fontFamily, fontSize: step.fontSize, lineHeight: step.lineHeight }
     : { fontFamily: FONTS[weight] || FONTS.regular, fontSize: size };
 
   return (
@@ -54,12 +54,12 @@ export function SectionHead({ title, action, onAction, style }) {
       {action ? (
         onAction ? (
           <Pressable onPress={onAction} hitSlop={10} accessibilityRole="button">
-            <Txt variant="micro" color={COLORS.orange}>
+            <Txt variant="meta" color={COLORS.orange}>
               {action}
             </Txt>
           </Pressable>
         ) : (
-          <Txt variant="micro" color={COLORS.muted}>
+          <Txt variant="meta" color={COLORS.muted}>
             {action}
           </Txt>
         )
@@ -75,7 +75,7 @@ export function StatusPill({ label, color = COLORS.muted }) {
   return (
     <View style={styles.statusPill}>
       <View style={[styles.statusDot, { backgroundColor: color }]} />
-      <Txt variant="micro" color={color}>
+      <Txt variant="meta" color={color}>
         {label}
       </Txt>
     </View>
@@ -94,7 +94,7 @@ export function Chip({ label, tone = 'neutral', icon }) {
   return (
     <View style={[styles.chip, { backgroundColor: bg }]}>
       {icon ? <Icon name={icon} size={12} color={fg} /> : null}
-      <Txt variant="micro" color={fg}>
+      <Txt variant="meta" color={fg}>
         {label}
       </Txt>
     </View>
@@ -124,12 +124,12 @@ export function Stars({ value = 0, count, size = 13 }) {
 export function ErrorNote({ message, onRetry }) {
   if (!message) return null;
   return (
-    <View style={styles.errorNote}>
+    <View style={styles.errorNote} accessibilityRole="alert" accessibilityLiveRegion="polite">
       <Txt variant="meta" color={COLORS.danger} style={{ flex: 1 }}>
         {message}
       </Txt>
       {onRetry ? (
-        <Pressable onPress={onRetry} hitSlop={8}>
+        <Pressable accessibilityRole="button" onPress={onRetry} hitSlop={8}>
           <Txt variant="meta" weight="semi" color={COLORS.danger}>
             جرّب تاني
           </Txt>

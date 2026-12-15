@@ -50,7 +50,7 @@ export default function DriverRequestScreen() {
     try {
       const row = await getRide(id);
       setRide(row || null);
-      if (row?.offered_price) setPrice(String(row.offered_price));
+      setPrice('');
       if (user?.id) {
         const mine = await getMyDriverProvider(user.id).catch(() => null);
         setProvider(mine || null);
@@ -116,9 +116,9 @@ export default function DriverRequestScreen() {
     setBusy(true);
     setError('');
     try {
-      const accepted = await acceptRideAsDriver(ride.id, provider.id, Number(price) || ride.offered_price);
+      const accepted = await acceptRideAsDriver(ride, provider.id);
       if (!accepted) {
-        setError('حد تاني سبقك على المشوار ده');
+        setError('الطلب اتغيّر أو مبقاش متاح. راجع التفاصيل تاني.');
         await load();
         return;
       }
@@ -157,7 +157,7 @@ export default function DriverRequestScreen() {
     }
   };
 
-  const mapHeight = 300;
+  const mapHeight = 208;
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
@@ -172,12 +172,19 @@ export default function DriverRequestScreen() {
         <View style={styles.center}>
           <ActivityIndicator color={COLORS.accent} />
         </View>
+      ) : ride && ride.status !== 'requested' ? (
+        <View style={{ padding: SPACE.lg }}>
+          <Txt variant="bodyStrong">الطلب ده مبقاش متاح</Txt>
+          <Pressable accessibilityRole="button" style={[styles.primaryBtn, { marginTop: SPACE.md }]} onPress={() => router.back()}>
+            <Txt variant="button" color={COLORS.onPrimary}>ارجع للطلبات</Txt>
+          </Pressable>
+        </View>
       ) : !ride ? (
         <View style={{ padding: SPACE.lg }}>
-          <ErrorNote message="الطلب ده مش موجود" />
+          <ErrorNote message={error || "الطلب ده مش موجود"} onRetry={load} />
         </View>
       ) : (
-        <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + SPACE.xl }}>
+        <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: insets.bottom + SPACE.xl }}>
           <LiveMap
             height={mapHeight}
             markers={markers}
@@ -190,7 +197,7 @@ export default function DriverRequestScreen() {
           />
           {routeInfo.points.length > 1 || routeInfo.source === 'same-place' ? (
             <View style={styles.routePill}>
-              <Txt variant="micro" color={COLORS.muted}>
+              <Txt variant="meta" color={COLORS.muted}>
                 {routeInfo.source === 'same-place'
                   ? 'الانطلاق والوصول نفس المكان'
                   : [formatDistance(routeInfo.distanceM), formatDuration(routeInfo.durationS)]
@@ -204,7 +211,7 @@ export default function DriverRequestScreen() {
             {error ? <ErrorNote message={error} onRetry={load} /> : null}
 
             <View style={styles.card}>
-              <Txt variant="micro" color={COLORS.muted}>
+              <Txt variant="meta" color={COLORS.muted}>
                 الزبون
               </Txt>
               <Txt variant="bodyStrong" style={{ marginTop: 4 }}>
@@ -279,7 +286,7 @@ export default function DriverRequestScreen() {
             <View style={styles.card}>
               {Number(ride.offered_price) > 0 ? (
                 <>
-                  <Txt variant="micro" color={COLORS.muted}>
+                  <Txt variant="meta" color={COLORS.muted}>
                     الزبون عارض
                   </Txt>
                   <View style={[styles.row, { marginTop: 6 }]}>
@@ -290,10 +297,10 @@ export default function DriverRequestScreen() {
                       onPress={accept}
                       disabled={busy}
                       style={[styles.primaryBtn, busy && { opacity: 0.6 }]}
-                      accessibilityLabel="اقبل سعره"
+                      accessibilityRole="button" accessibilityLabel={`اقبل سعر العميل ${ride.offered_price} جنيه`}
                     >
                       <Txt variant="bodyStrong" color={COLORS.onPrimary}>
-                        اقبل سعره
+                        اقبل سعر العميل
                       </Txt>
                     </Pressable>
                   </View>
@@ -302,11 +309,11 @@ export default function DriverRequestScreen() {
 
               <View style={{ marginTop: Number(ride.offered_price) > 0 ? SPACE.md : 0, gap: SPACE.sm }}>
                 <PriceField
-                  label="سعرك انت (ج.م)"
+                  label="عرضك (ج.م)"
                   value={price}
                   onChangeText={setPrice}
                   current={Number(ride.offered_price) || null}
-                  hint="اكتب السعر اللي يرضيك، والزبون يرد عليك في المحادثة."
+                  hint="إرسال العرض مش بيأكد المشوار. استنى موافقة العميل."
                 />
                 <Pressable
                   onPress={offer}
@@ -337,7 +344,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACE.lg,
     paddingBottom: SPACE.md,
   },
-  back: { padding: 4 },
+  back: { padding: 13 },
   routePill: {
     position: 'absolute',
     top: 268,
@@ -356,9 +363,10 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
     padding: SPACE.md,
   },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACE.md },
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: SPACE.md },
   callRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: SPACE.sm },
   primaryBtn: {
+    minHeight: 46,
     backgroundColor: COLORS.accent,
     borderRadius: RADIUS.sm,
     paddingHorizontal: SPACE.lg,

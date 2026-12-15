@@ -20,9 +20,9 @@ const MAX_CACHE = 60;
 // Under this, the two ends are the same place: the router has nothing to draw
 // and reports zero, which used to reach the screens as an empty line and an
 // empty number. The screens say «نفس المكان» instead.
-const SAME_PLACE_M = 15;
+export const SAME_PLACE_M = 15;
 
-function metresBetween(a, b) {
+export function metresBetween(a, b) {
   const R = 6371000;
   const rad = (deg) => (deg * Math.PI) / 180;
   const dLat = rad(b.lat - a.lat);

@@ -29,12 +29,12 @@ function LinkRow({ icon, label, hint, onPress, tone = 'neutral', testID }) {
       <View style={[styles.rowIcon, tone === 'accent' && { backgroundColor: COLORS.accentSoft }]}>
         <Icon name={icon} size={17} color={color} />
       </View>
-      <View style={{ flex: 1, alignItems: 'flex-end' }}>
+      <View style={{ flex: 1 }}>
         <Txt variant="bodyStrong" color={tone === 'danger' ? COLORS.danger : COLORS.ink}>
           {label}
         </Txt>
         {hint ? (
-          <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 2 }}>
+          <Txt variant="meta" color={COLORS.muted} style={{ marginTop: 2 }}>
             {hint}
           </Txt>
         ) : null}
@@ -104,9 +104,9 @@ export default function AccountScreen() {
               {(profile?.full_name || '؟').slice(0, 1)}
             </Txt>
           </View>
-          <View style={{ flex: 1, alignItems: 'flex-end' }}>
+          <View style={{ flex: 1 }}>
             <Txt variant="heading">{profile?.full_name || 'مستخدم'}</Txt>
-            <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 2 }}>
+            <Txt variant="meta" color={COLORS.muted} style={{ marginTop: 2 }}>
               {profile?.phone || user?.email || ''}
             </Txt>
           </View>
@@ -198,7 +198,7 @@ export default function AccountScreen() {
           <LinkRow icon="log-out-outline" label="تسجيل خروج" tone="danger" onPress={confirmSignOut} />
         </View>
 
-        <Txt variant="caption" color={COLORS.faint} align="center" style={{ marginTop: SPACE.xl }}>
+        <Txt variant="meta" color={COLORS.faint} align="center" style={{ marginTop: SPACE.xl }}>
           {APP.name_en} — نسخة تجريبية للمستثمرين
         </Txt>
       </ScrollView>
@@ -216,8 +216,8 @@ const styles = StyleSheet.create({
     paddingBottom: SPACE.md,
   },
   menu: {
-    width: 38,
-    height: 38,
+    width: 46,
+    height: 46,
     borderRadius: RADIUS.sm,
     backgroundColor: COLORS.card,
     borderWidth: 1,

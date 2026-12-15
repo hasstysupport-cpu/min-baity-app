@@ -48,7 +48,7 @@ export default function LoginScreen() {
       if (message.toLowerCase().includes('invalid login')) {
         setError('الرقم أو الباسورد غلط. لو لسه مسجلتش، اعمل حساب جديد');
       } else if (message.toLowerCase().includes('not confirmed')) {
-        setError('الحساب محتاج تأكيد. اقفل تأكيد الإيميل من إعدادات Supabase');
+        setError('حسابك محتاج تأكيد. تواصل مع الدعم لتفعيله.');
       } else {
         setError(
           message.toLowerCase().includes('fetch')
@@ -82,7 +82,7 @@ export default function LoginScreen() {
           <View style={styles.card}>
             {!isConfigured ? (
               <View style={{ marginBottom: SPACE.md }}>
-                <ErrorNote message="محتاجين إعدادات Supabase. انسخ mobile/.env.example لـ mobile/.env وحط المفاتيح، وبعدها شغّل npx expo start --clear" />
+                <ErrorNote message="تسجيل الدخول مش متاح في النسخة دي. تواصل مع الدعم." />
               </View>
             ) : null}
 
@@ -101,13 +101,13 @@ export default function LoginScreen() {
                     key={item.key}
                     onPress={() => setRole(item.key)}
                     accessibilityRole="radio"
-                    accessibilityState={{ selected: active }}
+                    accessibilityState={{ checked: active }}
                     style={[styles.role, active && styles.roleActive]}
                   >
                     <Txt variant="bodyStrong" color={active ? COLORS.ink : COLORS.muted}>
                       {item.label}
                     </Txt>
-                    <Txt variant="caption" color={active ? COLORS.orange : COLORS.faint}>
+                    <Txt variant="caption" color={active ? COLORS.orange : COLORS.muted}>
                       {item.hint}
                     </Txt>
                   </Pressable>
@@ -128,7 +128,7 @@ export default function LoginScreen() {
               labelAction={
                 <Link href="/forgot" asChild>
                   <Pressable hitSlop={10} accessibilityRole="link">
-                    <Txt variant="micro" color={COLORS.orange}>
+                    <Txt variant="meta" color={COLORS.orange}>
                       نسيت الباسورد؟
                     </Txt>
                   </Pressable>
