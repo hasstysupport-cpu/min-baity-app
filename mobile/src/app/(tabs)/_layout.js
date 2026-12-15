@@ -25,7 +25,7 @@ export default function TabsLayout() {
 // (الرئيسية read as الرئيسي). No numberOfLines here either, for the same reason.
 function TabLabel({ title, color }) {
   return (
-    <Txt variant="micro" color={color} align="center" style={{ marginTop: 3 }}>
+    <Txt variant="meta" color={color} align="center" style={{ marginTop: 3 }}>
       {title}
     </Txt>
   );
@@ -48,7 +48,7 @@ function CustomerTabs() {
   // untappable on a phone using gesture navigation.
   const insets = useSafeAreaInsets();
   const { open, closeDrawer } = useDrawer();
-  const barHeight = 64 + insets.bottom;
+  const barHeight = 72 + insets.bottom;
 
   return (
     <View style={{ flex: 1 }}>

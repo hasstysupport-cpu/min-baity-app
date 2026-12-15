@@ -1,26 +1,17 @@
-// The home screen of the rides app, on the Flash palette.
-//
-// Shape: the mark and the greeting, the one row that starts a ride, the map as
-// the hero with the real road route from the nearest captain, the car card
-// sitting on it, then the last few trips.
-//
-// Nothing on this screen is invented: the captain count and distance come from
-// driver_locations, the route from OSRM, and the fare is what the rider and the
-// driver agree between them.
-
-import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useDrawer } from '../../components/DrawerProvider';
 import Icon from '../../components/Icon';
 import LiveMap from '../../components/LiveMap';
-import { Empty, SectionHead, StatusPill, Txt } from '../../components/ui';
+import { Empty, ErrorNote, SectionHead, StatusPill, Txt } from '../../components/ui';
 import { getMyRides, getWeekTopDrivers } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { COLORS, ELEVATION, FUWWAH, RADIUS, RIDE_STATUS_LABEL, SPACE } from '../../lib/constants';
-import { formatTime, haversineKm, money } from '../../lib/format';
+import { formatTime, money } from '../../lib/format';
+import { activeRideFor } from '../../lib/rideUi';
 import { useNearbyDrivers } from '../../lib/useNearbyDrivers';
 
 const LOGO = require('../../../assets/images/logo.png');
@@ -36,20 +27,6 @@ const TONE = {
   cancelled: COLORS.danger,
 };
 
-// A tuk-tuk in town covers about 300 m a minute between turnings, and the
-// captain needs a minute to get moving. This is the answer to "when", never a
-// number the app prices a ride with.
-function arrivalMinutes(metres) {
-  return Math.max(1, Math.round(metres / 300) + 1);
-}
-
-function minutesWord(count) {
-  if (count === 1) return 'دقيقة';
-  if (count === 2) return 'دقيقتين';
-  if (count <= 10) return `${count} دقايق`;
-  return `${count} دقيقة`;
-}
-
 export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -61,21 +38,25 @@ export default function HomeScreen() {
   // Who drove best this week, from the ratings of the last seven days.
   const [weekTop, setWeekTop] = useState([]);
 
-  const { markers } = useNearbyDrivers();
+  const { markers, status } = useNearbyDrivers();
+  const [ridesStatus, setRidesStatus] = useState('loading');
+  const [retry, setRetry] = useState(0);
 
-  const loadRides = useCallback(async () => {
+  useFocusEffect(useCallback(() => {
     if (!profile?.id) return;
-    try {
-      const rows = await getMyRides(profile.id);
-      setRides((rows || []).slice(0, 4));
-    } catch {
-      setRides([]);
-    }
-  }, [profile?.id]);
-
-  useEffect(() => {
-    loadRides();
-  }, [loadRides]);
+    let active = true;
+    setRidesStatus('loading');
+    getMyRides(profile.id)
+      .then((rows) => {
+        if (!active) return;
+        setRides(rows || []);
+        setRidesStatus('ready');
+      })
+      .catch(() => {
+        if (active) setRidesStatus('failed');
+      });
+    return () => { active = false; };
+  }, [profile?.id, retry]));
 
   useEffect(() => {
     getWeekTopDrivers(3)
@@ -85,18 +66,11 @@ export default function HomeScreen() {
 
   const name = profile?.full_name ? profile.full_name.split(' ')[0] : 'يا فندم';
 
-  const nearestMetres = useMemo(() => {
-    if (!markers.length) return null;
-    return Math.round(Math.min(...markers.map((marker) => haversineKm(FUWWAH, marker) * 1000)));
-  }, [markers]);
-
-  // The one line under the search row: is there a car, how far, and when would
-  // it be here. It replaces a pill on the map and a caption on the card that
-  // both said half of this.
-  const availabilityLine = useMemo(() => {
-    if (!nearestMetres) return 'بندور على سواقين قريبين منك';
-    return `أقرب سواق على ${nearestMetres} م · يوصل في حوالي ${minutesWord(arrivalMinutes(nearestMetres))}`;
-  }, [nearestMetres]);
+  const current = activeRideFor(rides);
+  const history = rides.filter((ride) => ride.id !== current?.id).slice(0, 4);
+  const availabilityLine = markers.length
+    ? `سواقين ظاهرين على الخريطة · ${markers.length}`
+    : { loading: 'بنحدّث الخريطة…', failed: 'تعذّر تحديث مواقع السواقين', ready: 'مفيش سواقين ظاهرين دلوقتي' }[status];
 
   return (
     <View style={styles.root}>
@@ -106,7 +80,7 @@ export default function HomeScreen() {
       >
         <View style={[styles.header, { paddingTop: insets.top + SPACE.sm }]}>
           <Image source={LOGO} style={styles.logo} resizeMode="contain" />
-          <View style={{ flex: 1, alignItems: 'flex-end' }}>
+          <View style={{ flex: 1 }}>
             <Txt variant="meta" color={COLORS.muted}>
               أهلاً {name}
             </Txt>
@@ -129,8 +103,21 @@ export default function HomeScreen() {
           </Pressable>
         </View>
 
-        {/* The one thing this screen is for: one tap and the ride screen is
-            open. It reads as a search field because that is the job it does. */}
+        {current ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push(`/ride/${current.id}`)}
+            style={({ pressed }) => [styles.resume, pressed && { opacity: 0.85 }]}
+          >
+            <View style={{ flex: 1 }}>
+              <Txt variant="meta" color={COLORS.orange}>{RIDE_STATUS_LABEL[current.status]}</Txt>
+              <Txt variant="bodyStrong">{current.pickup_text} ← {current.drop_text}</Txt>
+              <Txt variant="meta">{current.status === 'requested' ? 'تابع الطلب وشوف العروض' : 'تابع مشوارك'}</Txt>
+            </View>
+            <Icon name="arrow-back" size={20} color={COLORS.orange} />
+          </Pressable>
+        ) : null}
+
         <Pressable
           onPress={() => router.push('/ride/new?vehicle=tuktuk')}
           style={({ pressed }) => [styles.searchBar, pressed && { opacity: 0.9 }]}
@@ -141,52 +128,25 @@ export default function HomeScreen() {
             <Icon name="flash" size={17} color={COLORS.onPrimary} />
           </View>
           <Txt variant="bodyStrong" color={COLORS.ink} style={{ flex: 1 }}>
-            رايح فين النهاردة؟
+            {current ? 'اطلب مشوار تاني' : 'رايح فين النهاردة؟'}
           </Txt>
           <Icon name="search" size={18} color={COLORS.faint} />
         </Pressable>
 
         <View style={styles.availability}>
           <View style={[styles.liveDot, !markers.length && { backgroundColor: COLORS.faint }]} />
-          <Txt variant="micro" color={COLORS.muted} style={{ flex: 1 }}>
+          <Txt variant="meta" color={COLORS.muted} style={{ flex: 1 }}>
             {availabilityLine}
           </Txt>
-          <Txt variant="micro" color={COLORS.orange}>
+          <Txt variant="meta" color={COLORS.orange}>
             فوه
           </Txt>
         </View>
 
-        {/* The town says out loud who drove best this week. One line, and it
-            opens the driver's page. */}
-        {weekTop.length ? (
-          <Pressable
-            onPress={() => router.push(`/driver/${weekTop[0].id}`)}
-            style={({ pressed }) => [styles.award, pressed && { opacity: 0.9 }]}
-            accessibilityRole="button"
-            accessibilityLabel="سواق الأسبوع"
-            testID="week-top-driver"
-          >
-            <View style={styles.awardStar}>
-              <Icon name="star" size={15} color={COLORS.onAccent} />
-            </View>
-            <View style={{ flex: 1, alignItems: 'flex-end' }}>
-              <Txt variant="micro" color={COLORS.muted}>
-                سواق الأسبوع
-              </Txt>
-              <Txt variant="bodyStrong" numberOfLines={1}>
-                {weekTop[0].name}
-              </Txt>
-            </View>
-            <Txt variant="caption" color={COLORS.accent}>
-              {Number(weekTop[0].average).toFixed(1)} نجمة · {weekTop[0].ratings} تقييم
-            </Txt>
-          </Pressable>
-        ) : null}
-
         {/* map hero */}
         <View style={styles.mapCard}>
           <LiveMap
-            height={300}
+            height={226}
             markers={markers}
             fit={markers}
             center={FUWWAH}
@@ -201,10 +161,10 @@ export default function HomeScreen() {
               <Icon name="flash" size={20} color={COLORS.orange} />
             </View>
 
-            <View style={{ flex: 1, alignItems: 'flex-end' }}>
+            <View style={{ flex: 1 }}>
               <Txt variant="bodyStrong">توك توك</Txt>
-              <Txt variant="caption" color={COLORS.muted} numberOfLines={1} style={{ marginTop: 2 }}>
-                {tappedDriver?.label ? tappedDriver.label : 'سعر بالاتفاق · الدفع كاش'}
+              <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 2 }}>
+                {tappedDriver?.label ? tappedDriver.label : 'اتفق على السعر وادفع كاش'}
               </Txt>
             </View>
 
@@ -222,19 +182,50 @@ export default function HomeScreen() {
           </View>
         </View>
 
+        {/* The town says out loud who drove best this week. One line, and it
+            opens the driver's page. */}
+        {weekTop.length ? (
+          <Pressable
+            onPress={() => router.push(`/driver/${weekTop[0].id}`)}
+            style={({ pressed }) => [styles.award, pressed && { opacity: 0.9 }]}
+            accessibilityRole="button"
+            accessibilityLabel="سواق الأسبوع"
+            testID="week-top-driver"
+          >
+            <View style={styles.awardStar}>
+              <Icon name="star" size={15} color={COLORS.onPrimary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Txt variant="meta" color={COLORS.muted}>
+                سواق الأسبوع
+              </Txt>
+              <Txt variant="bodyStrong" numberOfLines={1}>
+                {weekTop[0].name}
+              </Txt>
+            </View>
+            <Txt variant="caption" color={COLORS.orange}>
+              {Number(weekTop[0].average).toFixed(1)} نجمة · {weekTop[0].ratings} تقييم
+            </Txt>
+          </Pressable>
+        ) : null}
+
         {/* last trips */}
         <View style={styles.section}>
           <SectionHead
-            title="مشاويرك"
+            title="مشاوير سابقة"
             action={rides.length ? 'كل المشاوير' : undefined}
             onAction={rides.length ? () => router.push('/orders') : undefined}
           />
 
-          {rides.length === 0 ? (
-            <Empty title="لسه مفيش مشاوير" hint="اطلب أول مشوار من الخريطة فوق" />
+          {ridesStatus === 'loading' ? (
+            <Txt color={COLORS.muted}>بنحمّل مشاويرك…</Txt>
+          ) : ridesStatus === 'failed' ? (
+            <ErrorNote message="مش قادرين نحمّل المشاوير" onRetry={() => setRetry((n) => n + 1)} />
+          ) : history.length === 0 ? (
+            <Empty title="لسه مفيش مشاوير سابقة" hint="لما تخلص مشوار هتلاقي تفاصيله هنا" />
           ) : (
             <View style={{ gap: SPACE.sm }}>
-              {rides.map((ride) => {
+              {history.map((ride) => {
                 const tone = TONE[ride.status] || TONE.requested;
                 return (
                   <Pressable
@@ -245,7 +236,7 @@ export default function HomeScreen() {
                     <View style={styles.rideIcon}>
                       <Icon name="car-sport" size={18} color={COLORS.orange} />
                     </View>
-                    <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                    <View style={{ flex: 1 }}>
                       <Txt variant="bodyStrong" numberOfLines={1}>
                         {ride.pickup_text || 'الاستلام'} ← {ride.drop_text || 'الوصول'}
                       </Txt>
@@ -284,13 +275,25 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.bg },
+  resume: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.md,
+    marginHorizontal: SPACE.lg,
+    padding: SPACE.md,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    borderColor: COLORS.orange,
+    backgroundColor: COLORS.card,
+  },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACE.sm,
     marginHorizontal: SPACE.lg,
     marginTop: SPACE.md,
-    height: 52,
+    minHeight: 56,
+    paddingVertical: SPACE.sm,
     paddingHorizontal: SPACE.md,
     borderRadius: RADIUS.lg,
     backgroundColor: COLORS.card,
@@ -344,8 +347,8 @@ const styles = StyleSheet.create({
   },
   logo: { width: 64, height: 44 },
   avatar: {
-    width: 36,
-    height: 36,
+    width: 46,
+    height: 46,
     borderRadius: RADIUS.pill,
     backgroundColor: COLORS.orange,
     alignItems: 'center',
@@ -362,26 +365,12 @@ const styles = StyleSheet.create({
   },
   map: { borderRadius: 0, borderWidth: 0 },
   fareCard: {
-    position: 'absolute',
-    left: SPACE.md,
-    right: SPACE.md,
-    bottom: SPACE.md,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.scrimStrong,
-    borderWidth: 1,
-    borderColor: COLORS.line,
-    borderRadius: RADIUS.md,
-    paddingVertical: SPACE.sm,
-    paddingHorizontal: SPACE.sm,
+    padding: SPACE.md,
     gap: SPACE.sm,
   },
-  scrim: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-  },
+  scrim: { position: 'absolute', top: 0, left: 0, right: 0 },
   fareIcon: {
     width: 38,
     height: 38,
@@ -396,7 +385,7 @@ const styles = StyleSheet.create({
     gap: 4,
     backgroundColor: COLORS.accent,
     paddingHorizontal: SPACE.lg,
-    height: 42,
+    minHeight: 46,
     borderRadius: RADIUS.sm,
   },
   section: { paddingHorizontal: SPACE.lg, marginTop: SPACE.xl },

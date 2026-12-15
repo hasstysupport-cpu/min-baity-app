@@ -1,6 +1,6 @@
 // المشاوير — the customer's ride history. Rides only: no food orders here.
-import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -59,9 +59,9 @@ export default function MyRides() {
     }
   }, [profile?.id]);
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     load();
-  }, [load]);
+  }, [load]));
 
   const shown = useMemo(() => {
     const active = FILTERS.find((item) => item.key === filter);
@@ -82,7 +82,7 @@ export default function MyRides() {
         >
           <Icon name="menu" size={20} color={COLORS.ink} />
         </Pressable>
-        <View style={{ flex: 1, alignItems: 'flex-end' }}>
+        <View style={{ flex: 1 }}>
           <Txt variant="title">مشاويري</Txt>
           <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 2 }}>
             {rides.length ? `${rides.length} مشوار` : 'كل مشوار طلبته وحالته'}
@@ -109,7 +109,7 @@ export default function MyRides() {
                 accessibilityState={{ selected: active }}
                 style={[styles.filter, active && styles.filterActive]}
               >
-                <Txt variant="micro" color={active ? COLORS.ink : COLORS.muted}>
+                <Txt variant="meta" color={active ? COLORS.ink : COLORS.muted}>
                   {item.label}
                 </Txt>
               </Pressable>
@@ -135,7 +135,7 @@ export default function MyRides() {
 
         {loading ? (
           <ActivityIndicator color={COLORS.orange} style={{ marginTop: SPACE.xl }} />
-        ) : shown.length === 0 ? (
+        ) : error && !rides.length ? null : shown.length === 0 ? (
           <Empty
             title={rides.length ? 'مفيش مشاوير في الفلتر ده' : 'لسه مفيش مشاوير'}
             hint={rides.length ? 'غيّر الفلتر تشوف الباقي' : 'أول مشوار هيظهر هنا'}
@@ -223,7 +223,7 @@ const styles = StyleSheet.create({
   filterBar: { flexGrow: 0 },
   filters: { gap: SPACE.sm, paddingHorizontal: SPACE.lg, paddingVertical: SPACE.sm },
   filter: {
-    minHeight: 34,
+    minHeight: 46,
     justifyContent: 'center',
     paddingHorizontal: SPACE.md,
     borderRadius: RADIUS.pill,
@@ -231,7 +231,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.line,
     backgroundColor: COLORS.card,
   },
-  filterActive: { borderColor: COLORS.borderStrong, backgroundColor: COLORS.raised },
+  filterActive: { borderColor: COLORS.orange, backgroundColor: COLORS.orangeSoft },
   card: {
     backgroundColor: COLORS.card,
     borderWidth: 1,

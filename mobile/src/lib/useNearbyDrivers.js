@@ -11,6 +11,7 @@ import { getNearbyDrivers } from './api';
 import { realtimeChannel, supabase } from './supabase';
 
 export function useNearbyDrivers() {
+  const [status, setStatus] = useState('loading');
   const [rows, setRows] = useState([]);
 
   useEffect(() => {
@@ -30,9 +31,10 @@ export function useNearbyDrivers() {
           }))
           .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || (b.ratingCount ?? 0) - (a.ratingCount ?? 0));
         setRows(rows);
+        setStatus('ready');
       })
       .catch(() => {
-        if (active) setRows([]);
+        if (active) setStatus('failed');
       });
 
     const channel = realtimeChannel('nearby-driver-locations')
@@ -86,5 +88,5 @@ export function useNearbyDrivers() {
     [rows],
   );
 
-  return { drivers: rows, markers };
+  return { drivers: rows, markers, status };
 }
