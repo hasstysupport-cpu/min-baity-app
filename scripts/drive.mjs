@@ -2919,6 +2919,101 @@ function errandPass() {
   note('--- errand done ---');
 }
 
+// 13. Support from the customer's ride screen. The link is «في مشكلة؟ كلمنا» on the
+//     screen, without the shadda, which is why searching for «كلّمنا» never found
+//     it. The tall page keeps the whole ride screen on one shot.
+function customerSupportPass() {
+  note('--- support from the customer ride screen ---');
+  const show = (name) => {
+    const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
+    shot(name);
+    note(`${name}: ${texts.slice(0, 18).join(' | ') || 'no text nodes'}`);
+    if (!alive()) note(`${name}: APP PROCESS GONE`);
+    return texts;
+  };
+  adb(['shell', 'wm', 'size', '390x1700'], { allowFail: true });
+  sleep(3000);
+  try {
+    if (!SB_URL || !SB_KEY) {
+      note('support: no Supabase credentials in this job');
+      return;
+    }
+    const rider = apiSignIn(NEG_CUSTOMER);
+    const driver = apiSignIn(NEG_DRIVER_A);
+    if (!rider || !driver) {
+      note('support: a sign-in through the API failed');
+      return;
+    }
+    const providers = rest(`/rest/v1/providers?select=id,name&phone=eq.${NEG_DRIVER_A}`, { token: rider.token });
+    const provider = Array.isArray(providers) ? providers[0] : null;
+    if (!provider) {
+      note('support: the driver has no provider row');
+      return;
+    }
+    rest('/rest/v1/rides', {
+      method: 'POST',
+      token: rider.token,
+      body: {
+        customer_id: rider.userId,
+        driver_id: provider.id,
+        vehicle: 'tuktuk',
+        pickup_lat: 31.2049412,
+        pickup_lng: 30.5487811,
+        pickup_text: 'مدينة فوه',
+        drop_lat: 31.225,
+        drop_lng: 30.613,
+        drop_text: 'أبو دراز',
+        offered_price: 15,
+        final_price: 15,
+        status: 'accepted',
+      },
+    });
+    const rows = rest(
+      `/rest/v1/rides?select=id&customer_id=eq.${rider.userId}&driver_id=eq.${provider.id}&status=eq.accepted&order=created_at.desc&limit=1`,
+      { token: rider.token },
+    );
+    const rideId = Array.isArray(rows) && rows[0] ? rows[0].id : null;
+    if (!rideId) {
+      note('support: the ride was not created');
+      return;
+    }
+    freshLogin(NEG_CUSTOMER, 'flash123', 'support customer');
+    deepLink(`ride/${rideId}`, 'support-ride');
+    sleep(12000);
+    show('cs1-ride-page');
+    if (!tapText('مشكلة؟', { label: 'support-open', optional: true })) {
+      note('support: the link was still not found by its text');
+      return;
+    }
+    sleep(6000);
+    show('cs2-form');
+    tapText('مشكلة في المشوار', { label: 'support-category', optional: true });
+    sleep(1200);
+    const field = uiNodes().find((node) => node.cls.includes('EditText'));
+    if (field) {
+      adb(['shell', 'input', 'tap', String(field.x), String(field.y)]);
+      sleep(900);
+      adb(['shell', 'input', 'text', 'walk%stest%sticket%swhile%si%swas%sin%sthe%stuk%stuk']);
+      sleep(900);
+      hideKeyboard();
+      sleep(1500);
+    } else note('support: no message field');
+    show('cs3-typed');
+    if (tapText('ابعت البلاغ', { label: 'support-send', optional: true })) {
+      sleep(6000);
+      show('cs4-sent');
+      adb(['shell', 'input', 'swipe', '195', '1200', '195', '500', '400'], { allowFail: true });
+      sleep(2000);
+      show('cs5-my-tickets');
+    } else note('support: the send button was not found');
+    rest(`/rest/v1/rides?id=eq.${rideId}`, { method: 'PATCH', token: rider.token, body: { status: 'cancelled' } });
+  } finally {
+    adb(['shell', 'wm', 'size', 'reset'], { allowFail: true });
+    sleep(2000);
+    note('--- support pass done, screen size reset ---');
+  }
+}
+
 // 12. Support and the errand from the customer's own screen. Both live below the
 //     fold of his ride screen, and the emulator's swipes kept leaving them on the
 //     bottom edge where a tap by reported bounds does nothing. The screen is made
@@ -4620,6 +4715,8 @@ function main() {
       customerTwoPass();
     } else if (STAGE === 'customertall') {
       customerTallPass();
+    } else if (STAGE === 'customersupport') {
+      customerSupportPass();
     } else if (STAGE === 'award') {
       weekAwardPass();
     } else if (STAGE === 'crashprobe') {
