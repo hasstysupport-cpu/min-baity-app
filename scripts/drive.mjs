@@ -3014,6 +3014,107 @@ function customerSupportPass() {
   }
 }
 
+// 14. The two lines on the rider's map. Blue from his own point to the captain,
+//     red from his own point to the destination, both there at once and the
+//     blue following the car as it moves, right up to the last moment before
+//     arrival. The captain is played over the API, one position at a time.
+function twoLinesPass() {
+  note('--- two lines on the rider map ---');
+  const show = (name) => {
+    const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
+    shot(name);
+    note(`${name}: ${texts.slice(0, 16).join(' | ') || 'no text nodes'}`);
+    if (!alive()) note(`${name}: APP PROCESS GONE`);
+    return texts;
+  };
+  if (!SB_URL || !SB_KEY) {
+    note('twolines: no Supabase credentials in this job');
+    return;
+  }
+  const rider = apiSignIn(NEG_CUSTOMER);
+  const driver = apiSignIn(NEG_DRIVER_A);
+  if (!rider || !driver) {
+    note('twolines: a sign-in through the API failed');
+    return;
+  }
+  const providers = rest(`/rest/v1/providers?select=id,name&phone=eq.${NEG_DRIVER_A}`, { token: rider.token });
+  const provider = Array.isArray(providers) ? providers[0] : null;
+  if (!provider) {
+    note('twolines: the driver has no provider row');
+    return;
+  }
+  const setDriverAt = (lat, lng, heading, ageSeconds = 0) =>
+    rest('/rest/v1/driver_locations', {
+      method: 'POST',
+      token: driver.token,
+      body: {
+        driver_id: provider.id,
+        lat,
+        lng,
+        heading: heading ?? null,
+        is_online: true,
+        updated_at: new Date(Date.now() - ageSeconds * 1000).toISOString(),
+      },
+      prefer: 'resolution=merge-duplicates',
+    });
+  rest('/rest/v1/rides', {
+    method: 'POST',
+    token: rider.token,
+    body: {
+      customer_id: rider.userId,
+      driver_id: provider.id,
+      vehicle: 'tuktuk',
+      pickup_lat: 31.2049412,
+      pickup_lng: 30.5487811,
+      pickup_text: 'مدينة فوه',
+      drop_lat: 31.225,
+      drop_lng: 30.613,
+      drop_text: 'أبو دراز',
+      offered_price: 15,
+      final_price: 15,
+      status: 'accepted',
+    },
+  });
+  const rows = rest(
+    `/rest/v1/rides?select=id&customer_id=eq.${rider.userId}&driver_id=eq.${provider.id}&status=eq.accepted&order=created_at.desc&limit=1`,
+    { token: rider.token },
+  );
+  const rideId = Array.isArray(rows) && rows[0] ? rows[0].id : null;
+  if (!rideId) {
+    note('twolines: the ride was not created');
+    return;
+  }
+  try {
+    setDriverAt(31.196, 30.56, 45);
+    freshLogin(NEG_CUSTOMER, 'flash123', 'twolines rider');
+    deepLink(`ride/${rideId}`, 'twolines-ride');
+    sleep(14000);
+    show('tl1-far');
+    setDriverAt(31.201, 30.554, 60);
+    sleep(9000);
+    show('tl2-closer');
+    setDriverAt(31.204, 30.5505, 80);
+    sleep(9000);
+    show('tl3-near');
+    // The last stretch, then the moment he is at the pickup.
+    setDriverAt(31.20485, 30.5489, 90);
+    sleep(9000);
+    show('tl4-at-pickup');
+    rest(`/rest/v1/rides?id=eq.${rideId}`, { method: 'PATCH', token: driver.token, body: { status: 'arriving' } });
+    sleep(8000);
+    show('tl5-arrived');
+    // A captain who has not pinged for ten minutes: no fresh position, so no
+    // blue line and no car. The journey must still be red, not blue.
+    setDriverAt(31.20485, 30.5489, 90, 600);
+    rest(`/rest/v1/rides?id=eq.${rideId}`, { method: 'PATCH', token: driver.token, body: { status: 'accepted' } });
+    sleep(9000);
+    show('tl6-stale-captain');
+  } finally {
+    rest(`/rest/v1/rides?id=eq.${rideId}`, { method: 'PATCH', token: rider.token, body: { status: 'cancelled' } });
+    note('--- two-line pass done ---');
+  }
+}
+
 // 12. Support and the errand from the customer's own screen. Both live below the
 //     fold of his ride screen, and the emulator's swipes kept leaving them on the
 //     bottom edge where a tap by reported bounds does nothing. The screen is made
@@ -4717,6 +4818,8 @@ function main() {
       customerTallPass();
     } else if (STAGE === 'customersupport') {
       customerSupportPass();
+    } else if (STAGE === 'twolines') {
+      twoLinesPass();
     } else if (STAGE === 'award') {
       weekAwardPass();
     } else if (STAGE === 'crashprobe') {
