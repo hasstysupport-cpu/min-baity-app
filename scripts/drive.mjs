@@ -3115,6 +3115,103 @@ function twoLinesPass() {
   }
 }
 
+// 15. The rider's map with a captain who has never pinged: no blue line and no
+//     car, and the journey still red. This is the exact state that used to paint
+//     the trip blue and read as the tracking line.
+function twoLinesNoCaptainPass() {
+  note('--- two lines with no fresh captain ---');
+  const show = (name) => {
+    const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
+    shot(name);
+    note(`${name}: ${texts.slice(0, 16).join(' | ') || 'no text nodes'}`);
+    if (!alive()) note(`${name}: APP PROCESS GONE`);
+    return texts;
+  };
+  if (!SB_URL || !SB_KEY) {
+    note('nocaptain: no Supabase credentials in this job');
+    return;
+  }
+  const rider = apiSignIn(NEG_CUSTOMER);
+  const driver = apiSignIn(NEG_DRIVER_A);
+  if (!rider || !driver) {
+    note('nocaptain: a sign-in through the API failed');
+    return;
+  }
+  const providers = rest(`/rest/v1/providers?select=id&name&phone=eq.${NEG_DRIVER_A}`, { token: rider.token });
+  const provider = Array.isArray(providers) ? providers[0] : null;
+  if (!provider) {
+    note('nocaptain: the driver has no provider row');
+    return;
+  }
+  rest('/rest/v1/rides', {
+    method: 'POST',
+    token: rider.token,
+    body: {
+      customer_id: rider.userId,
+      driver_id: provider.id,
+      vehicle: 'tuktuk',
+      pickup_lat: 31.2049412,
+      pickup_lng: 30.5487811,
+      pickup_text: 'مدينة فوه',
+      drop_lat: 31.225,
+      drop_lng: 30.613,
+      drop_text: 'أبو دراز',
+      offered_price: 15,
+      final_price: 15,
+      status: 'accepted',
+    },
+  });
+  const rows = rest(
+    `/rest/v1/rides?select=id&customer_id=eq.${rider.userId}&driver_id=eq.${provider.id}&status=eq.accepted&order=created_at.desc&limit=1`,
+    { token: rider.token },
+  );
+  const rideId = Array.isArray(rows) && rows[0] ? rows[0].id : null;
+  if (!rideId) {
+    note('nocaptain: the ride was not created');
+    return;
+  }
+  try {
+    // An old ping: the captain exists, but his position is ten minutes stale, so
+    // the app has nothing current to draw.
+    rest('/rest/v1/driver_locations', {
+      method: 'POST',
+      token: driver.token,
+      body: {
+        driver_id: provider.id,
+        lat: 31.196,
+        lng: 30.56,
+        heading: 45,
+        is_online: true,
+        updated_at: new Date(Date.now() - 600000).toISOString(),
+      },
+      prefer: 'resolution=merge-duplicates',
+    });
+    freshLogin(NEG_CUSTOMER, 'flash123', 'no-captain rider');
+    deepLink(`ride/${rideId}`, 'nocaptain-ride');
+    sleep(15000);
+    show('nc1-no-captain');
+    // Then he pings from far away: the blue line has to appear from nothing.
+    rest('/rest/v1/driver_locations', {
+      method: 'POST',
+      token: driver.token,
+      body: {
+        driver_id: provider.id,
+        lat: 31.196,
+        lng: 30.56,
+        heading: 45,
+        is_online: true,
+        updated_at: new Date().toISOString(),
+      },
+      prefer: 'resolution=merge-duplicates',
+    });
+    sleep(9000);
+    show('nc2-captain-appears');
+  } finally {
+    rest(`/rest/v1/rides?id=eq.${rideId}`, { method: 'PATCH', token: rider.token, body: { status: 'cancelled' } });
+    note('--- no-captain pass done ---');
+  }
+}
+
 // 12. Support and the errand from the customer's own screen. Both live below the
 //     fold of his ride screen, and the emulator's swipes kept leaving them on the
 //     bottom edge where a tap by reported bounds does nothing. The screen is made
@@ -4820,6 +4917,8 @@ function main() {
       customerSupportPass();
     } else if (STAGE === 'twolines') {
       twoLinesPass();
+    } else if (STAGE === 'twolines2') {
+      twoLinesNoCaptainPass();
     } else if (STAGE === 'award') {
       weekAwardPass();
     } else if (STAGE === 'crashprobe') {
