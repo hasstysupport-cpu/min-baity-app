@@ -3311,6 +3311,14 @@ function driverSupportPass() {
       sleep(2000);
       show('ds5-my-tickets');
     } else note('driversupport: the send button was not found');
+    // The same guard used to close the ride chat on a driver, so the chat
+    // button is walked here too: back to the trip, then the chat.
+    deepLink(`driver/trip/${rideId}`, 'driver-trip-again');
+    sleep(9000);
+    if (tapText('كلّم العميل', { label: 'driver-chat-open', optional: true })) {
+      sleep(7000);
+      show('ds6-chat');
+    } else note('driversupport: the chat button was not found');
     rest(`/rest/v1/rides?id=eq.${rideId}`, { method: 'PATCH', token: rider.token, body: { status: 'cancelled' } });
   } finally {
     adb(['shell', 'wm', 'size', 'reset'], { allowFail: true });
