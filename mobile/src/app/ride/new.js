@@ -34,7 +34,10 @@ import Icon from '../../components/Icon';
 import LiveMap from '../../components/LiveMap';
 import { ErrorNote, Txt } from '../../components/ui';
 import PriceField from '../../components/PriceField';
-import { createRide, getAreas } from '../../lib/api';
+import { createRide, getAreas
+  getMyAddresses,
+  saveMyAddress,
+} from '../../lib/api';
 import { describePoint, searchPlaces } from '../../lib/geocode';
 import { useAuth } from '../../lib/auth';
 import { COLORS, ELEVATION, FUWWAH, RADIUS, SPACE, VEHICLES } from '../../lib/constants';
@@ -91,6 +94,15 @@ export default function NewRideScreen() {
   // impossible to drag.
   const [dropPinned, setDropPinned] = useState(false);
   const [searchError, setSearchError] = useState('');
+  // His own places, so a morning ride does not start with typing his street.
+  const [places, setPlaces] = useState([]);
+  const [savingPlace, setSavingPlace] = useState('');
+
+  useEffect(() => {
+    getMyAddresses()
+      .then((rows) => setPlaces(rows || []))
+      .catch(() => setPlaces([]));
+  }, []);
 
   useEffect(() => {
     getAreas()
@@ -195,6 +207,31 @@ export default function NewRideScreen() {
     setSearchOpen(false);
     setQuery('');
     setGeoResults([]);
+  };
+
+  const rememberPlace = async (label) => {
+    if (!drop) return;
+    setSavingPlace(label);
+    setError('');
+    try {
+      await saveMyAddress({
+        label,
+        lat: drop.lat,
+        lng: drop.lng,
+        text: drop.name || drop.address || 'مكان محفوظ',
+      });
+      const rows = await getMyAddresses();
+      setPlaces(rows || []);
+    } catch (caught) {
+      setError(caught.message);
+    } finally {
+      setSavingPlace('');
+    }
+  };
+
+  const usePlace = (place) => {
+    setDrop({ name: place.address_text, lat: place.lat, lng: place.lng });
+    setDropPinned(true);
   };
 
   const { markers: driverMarkers } = useNearbyDrivers();
@@ -403,6 +440,43 @@ export default function NewRideScreen() {
             <Txt variant="caption" color={COLORS.muted} style={{ flex: 1 }} numberOfLines={1}>
               {tripLine || 'اختار مكان الوصول ونقولك المسافة والوقت'}
             </Txt>
+          </View>
+
+          {/* His own places, one tap each, and a way to keep the one he just
+              picked. Without this every ride starts with typing an address. */}
+          <View style={styles.placesRow}>
+            {places.map((place) => (
+              <Pressable
+                key={place.id}
+                onPress={() => usePlace(place)}
+                style={styles.placeChip}
+                accessibilityRole="button"
+                accessibilityLabel={`روح ${place.label}`}
+              >
+                <Icon name="star-outline" size={12} color={COLORS.accent} />
+                <Txt variant="micro" color={COLORS.ink}>
+                  {place.label}
+                </Txt>
+              </Pressable>
+            ))}
+            {drop?.lat
+              ? ['البيت', 'الشغل']
+                  .filter((label) => !places.some((place) => place.label === label))
+                  .map((label) => (
+                    <Pressable
+                      key={label}
+                      onPress={() => rememberPlace(label)}
+                      disabled={savingPlace === label}
+                      style={styles.saveChip}
+                      accessibilityRole="button"
+                      accessibilityLabel={`احفظ المكان ك${label}`}
+                    >
+                      <Txt variant="micro" color={COLORS.muted}>
+                        {savingPlace === label ? 'بنحفظ…' : `احفظ ${label}`}
+                      </Txt>
+                    </Pressable>
+                  ))
+              : null}
           </View>
         </View>
 
@@ -643,6 +717,25 @@ const styles = StyleSheet.create({
   dotPickup: { width: 11, height: 11, borderRadius: 6, backgroundColor: COLORS.accent },
   dotDrop: { width: 11, height: 11, borderRadius: 3, backgroundColor: COLORS.orange },
   tripDivider: { height: 1, backgroundColor: COLORS.line, marginStart: 22 },
+  placesRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm, marginTop: SPACE.sm, justifyContent: 'flex-end' },
+  placeChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: SPACE.md,
+    paddingVertical: 6,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    borderColor: COLORS.accent,
+    backgroundColor: COLORS.card,
+  },
+  saveChip: {
+    paddingHorizontal: SPACE.md,
+    paddingVertical: 6,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+  },
   tripSummary: {
     flexDirection: 'row',
     alignItems: 'center',

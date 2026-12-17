@@ -266,6 +266,37 @@ export function getRideMessages(rideId) {
   );
 }
 
+// --- the rider's own places ------------------------------------------------
+// The table is the orders app's `addresses`: a label, a point and a line of
+// text, one row per person per label. A rider who asks for a tuk-tuk every
+// morning should not retype his street every morning.
+export function getMyAddresses() {
+  return run(
+    supabase
+      .from('addresses')
+      .select('id, label, lat, lng, address_text, is_default')
+      .order('created_at'),
+  );
+}
+
+export async function saveMyAddress({ label, lat, lng, text }) {
+  const { data } = await supabase.auth.getSession();
+  const userId = data?.session?.user?.id;
+  if (!userId) throw new Error('لازم تسجل دخول الأول');
+  const name = String(label || '').trim();
+  const address = String(text || '').trim();
+  if (!name || !address) throw new Error('اكتب اسم المكان وعنوانه الأول');
+  // One row per label: saving over «البيت» replaces it instead of piling up.
+  await run(supabase.from('addresses').delete().eq('user_id', userId).eq('label', name));
+  return run(
+    supabase
+      .from('addresses')
+      .insert({ user_id: userId, label: name, lat, lng, address_text: address })
+      .select()
+      .maybeSingle(),
+  );
+}
+
 // The last thing the other side said on this ride. The chat screen is one tap
 // away, but a message nobody notices is the same as a message never sent: both
 // ride screens show this line so the thread announces itself.
