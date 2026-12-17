@@ -37,6 +37,7 @@ import {
   getDriverLocation,
   getNearbyOnlineDriversCount,
   getRide,
+  getLastRideMessageFrom,
   getRideMessages,
   getRideOffers,
   pingRide,
@@ -181,6 +182,29 @@ export default function RideScreen() {
       clearInterval(timer);
     };
   }, [ride?.driver_id, ride?.status]);
+
+  // The driver's last line, for as long as the ride is live: a message he sends
+  // while the rider is watching the map used to sit unseen in a thread nobody
+  // had opened. It is polled, not pushed, because this screen is already
+  // polling the car.
+  useEffect(() => {
+    const live = ['accepted', 'arriving', 'started'];
+    if (!id || !ride?.driver_id || !live.includes(ride.status)) return undefined;
+    let alive = true;
+    const read = () => {
+      getLastRideMessageFrom(id, 'driver')
+        .then((row) => {
+          if (alive) setDriverWords(row?.body || '');
+        })
+        .catch(() => {});
+    };
+    read();
+    const timer = setInterval(read, 5000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [id, ride?.driver_id, ride?.status]);
 
   // While the ride is open, the drivers' answers come in. Three seconds is
   // enough for a demo and costs one small query.
@@ -894,6 +918,29 @@ export default function RideScreen() {
             </View>
           ) : null}
 
+          {driverWords && ['accepted', 'arriving', 'started'].includes(ride.status) ? (
+            <Pressable
+              onPress={() =>
+                router.push({
+                  pathname: '/chat/[rideId]',
+                  params: { rideId: ride.id, role: 'customer', title: driverName || 'السواق' },
+                })
+              }
+              style={[styles.card, styles.driverSaidCard]}
+              testID="driver-said"
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
+                <Icon name="chatbubble-outline" size={15} color={COLORS.accent} />
+                <Txt variant="caption" color={COLORS.muted} style={{ flex: 1 }}>
+                  السواق بيقول
+                </Txt>
+              </View>
+              <Txt variant="body" numberOfLines={2} style={{ marginTop: SPACE.xs }}>
+                {driverWords}
+              </Txt>
+            </Pressable>
+          ) : null}
+
           {ride.driver_id ? (
             <Pressable
               onPress={() =>
@@ -1428,4 +1475,5 @@ const styles = StyleSheet.create({
 
   topBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.orange, paddingHorizontal: 8, paddingVertical: 3, borderRadius: RADIUS.pill, marginTop: 4 },
   supportLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 10 },
+  driverSaidCard: { padding: SPACE.md, borderColor: COLORS.accent, borderWidth: 1 },
 });

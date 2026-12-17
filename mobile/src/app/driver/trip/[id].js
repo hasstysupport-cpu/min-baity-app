@@ -32,6 +32,7 @@ import {
   answerRideErrand,
   getMyDriverProvider,
   getRide,
+  getLastRideMessageFrom,
   getRideCustomerName,
   getRideCustomerContact,
   pingRide,
@@ -83,6 +84,9 @@ export default function DriverTrip() {
   // to reach him only by opening this screen again, so it could sit unseen for
   // the whole trip; now it lands here by itself and raises the phone.
   const [errandAlert, setErrandAlert] = useState(null);
+  // The customer's last line, so a message he sends while the driver is riding
+  // does not sit unseen in a thread nobody opened.
+  const [customerWords, setCustomerWords] = useState('');
   const seenErrandRef = useRef(null);
   const scrollRef = useRef(null);
   // Mount the map once the screen has finished sliding in. A WebView created
@@ -149,6 +153,27 @@ export default function DriverTrip() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // What the customer last said, while he is in this ride with this driver.
+  useEffect(() => {
+    if (!id || !ride?.status || !['accepted', 'arriving', 'started'].includes(ride.status)) {
+      return undefined;
+    }
+    let alive = true;
+    const read = () => {
+      getLastRideMessageFrom(id, 'customer')
+        .then((row) => {
+          if (alive) setCustomerWords(row?.body || '');
+        })
+        .catch(() => {});
+    };
+    read();
+    const timer = setInterval(read, 5000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [id, ride?.status]);
 
   // The errand arrives while this screen is open. Realtime is the path that
   // matters; the slower poll is there for a dropped socket.
@@ -511,6 +536,29 @@ export default function DriverTrip() {
           </Pressable>
         </View>
 
+        {customerWords ? (
+          <Pressable
+            onPress={() =>
+              router.push({
+                pathname: '/chat/[rideId]',
+                params: { rideId: ride.id, role: 'driver', title: customer?.full_name || 'العميل' },
+              })
+            }
+            style={[styles.card, styles.customerSaidCard]}
+            testID="customer-said"
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs }}>
+              <Icon name="chatbubble-outline" size={15} color={COLORS.orange} />
+              <Txt variant="caption" color={COLORS.muted} style={{ flex: 1 }}>
+                العميل بيقول
+              </Txt>
+            </View>
+            <Txt variant="body" numberOfLines={2} style={{ marginTop: SPACE.xs }}>
+              {customerWords}
+            </Txt>
+          </Pressable>
+        ) : null}
+
         {/* A problem during the ride belongs to this ride: the report goes to
             support with the ride number attached, the same way the customer's
             does, so neither side has to describe which trip it was. */}
@@ -652,6 +700,7 @@ const styles = StyleSheet.create({
   errandCard: { padding: SPACE.md, alignItems: 'flex-end', borderColor: COLORS.orange },
   errandAlertCard: { padding: SPACE.md, alignItems: 'flex-end', borderColor: COLORS.orange, borderWidth: 2 },
   supportLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 10 },
+  customerSaidCard: { padding: SPACE.md, borderColor: COLORS.orange, borderWidth: 1 },
   errandAlertHead: { flexDirection: 'row', alignItems: 'center', gap: 6, width: '100%' },
   errandButtons: { flexDirection: 'row', gap: SPACE.sm, marginTop: SPACE.sm, width: '100%' },
   errandYes: { flex: 1, backgroundColor: COLORS.primary, borderRadius: RADIUS.md, paddingVertical: 11, alignItems: 'center' },

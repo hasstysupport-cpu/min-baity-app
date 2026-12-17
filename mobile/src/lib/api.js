@@ -266,6 +266,21 @@ export function getRideMessages(rideId) {
   );
 }
 
+// The last thing the other side said on this ride. The chat screen is one tap
+// away, but a message nobody notices is the same as a message never sent: both
+// ride screens show this line so the thread announces itself.
+export function getLastRideMessageFrom(rideId, role) {
+  return run(
+    supabase
+      .from('ride_messages')
+      .select('id, body, sender_role, created_at')
+      .eq('ride_id', rideId)
+      .eq('sender_role', role)
+      .order('created_at', { ascending: false })
+      .limit(1),
+  ).then((rows) => (Array.isArray(rows) && rows[0]) || null);
+}
+
 export async function sendRideMessage({ rideId, role, body }) {
   const { data } = await supabase.auth.getSession();
   const senderId = data?.session?.user?.id;
