@@ -17,6 +17,7 @@
     },
     "android": {
       "package": "app.minbaity.demo",
+      "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundColor": "#000000"
