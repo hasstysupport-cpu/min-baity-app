@@ -511,6 +511,22 @@ export default function DriverTrip() {
           </Pressable>
         </View>
 
+        {/* A problem during the ride belongs to this ride: the report goes to
+            support with the ride number attached, the same way the customer's
+            does, so neither side has to describe which trip it was. */}
+        <Pressable
+          onPress={() =>
+            router.push({ pathname: '/support', params: { rideId: ride.id, role: 'driver' } })
+          }
+          style={styles.supportLink}
+          testID="trip-support"
+        >
+          <Icon name="help-circle-outline" size={16} color={COLORS.muted} />
+          <Txt variant="caption" color={COLORS.muted} style={{ marginLeft: 6 }}>
+            في مشكلة؟ كلمنا
+          </Txt>
+        </Pressable>
+
         {ride.errand_text ? (
           <View style={[styles.card, styles.errandCard]} testID="driver-errand">
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs }}>
@@ -635,6 +651,7 @@ export default function DriverTrip() {
 const styles = StyleSheet.create({
   errandCard: { padding: SPACE.md, alignItems: 'flex-end', borderColor: COLORS.orange },
   errandAlertCard: { padding: SPACE.md, alignItems: 'flex-end', borderColor: COLORS.orange, borderWidth: 2 },
+  supportLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 10 },
   errandAlertHead: { flexDirection: 'row', alignItems: 'center', gap: 6, width: '100%' },
   errandButtons: { flexDirection: 'row', gap: SPACE.sm, marginTop: SPACE.sm, width: '100%' },
   errandYes: { flex: 1, backgroundColor: COLORS.primary, borderRadius: RADIUS.md, paddingVertical: 11, alignItems: 'center' },
