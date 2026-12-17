@@ -60,7 +60,13 @@ function RootNavigator({ rtlNeedsRestart }) {
     const driverArea = segments[1];
     const driverOnly = inDriver && (driverArea === undefined || driverArea === 'trip');
     if (session && profile && !inAuthGroup) {
-      if (profile.role === 'driver' && !inDriver) router.replace('/driver');
+      // The screens both sides share. A driver opening the support form or the
+      // ride chat was sent straight home by this guard, so «كلّمنا» and the
+      // chat button did nothing on his phone. The ride screen stays out: that
+      // one belongs to the customer.
+      const sharedWithDrivers = ['support', 'chat', 'profile-edit'];
+      const onSharedScreen = sharedWithDrivers.includes(segments[0]);
+      if (profile.role === 'driver' && !inDriver && !onSharedScreen) router.replace('/driver');
       // An approved driver row counts, not only the role: a customer who was
       // approved as a driver keeps role 'customer', and this line used to send
       // him straight back to the customer home when he tapped "open driver mode".
