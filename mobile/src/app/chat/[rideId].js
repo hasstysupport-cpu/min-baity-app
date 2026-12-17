@@ -23,6 +23,14 @@ import { useAuth } from '../../lib/auth';
 import { COLORS, FONTS, RADIUS, SPACE } from '../../lib/constants';
 import { realtimeChannel } from '../../lib/supabase';
 
+// A driver on a tuk-tuk types with one thumb in traffic, and a rider waiting on
+// the street does not write a paragraph either. These are the four things this
+// conversation is almost always about, sent with one tap.
+const QUICK = {
+  driver: ['أنا عند البوابة', 'استناني ٥ دقايق', 'مش لاقي المكان', 'جاي حالاً'],
+  customer: ['أنا مستنيك', 'استنى ٥ دقايق', 'أنا عند البوابة', 'فينك؟'],
+};
+
 export default function RideChat() {
   const { rideId, role = 'customer', title = '', peer = '' } = useLocalSearchParams();
   const router = useRouter();
@@ -78,9 +86,9 @@ export default function RideChat() {
     };
   }, [load, rideId]);
 
-  const send = async () => {
-    const body = draft.trim();
-    if (!body) return;
+  const sendText = async (text) => {
+    const body = String(text || '').trim();
+    if (!body || sending) return;
     setSending(true);
     setError('');
     try {
@@ -94,6 +102,8 @@ export default function RideChat() {
       setSending(false);
     }
   };
+
+  const send = () => sendText(draft);
 
   // The composer is pinned to the bottom, so on Android it sat under the
   // keyboard: the message could be typed but the send button could not be
@@ -150,6 +160,28 @@ export default function RideChat() {
         </ScrollView>
       )}
 
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.quickRow}
+        keyboardShouldPersistTaps="handled"
+      >
+        {(QUICK[role] || QUICK.customer).map((text) => (
+          <Pressable
+            key={text}
+            onPress={() => sendText(text)}
+            disabled={sending}
+            style={({ pressed }) => [styles.quickChip, pressed && { opacity: 0.7 }]}
+            accessibilityRole="button"
+            accessibilityLabel={`ابعت: ${text}`}
+          >
+            <Txt variant="caption" color={COLORS.ink}>
+              {text}
+            </Txt>
+          </Pressable>
+        ))}
+      </ScrollView>
+
       <View style={[styles.composer, { paddingBottom: Math.max(insets.bottom, SPACE.md) }]}>
         <Pressable
           onPress={send}
@@ -192,6 +224,15 @@ const styles = StyleSheet.create({
   bubble: { maxWidth: '82%', paddingHorizontal: SPACE.md, paddingVertical: SPACE.sm, borderRadius: RADIUS.md },
   bubbleMine: { alignSelf: 'flex-start', backgroundColor: COLORS.orange },
   bubbleTheirs: { alignSelf: 'flex-end', backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.line },
+  quickRow: { paddingHorizontal: SPACE.lg, paddingVertical: SPACE.sm, gap: SPACE.sm, flexDirection: 'row' },
+  quickChip: {
+    paddingHorizontal: SPACE.md,
+    paddingVertical: 8,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    backgroundColor: COLORS.card,
+  },
   composer: {
     flexDirection: 'row',
     alignItems: 'flex-end',
