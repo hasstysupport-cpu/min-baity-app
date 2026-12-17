@@ -6,6 +6,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -42,7 +43,23 @@ export default function RideChat() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  // Android here runs edge to edge, which ignores the window's resize-for-
+  // keyboard setting, so the keyboard height is measured and the composer is
+  // lifted by it. Without this the send button sits under the keyboard and the
+  // message never leaves the field.
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
   const scroller = useRef(null);
+
+  useEffect(() => {
+    const shown = Keyboard.addListener('keyboardDidShow', (event) => {
+      setKeyboardHeight(event?.endCoordinates?.height || 0);
+    });
+    const hidden = Keyboard.addListener('keyboardDidHide', () => setKeyboardHeight(0));
+    return () => {
+      shown.remove();
+      hidden.remove();
+    };
+  }, []);
 
   const load = useCallback(async () => {
     if (!rideId) return;
@@ -182,7 +199,12 @@ export default function RideChat() {
         ))}
       </ScrollView>
 
-      <View style={[styles.composer, { paddingBottom: Math.max(insets.bottom, SPACE.md) }]}>
+      <View
+        style={[
+          styles.composer,
+          { paddingBottom: Math.max(insets.bottom, SPACE.md) + keyboardHeight },
+        ]}
+      >
         <Pressable
           onPress={send}
           disabled={sending || !draft.trim()}
