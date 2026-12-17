@@ -180,6 +180,7 @@ export default function RideChat() {
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
+        style={styles.quickScroll}
         contentContainerStyle={styles.quickRow}
         keyboardShouldPersistTaps="handled"
       >
@@ -246,7 +247,16 @@ const styles = StyleSheet.create({
   bubble: { maxWidth: '82%', paddingHorizontal: SPACE.md, paddingVertical: SPACE.sm, borderRadius: RADIUS.md },
   bubbleMine: { alignSelf: 'flex-start', backgroundColor: COLORS.orange },
   bubbleTheirs: { alignSelf: 'flex-end', backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.line },
-  quickRow: { paddingHorizontal: SPACE.lg, paddingVertical: SPACE.sm, gap: SPACE.sm, flexDirection: 'row' },
+  // A horizontal scroll inside a flex column stretched the chips to a quarter of
+  // the screen: the row has to be told it is one row tall.
+  quickScroll: { flexGrow: 0, flexShrink: 0, maxHeight: 54 },
+  quickRow: {
+    paddingHorizontal: SPACE.lg,
+    paddingVertical: SPACE.sm,
+    gap: SPACE.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
   quickChip: {
     paddingHorizontal: SPACE.md,
     paddingVertical: 8,
