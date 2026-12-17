@@ -95,11 +95,11 @@ export default function RideChat() {
     }
   };
 
+  // The composer is pinned to the bottom, so on Android it sat under the
+  // keyboard: the message could be typed but the send button could not be
+  // touched. The app now resizes its window for the keyboard (see app.json),
+  // and this view pads on iOS where that is not a thing.
   return (
-    {/* The composer is pinned to the bottom, so on Android it sat under the
-        keyboard: the message could be typed but the send button could not be
-        touched. The app now resizes its window for the keyboard (see
-        app.json), and this view pads on iOS where that is not a thing. */}
     <KeyboardAvoidingView
       style={styles.root}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
