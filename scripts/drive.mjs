@@ -3212,6 +3212,113 @@ function twoLinesNoCaptainPass() {
   }
 }
 
+// 16. Support from the driver's own live trip screen: the link sits on the trip,
+//     the report travels with the ride number and the driver role, and it comes
+//     back in «بلاغاتي» on the same screen.
+function driverSupportPass() {
+  note('--- support from the driver trip screen ---');
+  const show = (name) => {
+    const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
+    shot(name);
+    note(`${name}: ${texts.slice(0, 18).join(' | ') || 'no text nodes'}`);
+    if (!alive()) note(`${name}: APP PROCESS GONE`);
+    return texts;
+  };
+  adb(['shell', 'wm', 'size', '390x1700'], { allowFail: true });
+  sleep(3000);
+  try {
+    if (!SB_URL || !SB_KEY) {
+      note('driversupport: no Supabase credentials in this job');
+      return;
+    }
+    const rider = apiSignIn(NEG_CUSTOMER);
+    const driver = apiSignIn(NEG_DRIVER_A);
+    if (!rider || !driver) {
+      note('driversupport: a sign-in through the API failed');
+      return;
+    }
+    const providers = rest(`/rest/v1/providers?select=id,name&phone=eq.${NEG_DRIVER_A}`, { token: rider.token });
+    const provider = Array.isArray(providers) ? providers[0] : null;
+    if (!provider) {
+      note('driversupport: the driver has no provider row');
+      return;
+    }
+    rest('/rest/v1/driver_locations', {
+      method: 'POST',
+      token: driver.token,
+      body: {
+        driver_id: provider.id,
+        lat: 31.2045,
+        lng: 30.549,
+        heading: 90,
+        is_online: true,
+        updated_at: new Date().toISOString(),
+      },
+      prefer: 'resolution=merge-duplicates',
+    });
+    rest('/rest/v1/rides', {
+      method: 'POST',
+      token: rider.token,
+      body: {
+        customer_id: rider.userId,
+        driver_id: provider.id,
+        vehicle: 'tuktuk',
+        pickup_lat: 31.2049412,
+        pickup_lng: 30.5487811,
+        pickup_text: 'مدينة فوه',
+        drop_lat: 31.225,
+        drop_lng: 30.613,
+        drop_text: 'أبو دراز',
+        offered_price: 15,
+        final_price: 15,
+        status: 'accepted',
+      },
+    });
+    const rows = rest(
+      `/rest/v1/rides?select=id&customer_id=eq.${rider.userId}&driver_id=eq.${provider.id}&status=eq.accepted&order=created_at.desc&limit=1`,
+      { token: rider.token },
+    );
+    const rideId = Array.isArray(rows) && rows[0] ? rows[0].id : null;
+    if (!rideId) {
+      note('driversupport: the ride was not created');
+      return;
+    }
+    freshLogin(NEG_DRIVER_A, 'flash123', 'support driver');
+    deepLink(`driver/trip/${rideId}`, 'driver-trip');
+    sleep(14000);
+    show('ds1-trip');
+    if (!tapText('مشكلة؟', { label: 'driver-support-open', optional: true })) {
+      note('driversupport: the link was not found on the trip screen');
+      return;
+    }
+    sleep(6000);
+    show('ds2-form');
+    const field = uiNodes().find((node) => node.cls.includes('EditText'));
+    if (field) {
+      adb(['shell', 'input', 'tap', String(field.x), String(field.y)]);
+      sleep(900);
+      adb(['shell', 'input', 'text', 'walk%stest%sticket%sfrom%sthe%sdriver%stripscreen']);
+      sleep(900);
+      hideKeyboard();
+      sleep(1500);
+    } else note('driversupport: no message field');
+    show('ds3-typed');
+    if (tapText('ابعت البلاغ', { label: 'driver-support-send', optional: true })) {
+      sleep(6000);
+      show('ds4-sent');
+      note(`driversupport: newest report ${JSON.stringify(rest('/rest/v1/support_reports?select=ride_id,role,category,status,created_at&order=created_at.desc&limit=2', { token: driver.token }))}`);
+      adb(['shell', 'input', 'swipe', '195', '1200', '195', '500', '400'], { allowFail: true });
+      sleep(2000);
+      show('ds5-my-tickets');
+    } else note('driversupport: the send button was not found');
+    rest(`/rest/v1/rides?id=eq.${rideId}`, { method: 'PATCH', token: rider.token, body: { status: 'cancelled' } });
+  } finally {
+    adb(['shell', 'wm', 'size', 'reset'], { allowFail: true });
+    sleep(2000);
+    note('--- driver support pass done ---');
+  }
+}
+
 // 12. Support and the errand from the customer's own screen. Both live below the
 //     fold of his ride screen, and the emulator's swipes kept leaving them on the
 //     bottom edge where a tap by reported bounds does nothing. The screen is made
@@ -4919,6 +5026,8 @@ function main() {
       twoLinesPass();
     } else if (STAGE === 'twolines2') {
       twoLinesNoCaptainPass();
+    } else if (STAGE === 'driversupport') {
+      driverSupportPass();
     } else if (STAGE === 'award') {
       weekAwardPass();
     } else if (STAGE === 'crashprobe') {
