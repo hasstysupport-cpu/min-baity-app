@@ -57,6 +57,10 @@ const PIN_CSS = [
   '.pin .hd{position:absolute;inset:0;display:flex;align-items:flex-start;justify-content:center;transition:transform .4s linear}',
   '.pin .hd i{width:0;height:0;border-left:3px solid transparent;border-right:3px solid transparent;border-bottom:5px solid #fff;margin-top:-4px}',
   '.pickup{position:absolute;top:0;left:0;width:15px;height:15px;border-radius:8px;background:#fff;border:3.5px solid #101012;box-shadow:0 1px 5px rgba(10,10,11,.35)}',
+  // The customer's own point. Both lines on his ride screen start here, so it
+  // has to read as "you" at a glance: blue, ringed, and bigger than the plain
+  // pickup dot it used to be.
+  '.you{position:absolute;top:0;left:0;width:18px;height:18px;border-radius:9px;background:#2F7DF6;border:3px solid #fff;box-shadow:0 0 0 4px rgba(47,125,246,.26),0 1px 6px rgba(0,0,0,.45)}',
   // Attribution stays legal but becomes a whisper at the very bottom edge
   // instead of a grey bar across the map.
   '.maplibregl-ctrl-attrib{background:transparent!important;font-size:8px!important;color:rgba(232,232,236,.34)!important;',
@@ -260,6 +264,7 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId, pad }) {
     '    var d = document.createElement("div");',
     '    if (type === "drop") { d.style.width = "30px"; d.style.height = "30px"; d.innerHTML = DROP_HTML; return d; }',
     '    if (type === "pickup") { d.className = "pickup"; return d; }',
+    '    if (type === "you") { d.className = "you"; return d; }',
     '    if (type === "driver") {',
     '      d.className = "vehpin";',
     '      var ring = document.createElement("div");',
@@ -557,6 +562,7 @@ function buildLeafletHtml({ lat, lng, zoom, interactive, draggableId }) {
     '  if (type === "drop") return L.divIcon({className:"", iconSize:[30,30], iconAnchor:[15,28],',
     '    html: DROP_HTML});',
     '  if (type === "pickup") return L.divIcon({className:"", iconSize:[15,15], iconAnchor:[7.5,7.5], html:\'<div class="pickup"></div>\'});',
+    '  if (type === "you") return L.divIcon({className:"", iconSize:[18,18], iconAnchor:[9,9], html:\'<div class="you"></div>\'});',
     '  if (type !== "driver") return L.divIcon({className:"",iconSize:[15,15],iconAnchor:[7.5,7.5],html:\'<div class="pin"></div>\'});',
     '  var size = map.getZoom() >= 15 ? 46 : 38;',
     '  var arrow = (typeof heading === "number" && isFinite(heading) && heading >= 0 && heading <= 360);',

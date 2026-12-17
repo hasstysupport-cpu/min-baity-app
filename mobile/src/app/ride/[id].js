@@ -270,8 +270,8 @@ export default function RideScreen() {
     approachFrom.current = captainPoint;
     let cancelled = false;
     fetchRoute(
-      { lat: captainPoint.lat, lng: captainPoint.lng },
       { lat: ride.pickup_lat, lng: ride.pickup_lng },
+      { lat: captainPoint.lat, lng: captainPoint.lng },
     )
       .then((result) => {
         if (!cancelled) setApproach(result);
@@ -335,7 +335,9 @@ export default function RideScreen() {
   const markers = useMemo(() => {
     if (!ride) return [];
     const list = [
-      { id: 'pickup', lat: ride.pickup_lat, lng: ride.pickup_lng, type: 'pickup', label: ride.pickup_text || 'الاستلام' },
+      // His own point, not a neutral "pickup" dot: both lines on this screen
+      // start from him, so the map has to say where "him" is.
+      { id: 'me', lat: ride.pickup_lat, lng: ride.pickup_lng, type: 'you', label: 'موقعك' },
       { id: 'drop', lat: ride.drop_lat, lng: ride.drop_lng, type: 'drop', label: ride.drop_text || 'الوصول' },
     ];
     if (captainPoint) {
@@ -355,12 +357,17 @@ export default function RideScreen() {
   // While he is coming, the line on the map is his road to the customer and it
   // is blue; once the trip starts the line is the trip itself and it is red.
   const approachShown = enRoute && approach.points.length > 1;
-  const shownRoute = approachShown ? approach.points : routeInfo.points;
+  // While the captain is coming the only blue line is his road to the customer.
+  // Without a fresh position there is no blue line at all: the journey used to
+  // fall through into the blue slot, so a rider whose captain had not pinged
+  // saw his own trip drawn blue with the red line missing, and read it as the
+  // tracking line. An empty slot is honest; a repainted journey is not.
+  const shownRoute = approachShown ? approach.points : enRoute ? [] : routeInfo.points;
   const shownInfo = approachShown ? approach : routeInfo;
-  // Both roads at once while he is coming: his approach in blue over the
-  // journey's own road in red, so the whole trip reads at a glance. Once the
-  // customer is in the car the blue goes and the red is the live trip.
-  const journeyRoute = approachShown ? routeInfo.points : [];
+  // Both roads at once while he is coming: blue from him to the captain, red
+  // from him to the destination. Once the customer is in the car the blue goes
+  // and the red is the live trip.
+  const journeyRoute = enRoute ? routeInfo.points : [];
   const fitMarkers = useMemo(
     () => (enRoute ? markers.filter((marker) => marker.id !== 'drop') : markers),
     [markers, enRoute],
@@ -399,6 +406,21 @@ export default function RideScreen() {
     approach.distanceM,
     approach.durationS,
   ]);
+
+  // The pill under the map: the captain's road while he is coming, and the
+  // straight-line distance until the first road route lands, so it never goes
+  // blank at the moment a rider is looking hardest at it.
+  const pillText = approachShown
+    ? [formatDistance(approach.distanceM), formatDuration(approach.durationS)]
+        .filter(Boolean)
+        .join(' · ')
+    : enRoute && captainDistance
+      ? formatDistance(captainDistance.metres)
+      : !enRoute && shownInfo.points.length > 1
+        ? [formatDistance(shownInfo.distanceM), formatDuration(shownInfo.durationS)]
+            .filter(Boolean)
+            .join(' · ')
+        : '';
 
   // How far the captain is, in words a person reads rather than parses.
   const arrivalWords = useMemo(() => {
@@ -574,13 +596,11 @@ export default function RideScreen() {
           interactive={false}
           style={styles.map}
         />
-        {shownInfo.points.length > 1 ? (
+        {pillText ? (
           <View style={styles.routePill}>
             <Icon name="navigate" size={12} color={COLORS.ink} />
             <Txt variant="micro" color={COLORS.ink}>
-              {[formatDistance(shownInfo.distanceM), formatDuration(shownInfo.durationS)]
-                .filter(Boolean)
-                .join(' · ')}
+              {pillText}
             </Txt>
           </View>
         ) : null}
