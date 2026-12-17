@@ -3349,12 +3349,20 @@ function chatProofPass() {
     sleep(800);
     adb(['shell', 'input', 'text', text]);
     sleep(900);
-    if (tapText('ابعت', { label: `${label}-send`, optional: true })) {
-      sleep(4000);
-      return true;
+    // The quick-reply chips are labelled «ابعت: …», so a text search for «ابعت»
+    // can land on a chip. The send button is the node whose whole label is
+    // exactly that word.
+    const send = uiNodes().find(
+      (node) => String(node.desc || '').trim() === 'ابعت' || String(node.text || '').trim() === 'ابعت',
+    );
+    if (!send) {
+      note(`${label}: the send button was not found`);
+      return false;
     }
-    note(`${label}: the send button was not found`);
-    return false;
+    note(`${label}: send button at ${send.x},${send.y}`);
+    adb(['shell', 'input', 'tap', String(send.x), String(send.y)]);
+    sleep(4000);
+    return true;
   };
   if (!SB_URL || !SB_KEY) {
     note('chat: no Supabase credentials in this job');
