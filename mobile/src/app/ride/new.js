@@ -34,7 +34,9 @@ import Icon from '../../components/Icon';
 import LiveMap from '../../components/LiveMap';
 import { ErrorNote, Txt } from '../../components/ui';
 import PriceField from '../../components/PriceField';
-import { createRide, getAreas
+import {
+  createRide,
+  getAreas,
   getMyAddresses,
   saveMyAddress,
 } from '../../lib/api';
