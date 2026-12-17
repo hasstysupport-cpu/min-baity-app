@@ -3462,6 +3462,60 @@ function chatProofPass() {
   }
 }
 
+// 18. The rider's saved places: a chip comes from his own rows, tapping it
+//     fills the destination, and a destination he just used can be kept.
+function placesPass() {
+  note('--- the rider\'s saved places ---');
+  const show = (name) => {
+    const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
+    shot(name);
+    note(`${name}: ${texts.slice(0, 20).join(' | ') || 'no text nodes'}`);
+    if (!alive()) note(`${name}: APP PROCESS GONE`);
+    return texts;
+  };
+  if (!SB_URL || !SB_KEY) {
+    note('places: no Supabase credentials in this job');
+    return;
+  }
+  const rider = apiSignIn(NEG_CUSTOMER);
+  if (!rider) {
+    note('places: the sign-in through the API failed');
+    return;
+  }
+  // Start from a known state: no saved places for this account.
+  rest(`/rest/v1/addresses?user_id=eq.${rider.userId}`, { method: 'DELETE', token: rider.token });
+  freshLogin(NEG_CUSTOMER, 'flash123', 'places rider');
+  deepLink('ride/new', 'places-new-ride');
+  sleep(13000);
+  show('pl1-no-places');
+  // One saved place, written the way the screen writes it.
+  rest('/rest/v1/addresses', {
+    method: 'POST',
+    token: rider.token,
+    body: {
+      user_id: rider.userId,
+      label: 'البيت',
+      lat: 31.2049412,
+      lng: 30.5487811,
+      address_text: 'شارع ٥ • فوه',
+    },
+  });
+  // Back to the screen so it reads the row fresh.
+  deepLink('ride/new', 'places-new-ride-again');
+  sleep(12000);
+  show('pl2-home-chip');
+  if (tapText('البيت', { label: 'places-use-home', optional: true })) {
+    sleep(9000);
+    show('pl3-destination-from-chip');
+    if (tapText('احفظ الشغل', { label: 'places-save-work', optional: true })) {
+      sleep(7000);
+      show('pl4-work-saved');
+    } else note('places: the save chip was not on screen');
+  } else note('places: the home chip was not found');
+  note(`places: rows now ${JSON.stringify(rest(`/rest/v1/addresses?select=label,address_text,lat,lng&user_id=eq.${rider.userId}`, { token: rider.token }))}`);
+  note('--- places pass done ---');
+}
+
 // 12. Support and the errand from the customer's own screen. Both live below the
 //     fold of his ride screen, and the emulator's swipes kept leaving them on the
 //     bottom edge where a tap by reported bounds does nothing. The screen is made
@@ -5173,6 +5227,8 @@ function main() {
       driverSupportPass();
     } else if (STAGE === 'chatproof') {
       chatProofPass();
+    } else if (STAGE === 'places') {
+      placesPass();
     } else if (STAGE === 'award') {
       weekAwardPass();
     } else if (STAGE === 'crashprobe') {
