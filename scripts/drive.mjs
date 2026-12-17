@@ -3327,6 +3327,125 @@ function driverSupportPass() {
   }
 }
 
+// 17. The ride chat, both directions: a message from the other side arriving
+//     without a refresh, the customer writing one, the driver reading it and
+//     answering, and the customer reading the answer.
+function chatProofPass() {
+  note('--- the ride chat, both ways ---');
+  const show = (name) => {
+    const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
+    shot(name);
+    note(`${name}: ${texts.slice(0, 18).join(' | ') || 'no text nodes'}`);
+    if (!alive()) note(`${name}: APP PROCESS GONE`);
+    return texts;
+  };
+  const typeMessage = (label, text) => {
+    const field = uiNodes().find((node) => node.cls.includes('EditText'));
+    if (!field) {
+      note(`${label}: no message field`);
+      return false;
+    }
+    adb(['shell', 'input', 'tap', String(field.x), String(field.y)]);
+    sleep(800);
+    adb(['shell', 'input', 'text', text]);
+    sleep(900);
+    if (tapText('ابعت', { label: `${label}-send`, optional: true })) {
+      sleep(4000);
+      return true;
+    }
+    note(`${label}: the send button was not found`);
+    return false;
+  };
+  if (!SB_URL || !SB_KEY) {
+    note('chat: no Supabase credentials in this job');
+    return;
+  }
+  const rider = apiSignIn(NEG_CUSTOMER);
+  const driver = apiSignIn(NEG_DRIVER_A);
+  if (!rider || !driver) {
+    note('chat: a sign-in through the API failed');
+    return;
+  }
+  const providers = rest(`/rest/v1/providers?select=id,name,phone&phone=eq.${NEG_DRIVER_A}`, { token: rider.token });
+  const provider = Array.isArray(providers) ? providers[0] : null;
+  if (!provider) {
+    note('chat: the driver has no provider row');
+    return;
+  }
+  rest('/rest/v1/driver_locations', {
+    method: 'POST',
+    token: driver.token,
+    body: { driver_id: provider.id, lat: 31.2045, lng: 30.549, heading: 90, is_online: true, updated_at: new Date().toISOString() },
+    prefer: 'resolution=merge-duplicates',
+  });
+  rest('/rest/v1/rides', {
+    method: 'POST',
+    token: rider.token,
+    body: {
+      customer_id: rider.userId,
+      driver_id: provider.id,
+      vehicle: 'tuktuk',
+      pickup_lat: 31.2049412,
+      pickup_lng: 30.5487811,
+      pickup_text: 'مدينة فوه',
+      drop_lat: 31.225,
+      drop_lng: 30.613,
+      drop_text: 'أبو دراز',
+      offered_price: 15,
+      final_price: 15,
+      status: 'accepted',
+    },
+  });
+  const rows = rest(
+    `/rest/v1/rides?select=id&customer_id=eq.${rider.userId}&driver_id=eq.${provider.id}&status=eq.accepted&order=created_at.desc&limit=1`,
+    { token: rider.token },
+  );
+  const rideId = Array.isArray(rows) && rows[0] ? rows[0].id : null;
+  if (!rideId) {
+    note('chat: the ride was not created');
+    return;
+  }
+  try {
+    freshLogin(NEG_CUSTOMER, 'flash123', 'chat customer');
+    deepLink(`chat/${rideId}?role=customer&title=${encodeURIComponent(provider.name)}`, 'chat-customer');
+    sleep(12000);
+    show('cp1-customer-empty');
+    // The driver's line arrives while the customer is looking at the thread:
+    // no refresh, no tap.
+    rest('/rest/v1/ride_messages', {
+      method: 'POST',
+      token: driver.token,
+      body: {
+        ride_id: rideId,
+        sender_id: driver.userId,
+        sender_role: 'driver',
+        body: 'أنا عند البوابة، استناني دقيقة',
+      },
+    });
+    sleep(6000);
+    show('cp2-driver-line-arrives');
+    // The customer answers from his own keyboard.
+    typeMessage('chat-customer-reply', 'ok%si%saw%syou%sat%sthe%sgate');
+    show('cp3-customer-replied');
+    note(`chat: rows now ${JSON.stringify(rest(`/rest/v1/ride_messages?select=sender_role,body&ride_id=eq.${rideId}&order=created_at`, { token: rider.token }))}`);
+    // The driver opens the same thread and finds both lines.
+    freshLogin(NEG_DRIVER_A, 'flash123', 'chat driver');
+    deepLink(`chat/${rideId}?role=driver&title=${encodeURIComponent('أحمد سيد')}`, 'chat-driver');
+    sleep(12000);
+    show('cp4-driver-sees-thread');
+    typeMessage('chat-driver-reply', 'on%sthe%sway');
+    show('cp5-driver-replied');
+    // And back to the customer, who has to see the driver's answer.
+    freshLogin(NEG_CUSTOMER, 'flash123', 'chat customer again');
+    deepLink(`chat/${rideId}?role=customer&title=${encodeURIComponent(provider.name)}`, 'chat-customer-again');
+    sleep(12000);
+    show('cp6-customer-sees-answer');
+  } finally {
+    rest(`/rest/v1/rides?id=eq.${rideId}`, { method: 'PATCH', token: rider.token, body: { status: 'cancelled' } });
+    note('--- chat pass done ---');
+  }
+}
+
 // 12. Support and the errand from the customer's own screen. Both live below the
 //     fold of his ride screen, and the emulator's swipes kept leaving them on the
 //     bottom edge where a tap by reported bounds does nothing. The screen is made
@@ -5036,6 +5155,8 @@ function main() {
       twoLinesNoCaptainPass();
     } else if (STAGE === 'driversupport') {
       driverSupportPass();
+    } else if (STAGE === 'chatproof') {
+      chatProofPass();
     } else if (STAGE === 'award') {
       weekAwardPass();
     } else if (STAGE === 'crashprobe') {
