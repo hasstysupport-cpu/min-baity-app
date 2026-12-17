@@ -3425,9 +3425,13 @@ function chatProofPass() {
     sleep(6000);
     show('cp2-driver-line-arrives');
     // The customer answers from his own keyboard.
-    typeMessage('chat-customer-reply', 'ok%si%saw%syou%sat%sthe%sgate');
+    typeMessage('chat-customer-reply', 'ok%si%ssee%syou%sat%sthe%sgate');
     show('cp3-customer-replied');
     note(`chat: rows now ${JSON.stringify(rest(`/rest/v1/ride_messages?select=sender_role,body&ride_id=eq.${rideId}&order=created_at`, { token: rider.token }))}`);
+    // His ride screen has to show the driver's line without opening the thread.
+    deepLink(`ride/${rideId}`, 'chat-ride-with-message');
+    sleep(11000);
+    show('cp7-ride-shows-driver-line');
     // The driver opens the same thread and finds both lines.
     freshLogin(NEG_DRIVER_A, 'flash123', 'chat driver');
     deepLink(`chat/${rideId}?role=driver&title=${encodeURIComponent('أحمد سيد')}`, 'chat-driver');
@@ -3435,6 +3439,10 @@ function chatProofPass() {
     show('cp4-driver-sees-thread');
     typeMessage('chat-driver-reply', 'on%sthe%sway');
     show('cp5-driver-replied');
+    // And his trip screen has to show the customer's line.
+    deepLink(`driver/trip/${rideId}`, 'chat-trip-with-message');
+    sleep(11000);
+    show('cp8-trip-shows-customer-line');
     // And back to the customer, who has to see the driver's answer.
     freshLogin(NEG_CUSTOMER, 'flash123', 'chat customer again');
     deepLink(`chat/${rideId}?role=customer&title=${encodeURIComponent(provider.name)}`, 'chat-customer-again');
