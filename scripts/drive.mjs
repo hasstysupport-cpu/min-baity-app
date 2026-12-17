@@ -3500,7 +3500,11 @@ function placesPass() {
       address_text: 'شارع ٥ • فوه',
     },
   });
-  // Back to the screen so it reads the row fresh.
+  // Back to the screen so it reads the row fresh. Opening the same route twice
+  // reuses the mounted screen and its effect does not run again, so go home
+  // first: that is what a person does anyway.
+  deepLink('', 'places-home');
+  sleep(6000);
   deepLink('ride/new', 'places-new-ride-again');
   sleep(12000);
   show('pl2-home-chip');
