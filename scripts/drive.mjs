@@ -3607,6 +3607,82 @@ function receiptPass() {
   }
 }
 
+// A request that lands while the driver is not on his home screen. The driver's
+// phone is signed in and parked on his account screen, the rider sends a request
+// through the API, and the strip has to appear over the account screen and open
+// the request when tapped.
+function bannerPass() {
+  note('--- a request that lands off the driver home ---');
+  const show = (name) => {
+    const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
+    shot(name);
+    note(`${name}: ${texts.slice(0, 24).join(' | ') || 'no text nodes'}`);
+    if (!alive()) note(`${name}: APP PROCESS GONE`);
+    return texts;
+  };
+  if (!SB_URL || !SB_KEY) {
+    note('banner: no Supabase credentials in this job');
+    return;
+  }
+  const rider = apiSignIn(NEG_CUSTOMER);
+  const driver = apiSignIn(NEG_DRIVER_A);
+  if (!rider || !driver) {
+    note('banner: a sign-in through the API failed');
+    return;
+  }
+  const providers = rest(`/rest/v1/providers?select=id,name&phone=eq.${NEG_DRIVER_A}`, { token: rider.token });
+  const provider = Array.isArray(providers) ? providers[0] : null;
+  if (!provider) {
+    note('banner: the driver has no provider row');
+    return;
+  }
+  // The strip asks the same row the customers read, so the driver is put online
+  // the way the walk does it elsewhere: a real driver_locations row.
+  rest('/rest/v1/driver_locations', {
+    method: 'POST',
+    token: driver.token,
+    body: { driver_id: provider.id, lat: 31.2049412, lng: 30.5487811, heading: 0, is_online: true, updated_at: new Date().toISOString() },
+    prefer: 'resolution=merge-duplicates',
+  });
+  try {
+    freshLogin(NEG_DRIVER_A, 'flash123', 'banner driver');
+    deepLink('driver/account', 'banner-account');
+    sleep(14000);
+    show('bn1-account-before');
+    // The request itself, from the rider's side, while the driver reads his
+    // account screen.
+    rest('/rest/v1/rides', {
+      method: 'POST',
+      token: rider.token,
+      body: {
+        customer_id: rider.userId,
+        vehicle: 'tuktuk',
+        pickup_lat: 31.2049412,
+        pickup_lng: 30.5487811,
+        pickup_text: 'مدينة فوه',
+        drop_lat: 31.225,
+        drop_lng: 30.613,
+        drop_text: 'أبو دراز',
+        offered_price: 20,
+        status: 'requested',
+      },
+    });
+    sleep(9000);
+    const strip = show('bn2-strip');
+    const seen = strip.some((t) => t.includes('مشوار جديد'));
+    note(`banner: the strip appeared over the account screen: ${seen ? 'yes' : 'NO'}`);
+    if (!seen) return;
+    if (!tapText('مشوار جديد', { label: 'banner-tap', optional: true })) {
+      note('banner: the strip could not be tapped');
+      return;
+    }
+    sleep(11000);
+    show('bn3-request-opened');
+  } finally {
+    note('--- banner pass done ---');
+  }
+}
+
 // A finished ride, ordered again from its receipt: the two ends and the fare
 // the last one was agreed at land on the request screen ready to send. The ride
 // is made through the API so the walk photographs a real row, and the screen is
@@ -5404,6 +5480,8 @@ function main() {
       receiptPass();
     } else if (STAGE === 'repeat') {
       repeatPass();
+    } else if (STAGE === 'banner') {
+      bannerPass();
     } else if (STAGE === 'award') {
       weekAwardPass();
     } else if (STAGE === 'crashprobe') {
