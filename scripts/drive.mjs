@@ -3520,6 +3520,93 @@ function placesPass() {
   note('--- places pass done ---');
 }
 
+// 19. The receipt: a finished ride opened from the history, the page itself,
+//     the share sheet, and the same page reached from the ride screen.
+function receiptPass() {
+  note('--- the ride receipt ---');
+  const show = (name) => {
+    const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
+    shot(name);
+    note(`${name}: ${texts.slice(0, 20).join(' | ') || 'no text nodes'}`);
+    if (!alive()) note(`${name}: APP PROCESS GONE`);
+    return texts;
+  };
+  if (!SB_URL || !SB_KEY) {
+    note('receipt: no Supabase credentials in this job');
+    return;
+  }
+  const rider = apiSignIn(NEG_CUSTOMER);
+  const driver = apiSignIn(NEG_DRIVER_A);
+  if (!rider || !driver) {
+    note('receipt: a sign-in through the API failed');
+    return;
+  }
+  const providers = rest(`/rest/v1/providers?select=id,name,plate,vehicle_type,phone&phone=eq.${NEG_DRIVER_A}`, { token: rider.token });
+  const provider = Array.isArray(providers) ? providers[0] : null;
+  if (!provider) {
+    note('receipt: the driver has no provider row');
+    return;
+  }
+  rest('/rest/v1/rides', {
+    method: 'POST',
+    token: rider.token,
+    body: {
+      customer_id: rider.userId,
+      driver_id: provider.id,
+      vehicle: 'tuktuk',
+      pickup_lat: 31.2049412,
+      pickup_lng: 30.5487811,
+      pickup_text: 'مدينة فوه',
+      drop_lat: 31.225,
+      drop_lng: 30.613,
+      drop_text: 'أبو دراز',
+      offered_price: 15,
+      final_price: 15,
+      status: 'completed',
+    },
+  });
+  const rows = rest(
+    `/rest/v1/rides?select=id&customer_id=eq.${rider.userId}&driver_id=eq.${provider.id}&status=eq.completed&order=created_at.desc&limit=1`,
+    { token: rider.token },
+  );
+  const rideId = Array.isArray(rows) && rows[0] ? rows[0].id : null;
+  if (!rideId) {
+    note('receipt: the ride was not created');
+    return;
+  }
+  try {
+    freshLogin(NEG_CUSTOMER, 'flash123', 'receipt rider');
+    deepLink('orders', 'receipt-history');
+    sleep(13000);
+    show('rc1-history');
+    if (tapText('الفاتورة', { label: 'receipt-open', optional: true })) {
+      sleep(9000);
+      show('rc2-receipt');
+      if (tapText('ابعت الفاتورة', { label: 'receipt-share', optional: true })) {
+        sleep(6000);
+        show('rc3-share-sheet');
+        adb(['shell', 'input', 'keyevent', 'KEYCODE_BACK'], { allowFail: true });
+        sleep(2500);
+      } else note('receipt: the share button was not found');
+    } else note('receipt: the receipt link was not on the history row');
+    deepLink(`ride/${rideId}`, 'receipt-ride-screen');
+    sleep(11000);
+    show('rc4-ride-screen');
+    if (tapText('فاتورة المشوار', { label: 'receipt-from-ride', optional: true })) {
+      sleep(9000);
+      show('rc5-receipt-from-ride');
+    } else note('receipt: the link on the ride screen was not found');
+    // The request screen after the hint moved inside the card.
+    deepLink('', 'receipt-home');
+    sleep(5000);
+    deepLink('ride/new', 'receipt-request');
+    sleep(12000);
+    show('rc6-request-screen');
+  } finally {
+    note('--- receipt pass done ---');
+  }
+}
+
 // 12. Support and the errand from the customer's own screen. Both live below the
 //     fold of his ride screen, and the emulator's swipes kept leaving them on the
 //     bottom edge where a tap by reported bounds does nothing. The screen is made
@@ -5233,6 +5320,8 @@ function main() {
       chatProofPass();
     } else if (STAGE === 'places') {
       placesPass();
+    } else if (STAGE === 'receipt') {
+      receiptPass();
     } else if (STAGE === 'award') {
       weekAwardPass();
     } else if (STAGE === 'crashprobe') {
