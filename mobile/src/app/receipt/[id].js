@@ -7,7 +7,7 @@
 
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Icon from '../../components/Icon';
@@ -126,7 +126,23 @@ export default function ReceiptScreen() {
               <Row label="السواق" value={driver.name || 'سواق'} strong />
               <Row label="النمرة" value={driver.plate || 'مش مسجلة'} />
               <Row label="العربية" value={vehicleLabel(driver.vehicle_type)} />
-              {driver.phone ? <Row label="تليفونه" value={driver.phone} /> : null}
+              {driver.phone ? (
+                // A number he can read is half the job; the receipt is where he
+                // goes back to a driver he liked, so the number dials.
+                <Pressable
+                  onPress={() => Linking.openURL(`tel:${driver.phone}`).catch(() => {})}
+                  style={styles.row}
+                  accessibilityRole="button"
+                  accessibilityLabel={`اتصل بالسواق ${driver.phone}`}
+                >
+                  <Txt variant="caption" color={COLORS.muted}>
+                    تليفونه
+                  </Txt>
+                  <Txt variant="body" color={COLORS.accent} style={{ flex: 1, textAlign: 'left' }}>
+                    {driver.phone}
+                  </Txt>
+                </Pressable>
+              ) : null}
             </View>
           ) : null}
 

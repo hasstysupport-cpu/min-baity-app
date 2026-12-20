@@ -708,6 +708,9 @@ export default function RideScreen() {
                             </Txt>
                             <Txt variant="caption" color={COLORS.muted} numberOfLines={1}>
                               {vehicleLabel(offer.providers?.vehicle_type)}
+                              {/* The plate is how he finds the right tuk-tuk at
+                                  the curb, and it is already in the row. */}
+                              {offer.providers?.plate ? ` · نمرة ${offer.providers.plate}` : ''}
                               {offer.eta_min ? ` · ${minutesWord(offer.eta_min)}` : ''}
                               {offer.providers?.rating
                                 ? ` · ${Number(offer.providers.rating).toFixed(1)} نجمة${

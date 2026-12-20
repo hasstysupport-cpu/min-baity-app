@@ -106,7 +106,9 @@ export function formatDistance(meters) {
 // as a machine talking.
 export function minutesWord(minutes) {
   const count = Math.max(1, Math.round(minutes));
-  if (count === 1) return 'دقيقة';
+  // «دقيقة» on its own read as a missing number next to a distance: the driver
+  // saw «234 م · دقيقة» with nothing before the word.
+  if (count === 1) return 'دقيقة واحدة';
   if (count === 2) return 'دقيقتين';
   if (count <= 10) return `${count} دقايق`;
   return `${count} دقيقة`;
