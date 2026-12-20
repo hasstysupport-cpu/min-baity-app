@@ -11,6 +11,7 @@ import Icon from '../../components/Icon';
 import { ErrorNote, Txt } from '../../components/ui';
 import { driverPhotoUrl, getDriverProfile, getDriverRatings } from '../../lib/api';
 import { COLORS, RADIUS, SPACE, vehicleLabel } from '../../lib/constants';
+import { placeCall } from '../../lib/demo';
 import { isTopDriver } from '../../lib/badges';
 
 function Stars({ value, size = 16 }) {
@@ -126,7 +127,7 @@ export default function DriverPage() {
 
           {driver.phone ? (
             <Pressable
-              onPress={() => Linking.openURL(`tel:${driver.phone}`)}
+              onPress={() => placeCall(driver.phone)}
               style={({ pressed }) => [styles.callRow, pressed && { opacity: 0.9 }]}
               accessibilityRole="button"
             >

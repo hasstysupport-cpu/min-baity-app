@@ -47,6 +47,7 @@ import {
   suggestRidePrice,
 } from '../../lib/api';
 import { COLORS, FONTS, FUWWAH, RADIUS, SPACE, vehicleLabel } from '../../lib/constants';
+import { placeCall } from '../../lib/demo';
 import { DEMO_LINE } from '../../lib/legal';
 import { haversineKm } from '../../lib/format';
 import { realtimeChannel, supabase } from '../../lib/supabase';
@@ -862,7 +863,7 @@ export default function RideScreen() {
                 ) : null}
                 {ride.providers?.phone ? (
                   <Pressable
-                    onPress={() => Linking.openURL(`tel:${ride.providers.phone}`)}
+                    onPress={() => placeCall(ride.providers.phone)}
                     hitSlop={8}
                     accessibilityRole="button"
                     accessibilityLabel={`اتصل بالسواق ${ride.providers.phone}`}

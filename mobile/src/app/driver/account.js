@@ -25,6 +25,7 @@ import {
 } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { COLORS, RADIUS, SPACE } from '../../lib/constants';
+import { DEMO_DOCS_NOTE, DEMO_MODE } from '../../lib/demo';
 import { formatDate, formatTime, money } from '../../lib/format';
 
 const DOC_LABEL = { id_card: 'بطاقتك', selfie: 'صورة السيلفي', vehicle: 'صورة العربية', papers: 'أوراق العربية' };
@@ -126,6 +127,10 @@ export default function DriverAccount() {
   const reupload = async (kind) => {
     if (!provider?.id || busyKind) return;
     setError('');
+    if (DEMO_MODE) {
+      setError(DEMO_DOCS_NOTE);
+      return;
+    }
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
       setError('محتاجين إذن الصور علشان ترفع الصورة تاني');

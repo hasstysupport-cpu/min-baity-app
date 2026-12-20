@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../../components/Icon';
 import { ErrorNote, Txt } from '../../components/ui';
 import { submitDriverApplication } from '../../lib/api';
+import { DEMO_DOCS_NOTE, DEMO_MODE } from '../../lib/demo';
 import { useAuth } from '../../lib/auth';
 import { COLORS, EGYPT_PHONE, RADIUS, SPACE, VEHICLE_TYPES } from '../../lib/constants';
 
@@ -50,6 +51,10 @@ export default function DriverRegister() {
 
   const pick = async (key) => {
     setError('');
+    if (DEMO_MODE) {
+      setError(DEMO_DOCS_NOTE);
+      return;
+    }
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
       setError('محتاجين إذن الصور علشان ترفع البطاقة وصورة العربية');

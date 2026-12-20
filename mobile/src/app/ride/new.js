@@ -42,6 +42,7 @@ import {
 } from '../../lib/api';
 import { describePoint, searchPlaces } from '../../lib/geocode';
 import { useAuth } from '../../lib/auth';
+import { DEMO_MODE, placeCall } from '../../lib/demo';
 import { COLORS, ELEVATION, FUWWAH, RADIUS, SPACE, VEHICLES } from '../../lib/constants';
 import { matchesArabic, money } from '../../lib/format';
 import { fetchRoute, formatDistance, formatDuration } from '../../lib/route';
@@ -377,10 +378,16 @@ export default function NewRideScreen() {
     }
   };
 
+  // 123 is Egypt's police emergency line. In the trial build this button must
+  // never place that call, so it says so instead of opening the dialer.
   const callEmergency = () => {
+    if (DEMO_MODE) {
+      Alert.alert('زر الطوارئ', 'زر الطوارئ مش شغال في النسخة التجريبية. لو في خطر حقيقي اتصل بالطوارئ من تليفونك.');
+      return;
+    }
     Alert.alert('زر الطوارئ', 'هنفتح لوحة الاتصال على رقم الطوارئ 123.', [
       { text: 'إلغاء', style: 'cancel' },
-      { text: 'اتصل', style: 'destructive', onPress: () => Linking.openURL('tel:123').catch(() => {}) },
+      { text: 'اتصل', style: 'destructive', onPress: () => placeCall('123') },
     ]);
   };
 

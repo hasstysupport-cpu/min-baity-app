@@ -10,6 +10,12 @@ jobs:
     env:
       EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+      # The trial build. Turns off the two things a demo must not do: collect a
+      # driver's identity papers into a project where they cannot be deleted by
+      # the person who sent them, and place real phone calls from seeded numbers
+      # (one of them 123, Egypt's police emergency line). A real build drops this
+      # line and both work.
+      EXPO_PUBLIC_DEMO_MODE: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

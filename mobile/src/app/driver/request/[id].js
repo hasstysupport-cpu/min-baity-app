@@ -26,6 +26,7 @@ import {
 } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth';
 import { COLORS, RADIUS, SPACE } from '../../../lib/constants';
+import { placeCall } from '../../../lib/demo';
 import { haversineKm } from '../../../lib/format';
 import { fetchRoute, formatDistance, formatDuration } from '../../../lib/route';
 
@@ -212,7 +213,7 @@ export default function DriverRequestScreen() {
               </Txt>
               {customer.phone ? (
                 <Pressable
-                  onPress={() => Linking.openURL(`tel:${customer.phone}`)}
+                  onPress={() => placeCall(customer.phone)}
                   style={styles.callRow}
                   accessibilityLabel={`اتصل بالزبون ${customer.phone}`}
                 >
