@@ -3667,12 +3667,15 @@ function bannerPass() {
         status: 'requested',
       },
     });
-    sleep(9000);
+    sleep(6000);
     const strip = show('bn2-strip');
     const seen = strip.some((t) => t.includes('مشوار جديد'));
     note(`banner: the strip appeared over the account screen: ${seen ? 'yes' : 'NO'}`);
     if (!seen) return;
-    if (!tapText('مشوار جديد', { label: 'banner-tap', optional: true })) {
+    // The strip is tapped by its own full label: a shorter word matches the
+    // card behind it and the tap goes nowhere.
+    const label = strip.find((t) => t.includes('مشوار جديد')) || 'مشوار جديد';
+    if (!tapText(label, { label: 'banner-tap', optional: true })) {
       note('banner: the strip could not be tapped');
       return;
     }
