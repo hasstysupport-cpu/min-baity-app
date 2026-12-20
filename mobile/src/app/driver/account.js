@@ -28,6 +28,9 @@ import { COLORS, RADIUS, SPACE } from '../../lib/constants';
 import { formatDate, formatTime, money } from '../../lib/format';
 
 const DOC_LABEL = { id_card: 'بطاقتك', selfie: 'صورة السيلفي', vehicle: 'صورة العربية', papers: 'أوراق العربية' };
+// The four the office asks for, in the order he should send them. Listed even
+// when missing, so the screen says what is still owed.
+const REQUIRED_DOCS = ['id_card', 'selfie', 'vehicle', 'papers'];
 
 // The vehicle is stored by id; the screen speaks Arabic.
 const VEHICLE_LABEL = {
@@ -360,59 +363,86 @@ export default function DriverAccount() {
           </View>
         ) : null}
 
-        {/* 3. the documents, each with its own state */}
+        {/* 3. the documents, each with its own state.
+            The four papers the office asks for are always listed, each on its
+            own line. "مفيش صور مرفوعة" under a heading that said صورك left a
+            driver looking at the two photos of himself right above it and
+            thinking the app had lost them; a missing paper now says it is
+            missing and offers the upload. */}
         <View style={styles.card}>
           <Txt size={13} weight="semi" style={{ marginBottom: SPACE.sm }}>
-            صورك
+            أوراقك
           </Txt>
-          {documents.length === 0 ? (
-            <Txt size={12} color={COLORS.muted}>
-              مفيش صور مرفوعة
-            </Txt>
-          ) : (
-            documents.map((doc) => {
-              const rejected = doc.status === 'rejected';
-              const tone = rejected ? COLORS.danger : doc.status === 'approved' ? COLORS.ok : COLORS.warn;
+          {REQUIRED_DOCS.map((kind) => {
+            const doc = documents.find((row) => row.kind === kind) || null;
+            if (!doc) {
               return (
-                <View key={doc.id} style={styles.docRow} testID={`doc-${doc.kind}`}>
-                  <View style={[styles.docBadge, { borderColor: tone }]}>
-                    <Icon
-                      name={rejected ? 'close-circle-outline' : doc.status === 'approved' ? 'checkmark-circle' : 'time-outline'}
-                      size={15}
-                      color={tone}
-                    />
+                <View key={kind} style={styles.docRow} testID={`doc-${kind}`}>
+                  <View style={[styles.docBadge, { borderColor: COLORS.line }]}>
+                    <Icon name="document-text-outline" size={15} color={COLORS.muted} />
                   </View>
                   <View style={{ flex: 1, alignItems: 'flex-end' }}>
                     <Txt size={13} weight="semi">
-                      {DOC_LABEL[doc.kind] || doc.kind}
+                      {DOC_LABEL[kind] || kind}
                     </Txt>
-                    <Txt size={11} color={rejected ? COLORS.danger : COLORS.muted} style={{ marginTop: 2 }} numberOfLines={2}>
-                      {rejected
-                        ? doc.reject_reason || 'الصورة مش واضحة، ارفعها تاني'
-                        : doc.status === 'approved'
-                          ? 'مقبولة'
-                          : 'تحت المراجعة'}
+                    <Txt size={11} color={COLORS.muted} style={{ marginTop: 2 }}>
+                      مش مرفوعة
                     </Txt>
                   </View>
-                  {rejected || doc.status === 'pending' ? (
-                    <Pressable
-                      onPress={() => reupload(doc.kind)}
-                      style={styles.reupload}
-                      testID={`reupload-${doc.kind}`}
-                    >
-                      {busyKind === doc.kind ? (
-                        <ActivityIndicator size="small" color={COLORS.orange} />
-                      ) : (
-                        <Txt size={11} weight="semi" color={COLORS.orange}>
-                          ارفع تاني
-                        </Txt>
-                      )}
-                    </Pressable>
-                  ) : null}
+                  <Pressable
+                    onPress={() => reupload(kind)}
+                    style={styles.reupload}
+                    accessibilityRole="button"
+                    accessibilityLabel={`ارفع ${DOC_LABEL[kind] || kind}`}
+                  >
+                    <Txt size={11} weight="semi" color={COLORS.orange}>
+                      {busyKind === kind ? 'بترفع…' : 'ارفعها'}
+                    </Txt>
+                  </Pressable>
                 </View>
               );
-            })
-          )}
+            }
+            const rejected = doc.status === 'rejected';
+            const tone = rejected ? COLORS.danger : doc.status === 'approved' ? COLORS.ok : COLORS.warn;
+            return (
+              <View key={doc.id} style={styles.docRow} testID={`doc-${doc.kind}`}>
+                <View style={[styles.docBadge, { borderColor: tone }]}>
+                  <Icon
+                    name={rejected ? 'close-circle-outline' : doc.status === 'approved' ? 'checkmark-circle' : 'time-outline'}
+                    size={15}
+                    color={tone}
+                  />
+                </View>
+                <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                  <Txt size={13} weight="semi">
+                    {DOC_LABEL[doc.kind] || doc.kind}
+                  </Txt>
+                  <Txt size={11} color={rejected ? COLORS.danger : COLORS.muted} style={{ marginTop: 2 }} numberOfLines={2}>
+                    {rejected
+                      ? doc.reject_reason || 'الصورة مش واضحة، ارفعها تاني'
+                      : doc.status === 'approved'
+                        ? 'مقبولة'
+                        : 'تحت المراجعة'}
+                  </Txt>
+                </View>
+                {rejected || doc.status === 'pending' ? (
+                  <Pressable
+                    onPress={() => reupload(doc.kind)}
+                    style={styles.reupload}
+                    testID={`reupload-${doc.kind}`}
+                  >
+                    {busyKind === doc.kind ? (
+                      <ActivityIndicator size="small" color={COLORS.orange} />
+                    ) : (
+                      <Txt size={11} weight="semi" color={COLORS.orange}>
+                        ارفع تاني
+                      </Txt>
+                    )}
+                  </Pressable>
+                ) : null}
+              </View>
+            );
+          })}
         </View>
 
         <Pressable
