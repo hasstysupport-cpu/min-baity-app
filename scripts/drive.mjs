@@ -153,6 +153,21 @@ function target(substring) {
   return holders[0] || label;
 }
 
+// The app draws its own dialogs now, so the button says «تمام», not "OK". A
+// walk that taps "OK" leaves the card sitting over the next screen and every
+// control behind it is unreachable.
+function dismissDialog(label = 'dismiss') {
+  const labels = ['تمام', 'OK', 'حسناً', 'موافق'];
+  for (const text of labels) {
+    if (tapText(text, { label: `${label}-${text}`, optional: true })) {
+      sleep(1200);
+      return true;
+    }
+  }
+  note(`${label}: no dialog button found`);
+  return false;
+}
+
 function tapText(substring, { optional = false, label = null } = {}) {
   const name = label || String(substring);
   for (let attempt = 1; attempt <= 2; attempt += 1) {
@@ -3653,6 +3668,18 @@ function firstRunPass() {
     }
     sleep(12000);
     show('fr3-first-home');
+    // The bottom of the first screen. The empty «مشاويرك» block used to be the
+    // last thing here, sliced by the tab bar; a first-time screen has to be
+    // clean all the way down, not only above the fold.
+    for (let i = 0; i < 3; i += 1) {
+      adb(['shell', 'input', 'swipe', '195', '600', '195', '300', '300'], { allowFail: true });
+      sleep(1200);
+    }
+    show('fr3b-home-bottom');
+    for (let i = 0; i < 3; i += 1) {
+      adb(['shell', 'input', 'swipe', '195', '300', '195', '620', '300'], { allowFail: true });
+      sleep(1200);
+    }
     // The menu, the empty history, the account, and the request screen: the four
     // places a new person goes looking for an answer.
     if (tapText('القائمة', { label: 'fr-drawer', optional: true })) {
@@ -3822,20 +3849,23 @@ function gatesPass() {
         note(`gates: the call was blocked: ${after.some((t) => t.includes('مش بتتصل بأرقام حقيقية')) ? 'yes' : 'NO'}`);
         // The alert has to be dismissed before the next screen, or it sits over
         // every frame after it and the next button is never found.
-        tapText('OK', { label: 'gates-dismiss', optional: true });
-        sleep(1500);
+        dismissDialog('gates-dismiss');
       } else note('gates: the call button was not found');
     }
 
     // 3. the emergency button
     deepLink('ride/new', 'gates-request');
     sleep(12000);
+    // Nothing may be left open over the request screen, or the emergency button
+    // is behind a card and the gate is never exercised.
+    dismissDialog('gates-pre-emergency');
     show('gt4-request');
     if (tapText('زر الطوارئ', { label: 'gates-emergency', optional: true })) {
       sleep(4000);
       const after = show('gt5-emergency-blocked');
       note(`gates: the emergency button was blocked: ${after.some((t) => t.includes('مش شغال في النسخة التجريبية')) ? 'yes' : 'NO'}`);
-      tapText('OK', { label: 'gates-dismiss-2', optional: true });
+      dismissDialog('gates-dismiss-2');
+      show('gt6-request-after-dismiss');
     } else note('gates: the emergency button was not found');
   } finally {
     note('--- gates pass done ---');
