@@ -3607,6 +3607,74 @@ function receiptPass() {
   }
 }
 
+// The two things the trial build must not do: take a driver's identity papers,
+// and place a real call from a seeded number. Both buttons stay on the screen,
+// so this walks them and photographs what they say instead.
+function gatesPass() {
+  note('--- the trial build gates ---');
+  const show = (name) => {
+    const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
+    shot(name);
+    note(`${name}: ${texts.slice(0, 24).join(' | ') || 'no text nodes'}`);
+    if (!alive()) note(`${name}: APP PROCESS GONE`);
+    return texts;
+  };
+  if (!SB_URL || !SB_KEY) {
+    note('gates: no Supabase credentials in this job');
+    return;
+  }
+  const rider = apiSignIn(NEG_CUSTOMER);
+  if (!rider) {
+    note('gates: the rider sign-in through the API failed');
+    return;
+  }
+  const providers = rest(`/rest/v1/providers?select=id,name,phone&phone=eq.${NEG_DRIVER_A}`, { token: rider.token });
+  const provider = Array.isArray(providers) ? providers[0] : null;
+  try {
+    // 1. the papers
+    freshLogin(NEG_DRIVER_A, 'flash123', 'gates driver');
+    deepLink('driver/account', 'gates-account');
+    sleep(14000);
+    for (let i = 0; i < 3; i += 1) {
+      adb(['shell', 'input', 'swipe', '195', '700', '195', '300', '300'], { allowFail: true });
+      sleep(1200);
+    }
+    show('gt0-papers');
+    if (tapText('ارفعها', { label: 'gates-upload', optional: true })) {
+      sleep(4000);
+      const after = show('gt1-docs-blocked');
+      note(`gates: papers upload blocked: ${after.some((t) => t.includes('متوقف في النسخة التجريبية')) ? 'yes' : 'NO'}`);
+    } else note('gates: the upload action was not found');
+
+    // 2. the call button on the rider-facing driver page
+    freshLogin(NEG_CUSTOMER, 'flash123', 'gates rider');
+    if (provider) {
+      deepLink(`driver/${provider.id}`, 'gates-driver-page');
+      sleep(12000);
+      show('gt2-driver-page');
+      if (tapText('اتصل بالسواق', { label: 'gates-call', optional: true })) {
+        sleep(4000);
+        const after = show('gt3-call-blocked');
+        note(`gates: the call was blocked: ${after.some((t) => t.includes('مش بتتصل بأرقام حقيقية')) ? 'yes' : 'NO'}`);
+        adb(['shell', 'input', 'keyevent', 'KEYCODE_BACK'], { allowFail: true });
+        sleep(1500);
+      } else note('gates: the call button was not found');
+    }
+
+    // 3. the emergency button
+    deepLink('ride/new', 'gates-request');
+    sleep(12000);
+    show('gt4-request');
+    if (tapText('زر الطوارئ', { label: 'gates-emergency', optional: true })) {
+      sleep(4000);
+      const after = show('gt5-emergency-blocked');
+      note(`gates: the emergency button was blocked: ${after.some((t) => t.includes('مش شغال في النسخة التجريبية')) ? 'yes' : 'NO'}`);
+    } else note('gates: the emergency button was not found');
+  } finally {
+    note('--- gates pass done ---');
+  }
+}
+
 // The same trip again, from the history row itself.
 function againPass() {
   note('--- اطلب تاني from the history row ---');
@@ -5619,6 +5687,8 @@ function main() {
       fillsPass();
     } else if (STAGE === 'again') {
       againPass();
+    } else if (STAGE === 'gates') {
+      gatesPass();
     } else if (STAGE === 'award') {
       weekAwardPass();
     } else if (STAGE === 'crashprobe') {
