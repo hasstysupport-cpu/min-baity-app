@@ -12,32 +12,35 @@
 // in front of customers — and it stays out of the way on the two screens that
 // already show the request (his home and a request page).
 
-import { usePathname, useRouter } from 'expo-router';
+import { useRouter, useSegments } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Icon from './Icon';
 import { Txt } from './ui';
-import { getDriverLocation, getRide, realtimeChannel } from '../lib/api';
+import { getDriverLocation, getRide } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { COLORS, RADIUS, SPACE } from '../lib/constants';
 import { money } from '../lib/format';
-import { supabase } from '../lib/supabase';
+import { realtimeChannel, supabase } from '../lib/supabase';
 
 const VISIBLE_MS = 15000;
 
 export default function NewRequestBanner() {
   const { driver } = useAuth();
-  const pathname = usePathname();
+  const segments = useSegments();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [ride, setRide] = useState(null);
   const hideRef = useRef(null);
 
   const approved = driver?.status === 'approved';
-  // The two screens that already show the request do not need a strip over them.
-  const covered = pathname === '/driver' || pathname.startsWith('/driver/request');
+  // The two screens that already show the request do not need a strip over them:
+  // the driver home (the list) and a request page. Read from the router's own
+  // segments, the way the root layout reads where it is.
+  const inDriverArea = segments[0] === 'driver';
+  const covered = inDriverArea && (segments[1] === undefined || segments[1] === 'request');
 
   useEffect(() => {
     if (!approved || !driver?.id) return undefined;
