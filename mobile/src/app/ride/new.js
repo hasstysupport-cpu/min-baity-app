@@ -556,7 +556,10 @@ export default function NewRideScreen() {
         <ScrollView
           style={{ flex: 1 }}
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingBottom: SPACE.sm }}
+          // The share and emergency row is fixed under the list, so on a short
+          // screen the last service row was sliced by it. The list scrolls clear
+          // of the footer instead.
+          contentContainerStyle={{ paddingBottom: shortScreen ? 84 : SPACE.sm }}
         >
           <View style={styles.sheetHead}>
             <Txt variant="subheading">اختار الخدمة اللي تناسبك</Txt>
