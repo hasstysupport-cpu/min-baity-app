@@ -703,7 +703,7 @@ const styles = StyleSheet.create({
   customerSaidCard: { padding: SPACE.md, borderColor: COLORS.orange, borderWidth: 1 },
   errandAlertHead: { flexDirection: 'row', alignItems: 'center', gap: 6, width: '100%' },
   errandButtons: { flexDirection: 'row', gap: SPACE.sm, marginTop: SPACE.sm, width: '100%' },
-  errandYes: { flex: 1, backgroundColor: COLORS.primary, borderRadius: RADIUS.md, paddingVertical: 11, alignItems: 'center' },
+  errandYes: { flex: 1, backgroundColor: COLORS.accent, borderRadius: RADIUS.md, paddingVertical: 11, alignItems: 'center' },
   errandNo: { flex: 1, backgroundColor: COLORS.raised, borderWidth: 1, borderColor: COLORS.line, borderRadius: RADIUS.md, paddingVertical: 11, alignItems: 'center' },
   errandAnswer: { flexDirection: 'row', alignItems: 'center', gap: SPACE.xs, marginTop: SPACE.sm },
   map: { borderRadius: 0, borderWidth: 0 },

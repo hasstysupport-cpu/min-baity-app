@@ -133,7 +133,7 @@ const styles = StyleSheet.create({
     gap: SPACE.sm,
     paddingHorizontal: SPACE.md,
     paddingVertical: SPACE.sm,
-    backgroundColor: COLORS.primary,
+    backgroundColor: COLORS.accent,
     borderRadius: RADIUS.lg,
     zIndex: 50,
     elevation: 8,

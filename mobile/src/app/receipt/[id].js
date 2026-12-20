@@ -159,8 +159,8 @@ export default function ReceiptScreen() {
               accessibilityLabel="اطلب نفس المشوار تاني"
               testID="receipt-repeat"
             >
-              <Icon name="navigate-outline" size={17} color={COLORS.primary} />
-              <Txt variant="bodyStrong" color={COLORS.primary}>
+              <Icon name="navigate-outline" size={17} color={COLORS.accent} />
+              <Txt variant="bodyStrong" color={COLORS.accent}>
                 اطلب نفس المشوار تاني
               </Txt>
             </Pressable>
@@ -202,7 +202,7 @@ const styles = StyleSheet.create({
     gap: SPACE.sm,
     borderRadius: RADIUS.md,
     borderWidth: 1,
-    borderColor: COLORS.primary,
+    borderColor: COLORS.accent,
     paddingVertical: 13,
   },
   shareBtn: {
@@ -210,7 +210,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: SPACE.sm,
-    backgroundColor: COLORS.primary,
+    backgroundColor: COLORS.accent,
     borderRadius: RADIUS.md,
     paddingVertical: 14,
   },
