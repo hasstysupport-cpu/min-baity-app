@@ -4429,7 +4429,7 @@ function tripPass() {
     sleep(7000);
     show(step.shot);
   }
-  const row = rest(`/rest/v1/rides?select=status,final_price,completed_at&id=eq.${rideId}`, { token: driver.token });
+  const row = rest(`/rest/v1/rides?select=status,final_price&id=eq.${rideId}`, { token: driver.token });
   note(`trip: the row after the last tap ${JSON.stringify(row)}`);
 
   // What the customer is left with: the finished ride and its rating prompt.
