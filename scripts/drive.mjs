@@ -3607,6 +3607,86 @@ function receiptPass() {
   }
 }
 
+// A finished ride, ordered again from its receipt: the two ends and the fare
+// the last one was agreed at land on the request screen ready to send. The ride
+// is made through the API so the walk photographs a real row, and the screen is
+// made tall so the receipt's two buttons are both on one frame.
+function repeatPass() {
+  note('--- the same ride again, from its receipt ---');
+  const show = (name) => {
+    const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
+    shot(name);
+    note(`${name}: ${texts.slice(0, 24).join(' | ') || 'no text nodes'}`);
+    if (!alive()) note(`${name}: APP PROCESS GONE`);
+    return texts;
+  };
+  if (!SB_URL || !SB_KEY) {
+    note('repeat: no Supabase credentials in this job');
+    return;
+  }
+  const rider = apiSignIn(NEG_CUSTOMER);
+  const driver = apiSignIn(NEG_DRIVER_A);
+  if (!rider || !driver) {
+    note('repeat: a sign-in through the API failed');
+    return;
+  }
+  const providers = rest(`/rest/v1/providers?select=id,name,plate&phone=eq.${NEG_DRIVER_A}`, { token: rider.token });
+  const provider = Array.isArray(providers) ? providers[0] : null;
+  if (!provider) {
+    note('repeat: the driver has no provider row');
+    return;
+  }
+  rest('/rest/v1/rides', {
+    method: 'POST',
+    token: rider.token,
+    body: {
+      customer_id: rider.userId,
+      driver_id: provider.id,
+      vehicle: 'tuktuk',
+      pickup_lat: 31.2049412,
+      pickup_lng: 30.5487811,
+      pickup_text: 'مدينة فوه',
+      drop_lat: 31.225,
+      drop_lng: 30.613,
+      drop_text: 'أبو دراز',
+      offered_price: 15,
+      final_price: 15,
+      status: 'completed',
+    },
+  });
+  adb(['shell', 'wm', 'size', '390x1700'], { allowFail: true });
+  sleep(3000);
+  try {
+    freshLogin(NEG_CUSTOMER, 'flash123', 'repeat rider');
+    deepLink('orders', 'repeat-history');
+    sleep(13000);
+    show('rp0-history');
+    if (!tapText('الفاتورة', { label: 'repeat-open', optional: true })) {
+      note('repeat: the receipt link was not on the history row');
+      return;
+    }
+    sleep(9000);
+    const receipt = show('rp1-receipt');
+    if (!receipt.some((t) => t.includes('اطلب نفس المشوار'))) {
+      note('repeat: the repeat button was NOT on the receipt');
+    }
+    if (!tapText('اطلب نفس المشوار تاني', { label: 'repeat-tap', optional: true })) {
+      note('repeat: the repeat button could not be tapped');
+      return;
+    }
+    sleep(14000);
+    const request = show('rp2-request-prefilled');
+    const ends = ['مدينة فوه', 'أبو دراز'].filter((word) => request.some((t) => t.includes(word)));
+    note(`repeat: prefilled ends on the request screen: ${ends.join(' + ') || 'NONE'}`);
+    if (ends.length < 2) note('repeat: the request screen did not carry both ends over');
+    const fare = request.some((t) => t.includes('15'));
+    note(`repeat: the fare carried over: ${fare ? 'yes' : 'no'}`);
+  } finally {
+    adb(['shell', 'wm', 'size', 'reset'], { allowFail: true });
+    note('--- repeat pass done ---');
+  }
+}
+
 // 12. Support and the errand from the customer's own screen. Both live below the
 //     fold of his ride screen, and the emulator's swipes kept leaving them on the
 //     bottom edge where a tap by reported bounds does nothing. The screen is made
@@ -5322,6 +5402,8 @@ function main() {
       placesPass();
     } else if (STAGE === 'receipt') {
       receiptPass();
+    } else if (STAGE === 'repeat') {
+      repeatPass();
     } else if (STAGE === 'award') {
       weekAwardPass();
     } else if (STAGE === 'crashprobe') {
