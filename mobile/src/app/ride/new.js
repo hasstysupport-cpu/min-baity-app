@@ -633,11 +633,15 @@ export default function NewRideScreen() {
             the driver answers it with his, which is what keeps this an
             advertising platform and not a transport operator. */}
         <PriceField
-          label="سعرك اللي تقترحه (ج.م)"
+          // The field is optional, and a bare «0» in it read as a fare of zero:
+          // the first thing a new rider saw in the price box was a number he
+          // never chose. The label now says optional and the placeholder is a
+          // sample, not a value.
+          label="سعرك اللي تقترحه (ج.م) · اختياري"
           value={suggested}
           onChangeText={setSuggested}
-          placeholder="0"
-          hint="لو حبيت اقترح سعر، والسواق يرد بسعره. مش لازم — تقدر تسيبها له. الدفع كاش بره التطبيق."
+          placeholder="مثال: 15"
+          hint="لو حبيت اقترح سعر، والسواق يرد بسعره. مش لازم، تقدر تسيبها له. الدفع كاش بره التطبيق."
         />
         </ScrollView>
 

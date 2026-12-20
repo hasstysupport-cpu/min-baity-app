@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDrawer } from '../../components/DrawerProvider';
 import Icon from '../../components/Icon';
 import LiveMap from '../../components/LiveMap';
-import { Empty, SectionHead, StatusPill, Txt } from '../../components/ui';
+import { SectionHead, StatusPill, Txt } from '../../components/ui';
 import { getMyRides, getWeekTopDrivers } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { COLORS, ELEVATION, FUWWAH, RADIUS, RIDE_STATUS_LABEL, SPACE } from '../../lib/constants';
@@ -273,18 +273,20 @@ export default function HomeScreen() {
           ) : null}
         </View>
 
-        {/* last trips */}
+        {/* Last trips, only once there are some. An empty «مشاويرك» block was
+            the last thing on the first screen a new person sees, and it landed
+            half under the tab bar: a section cut through its own words reads as
+            a broken screen, and the block said nothing anyway. The tab bar and
+            the drawer already lead to the empty history. */}
+        {rides.length ? (
         <View style={styles.section}>
           <SectionHead
             title="مشاويرك"
-            action={rides.length ? 'كل المشاوير' : undefined}
-            onAction={rides.length ? () => router.push('/orders') : undefined}
+            action="كل المشاوير"
+            onAction={() => router.push('/orders')}
           />
 
-          {rides.length === 0 ? (
-            <Empty title="لسه مفيش مشاوير" hint="اطلب أول مشوار من الخريطة فوق" />
-          ) : (
-            <View style={{ gap: SPACE.sm }}>
+          <View style={{ gap: SPACE.sm }}>
               {rides.map((ride) => {
                 const tone = TONE[ride.status] || TONE.requested;
                 return (
@@ -316,9 +318,9 @@ export default function HomeScreen() {
                   </Pressable>
                 );
               })}
-            </View>
-          )}
+          </View>
         </View>
+        ) : null}
       </ScrollView>
 
       {/* The page scrolls under the status bar, so the top is faded to the page
