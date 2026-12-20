@@ -3607,6 +3607,69 @@ function receiptPass() {
   }
 }
 
+// Somebody who has never seen the app, opening it for the first time. The phone
+// is new, so the account is new, and every screen after it is the first one he
+// sees: nothing on it was written with the memory of a previous ride.
+function firstRunPass() {
+  note('--- first run, a brand new account ---');
+  const show = (name) => {
+    const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
+    shot(name);
+    note(`${name}: ${texts.slice(0, 30).join(' | ') || 'no text nodes'}`);
+    if (!alive()) note(`${name}: APP PROCESS GONE`);
+    return texts;
+  };
+  // A phone nobody has used: the last four digits come from the clock, and adb
+  // can only type Latin, so the name is Latin too.
+  const phone = `0100000${String(Date.now()).slice(-4)}`;
+  note(`first run: registering ${phone}`);
+  try {
+    show('fr0-login');
+    if (!tapText('معندكش حساب', { label: 'fr-open-register', optional: true })) {
+      note('first run: no register link on the login screen');
+      return;
+    }
+    sleep(4000);
+    show('fr1-register');
+    const fields = waitForFields(4, 15000);
+    note(`first run: register fields ${fields}`);
+    typeInto(0, 'Tester');
+    typeInto(1, phone);
+    typeInto(2, 'flash123');
+    typeInto(3, 'flash123');
+    sleep(1000);
+    show('fr2-register-filled');
+    if (!tapText('سجّل', { label: 'fr-submit', optional: true })) {
+      note('first run: the register button was not found');
+      return;
+    }
+    sleep(12000);
+    show('fr3-first-home');
+    // The menu, the empty history, the account, and the request screen: the four
+    // places a new person goes looking for an answer.
+    if (tapText('القائمة', { label: 'fr-drawer', optional: true })) {
+      sleep(3000);
+      show('fr4-drawer');
+      adb(['shell', 'input', 'keyevent', 'KEYCODE_BACK'], { allowFail: true });
+      sleep(2000);
+    } else note('first run: no menu button on the home screen');
+    deepLink('orders', 'fr-orders');
+    sleep(9000);
+    show('fr5-empty-history');
+    deepLink('ride/new', 'fr-request');
+    sleep(12000);
+    show('fr6-request-screen');
+    deepLink('', 'fr-home-again');
+    sleep(5000);
+    if (tapText('رايح فين النهاردة', { label: 'fr-search', optional: true })) {
+      sleep(6000);
+      show('fr7-search-open');
+    } else note('first run: the home search box did not open anything');
+  } finally {
+    note('--- first run done ---');
+  }
+}
+
 // A cheap phone: 320x568 dp is what a lot of the riders in Fuwa actually hold.
 // Every screen was designed and photographed on a 390-wide phone, so this pass
 // walks the screens that matter at the small size and looks for what breaks —
@@ -5787,6 +5850,8 @@ function main() {
       gatesPass();
     } else if (STAGE === 'small') {
       smallPass();
+    } else if (STAGE === 'firstrun') {
+      firstRunPass();
     } else if (STAGE === 'award') {
       weekAwardPass();
     } else if (STAGE === 'crashprobe') {
