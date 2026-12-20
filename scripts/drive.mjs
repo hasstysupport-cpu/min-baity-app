@@ -3607,6 +3607,71 @@ function receiptPass() {
   }
 }
 
+// The same trip again, from the history row itself.
+function againPass() {
+  note('--- اطلب تاني from the history row ---');
+  const show = (name) => {
+    const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
+    shot(name);
+    note(`${name}: ${texts.slice(0, 26).join(' | ') || 'no text nodes'}`);
+    if (!alive()) note(`${name}: APP PROCESS GONE`);
+    return texts;
+  };
+  if (!SB_URL || !SB_KEY) {
+    note('again: no Supabase credentials in this job');
+    return;
+  }
+  const rider = apiSignIn(NEG_CUSTOMER);
+  const driver = apiSignIn(NEG_DRIVER_A);
+  if (!rider || !driver) {
+    note('again: a sign-in through the API failed');
+    return;
+  }
+  const providers = rest(`/rest/v1/providers?select=id,name,plate&phone=eq.${NEG_DRIVER_A}`, { token: rider.token });
+  const provider = Array.isArray(providers) ? providers[0] : null;
+  if (!provider) {
+    note('again: the driver has no provider row');
+    return;
+  }
+  rest('/rest/v1/rides', {
+    method: 'POST',
+    token: rider.token,
+    body: {
+      customer_id: rider.userId,
+      driver_id: provider.id,
+      vehicle: 'tuktuk',
+      pickup_lat: 31.2049412,
+      pickup_lng: 30.5487811,
+      pickup_text: 'مدينة فوه',
+      drop_lat: 31.225,
+      drop_lng: 30.613,
+      drop_text: 'أبو دراز',
+      offered_price: 15,
+      final_price: 15,
+      status: 'completed',
+    },
+  });
+  try {
+    freshLogin(NEG_CUSTOMER, 'flash123', 'again rider');
+    deepLink('orders', 'again-history');
+    sleep(13000);
+    const list = show('ag1-history');
+    const hasAgain = list.some((t) => t.includes('اطلب تاني'));
+    note(`again: the row carries «اطلب تاني»: ${hasAgain ? 'yes' : 'NO'}`);
+    if (!hasAgain) return;
+    if (!tapText('اطلب تاني', { label: 'again-tap', optional: true })) {
+      note('again: the link could not be tapped');
+      return;
+    }
+    sleep(14000);
+    const request = show('ag2-request-prefilled');
+    const ends = ['مدينة فوه', 'أبو دراز'].filter((word) => request.some((t) => t.includes(word)));
+    note(`again: prefilled ends: ${ends.join(' + ') || 'NONE'}`);
+  } finally {
+    note('--- again pass done ---');
+  }
+}
+
 // The buttons that carry the app's red. A control whose fill came from a colour
 // name the palette does not have renders as bare text, and the frames are the
 // only place that shows: this pass photographs the two screens that had one.
@@ -5552,6 +5617,8 @@ function main() {
       bannerPass();
     } else if (STAGE === 'fills') {
       fillsPass();
+    } else if (STAGE === 'again') {
+      againPass();
     } else if (STAGE === 'award') {
       weekAwardPass();
     } else if (STAGE === 'crashprobe') {
