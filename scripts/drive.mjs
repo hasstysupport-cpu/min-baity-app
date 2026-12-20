@@ -3607,6 +3607,79 @@ function receiptPass() {
   }
 }
 
+// A cheap phone: 320x568 dp is what a lot of the riders in Fuwa actually hold.
+// Every screen was designed and photographed on a 390-wide phone, so this pass
+// walks the screens that matter at the small size and looks for what breaks —
+// cut-off Arabic, buttons under the fold, text that overlaps.
+function smallPass() {
+  note('--- a small phone: 320x568 ---');
+  const show = (name) => {
+    const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
+    shot(name);
+    note(`${name}: ${texts.slice(0, 14).join(' | ') || 'no text nodes'}`);
+    if (!alive()) note(`${name}: APP PROCESS GONE`);
+    return texts;
+  };
+  if (!SB_URL || !SB_KEY) {
+    note('small: no Supabase credentials in this job');
+    return;
+  }
+  const rider = apiSignIn(NEG_CUSTOMER);
+  const driver = apiSignIn(NEG_DRIVER_A);
+  if (!rider || !driver) {
+    note('small: a sign-in through the API failed');
+    return;
+  }
+  const providers = rest(`/rest/v1/providers?select=id,name,plate&phone=eq.${NEG_DRIVER_A}`, { token: rider.token });
+  const provider = Array.isArray(providers) ? providers[0] : null;
+  rest('/rest/v1/rides', {
+    method: 'POST',
+    token: rider.token,
+    body: {
+      customer_id: rider.userId,
+      driver_id: provider ? provider.id : null,
+      vehicle: 'tuktuk',
+      pickup_lat: 31.2049412,
+      pickup_lng: 30.5487811,
+      pickup_text: 'مدينة فوه',
+      drop_lat: 31.225,
+      drop_lng: 30.613,
+      drop_text: 'أبو دراز',
+      offered_price: 15,
+      final_price: 15,
+      status: 'completed',
+    },
+  });
+  adb(['shell', 'wm', 'size', '320x568'], { allowFail: true });
+  sleep(3000);
+  try {
+    freshLogin(NEG_CUSTOMER, 'flash123', 'small rider');
+    deepLink('', 'small-home');
+    sleep(6000);
+    show('sm1-home');
+    deepLink('orders', 'small-orders');
+    sleep(12000);
+    show('sm2-orders');
+    if (tapText('الفاتورة', { label: 'small-receipt', optional: true })) {
+      sleep(8000);
+      show('sm3-receipt');
+    } else note('small: no receipt link on the row');
+    deepLink('ride/new', 'small-request');
+    sleep(12000);
+    show('sm4-request');
+    freshLogin(NEG_DRIVER_A, 'flash123', 'small driver');
+    deepLink('driver/account', 'small-driver-account');
+    sleep(12000);
+    show('sm5-driver-account');
+    deepLink('driver', 'small-driver-home');
+    sleep(8000);
+    show('sm6-driver-home');
+  } finally {
+    adb(['shell', 'wm', 'size', 'reset'], { allowFail: true });
+    note('--- small pass done ---');
+  }
+}
+
 // The two things the trial build must not do: take a driver's identity papers,
 // and place a real call from a seeded number. Both buttons stay on the screen,
 // so this walks them and photographs what they say instead.
@@ -5692,6 +5765,8 @@ function main() {
       againPass();
     } else if (STAGE === 'gates') {
       gatesPass();
+    } else if (STAGE === 'small') {
+      smallPass();
     } else if (STAGE === 'award') {
       weekAwardPass();
     } else if (STAGE === 'crashprobe') {
