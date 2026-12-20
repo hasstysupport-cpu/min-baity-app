@@ -7,7 +7,7 @@
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Icon from '../../components/Icon';
@@ -26,6 +26,7 @@ import {
 import { useAuth } from '../../lib/auth';
 import { COLORS, RADIUS, SPACE } from '../../lib/constants';
 import { DEMO_DOCS_NOTE, DEMO_MODE } from '../../lib/demo';
+import { useDialog } from '../../components/DialogProvider';
 import { formatDate, formatTime, money } from '../../lib/format';
 
 const DOC_LABEL = { id_card: 'بطاقتك', selfie: 'صورة السيلفي', vehicle: 'صورة العربية', papers: 'أوراق العربية' };
@@ -58,6 +59,7 @@ const STATE = {
 };
 
 export default function DriverAccount() {
+  const { show: showDialog } = useDialog();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user, profile, signOut } = useAuth();
@@ -130,7 +132,7 @@ export default function DriverAccount() {
     if (DEMO_MODE) {
       // An inline note sat at the top of a long screen and was never on the page
       // where he tapped, so he pressed the button and nothing happened at all.
-      Alert.alert('النسخة التجريبية', DEMO_DOCS_NOTE);
+      showDialog({ title: 'النسخة التجريبية', body: DEMO_DOCS_NOTE, confirmLabel: 'تمام' });
       return;
     }
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();

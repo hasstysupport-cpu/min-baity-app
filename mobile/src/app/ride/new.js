@@ -15,7 +15,6 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Linking,
   Modal,
@@ -42,6 +41,7 @@ import {
 } from '../../lib/api';
 import { describePoint, searchPlaces } from '../../lib/geocode';
 import { useAuth } from '../../lib/auth';
+import { useDialog } from '../../components/DialogProvider';
 import { DEMO_MODE, placeCall } from '../../lib/demo';
 import { COLORS, ELEVATION, FUWWAH, RADIUS, SPACE, VEHICLES } from '../../lib/constants';
 import { matchesArabic, money } from '../../lib/format';
@@ -67,6 +67,7 @@ function metresBetween(a, b) {
 }
 
 export default function NewRideScreen() {
+  const { show: showDialog } = useDialog();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { height: winH } = useWindowDimensions();
@@ -382,13 +383,23 @@ export default function NewRideScreen() {
   // never place that call, so it says so instead of opening the dialer.
   const callEmergency = () => {
     if (DEMO_MODE) {
-      Alert.alert('زر الطوارئ', 'زر الطوارئ مش شغال في النسخة التجريبية. لو في خطر حقيقي اتصل بالطوارئ من تليفونك.');
+      showDialog({
+        title: 'زر الطوارئ',
+        body: 'زر الطوارئ مش شغال في النسخة التجريبية. لو في خطر حقيقي اتصل بالطوارئ من تليفونك.',
+        confirmLabel: 'تمام',
+        icon: 'shield-checkmark-outline',
+      });
       return;
     }
-    Alert.alert('زر الطوارئ', 'هنفتح لوحة الاتصال على رقم الطوارئ 123.', [
-      { text: 'إلغاء', style: 'cancel' },
-      { text: 'اتصل', style: 'destructive', onPress: () => placeCall('123') },
-    ]);
+    showDialog({
+      title: 'زر الطوارئ',
+      body: 'هنفتح لوحة الاتصال على رقم الطوارئ 123.',
+      confirmLabel: 'اتصل بالطوارئ',
+      cancelLabel: 'إلغاء',
+      tone: 'danger',
+      icon: 'shield-checkmark-outline',
+      onConfirm: () => placeCall('123'),
+    });
   };
 
   const serviceRows = VEHICLES.map((item) => ({

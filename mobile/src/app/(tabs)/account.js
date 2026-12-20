@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
+import { useDialog } from '../../components/DialogProvider';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Image, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useDrawer } from '../../components/DrawerProvider';
@@ -45,6 +46,7 @@ function LinkRow({ icon, label, hint, onPress, tone = 'neutral', testID }) {
 }
 
 export default function AccountScreen() {
+  const { show: showDialog } = useDialog();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user, profile, signOut } = useAuth();
@@ -66,13 +68,17 @@ export default function AccountScreen() {
   }, [loadDriver]);
 
   const confirmSignOut = () => {
-    Alert.alert('تسجيل خروج', 'هترجع لشاشة الدخول، وتقدر تدخل تاني بنفس الرقم.', [
-      { text: 'خلاص، خرجني', style: 'destructive', onPress: async () => {
+    showDialog({
+      title: 'تسجيل خروج',
+      body: 'هترجع لشاشة الدخول، وتقدر تدخل تاني بنفس الرقم.',
+      confirmLabel: 'خلاص، خرجني',
+      cancelLabel: 'لا، خليك',
+      tone: 'danger',
+      onConfirm: async () => {
         await signOut();
         router.replace('/login');
-      } },
-      { text: 'لا', style: 'cancel' },
-    ]);
+      },
+    });
   };
 
   return (

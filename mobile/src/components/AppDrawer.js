@@ -6,8 +6,9 @@
 // the same things are in the same order.
 
 import { useRouter } from 'expo-router';
+import { useDialog } from './DialogProvider';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Animated, BackHandler, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Animated, BackHandler, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { getMyDriverProvider } from '../lib/api';
@@ -46,6 +47,7 @@ function DrawerItem({ icon, label, hint, onPress, tone = 'neutral', testID }) {
 }
 
 export default function AppDrawer({ open, onClose, items: givenItems }) {
+  const { show: showDialog } = useDialog();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user, profile, signOut } = useAuth();
@@ -116,14 +118,18 @@ export default function AppDrawer({ open, onClose, items: givenItems }) {
   // Signing out is the one row here that cannot be undone with a tap, so it asks
   // first. The confirm does not change what sign-out does.
   const confirmSignOut = () => {
-    Alert.alert('تسجيل خروج', 'هترجع لشاشة الدخول، وتقدر تدخل تاني بنفس الرقم.', [
-      { text: 'خلاص، خرجني', style: 'destructive', onPress: async () => {
+    showDialog({
+      title: 'تسجيل خروج',
+      body: 'هترجع لشاشة الدخول، وتقدر تدخل تاني بنفس الرقم.',
+      confirmLabel: 'خلاص، خرجني',
+      cancelLabel: 'لا، خليك',
+      tone: 'danger',
+      onConfirm: async () => {
         onClose();
         await signOut();
         router.replace('/login');
-      } },
-      { text: 'لا', style: 'cancel' },
-    ]);
+      },
+    });
   };
 
   // Mounted only while open: a hidden drawer left in the tree still shows up in

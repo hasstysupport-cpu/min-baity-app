@@ -7,6 +7,7 @@ import { Image, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import ConsentScreen from '../components/ConsentScreen';
+import { DialogProvider } from '../components/DialogProvider';
 import NewRequestBanner from '../components/NewRequestBanner';
 import { Txt } from '../components/ui';
 import { AuthProvider, useAuth } from '../lib/auth';
@@ -163,8 +164,10 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <AuthProvider>
-        <StatusBar style="light" />
-        <RootNavigator rtlNeedsRestart={rtlNeedsRestart} />
+        <DialogProvider>
+          <StatusBar style="light" />
+          <RootNavigator rtlNeedsRestart={rtlNeedsRestart} />
+        </DialogProvider>
       </AuthProvider>
     </SafeAreaProvider>
   );

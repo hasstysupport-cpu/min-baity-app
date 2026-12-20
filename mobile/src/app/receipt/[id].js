@@ -15,6 +15,7 @@ import { ErrorNote, Txt } from '../../components/ui';
 import { getRide } from '../../lib/api';
 import { repeatRideHref } from '../../lib/repeat';
 import { COLORS, RADIUS, RIDE_STATUS_LABEL, SPACE, vehicleLabel } from '../../lib/constants';
+import { useDialog } from '../../components/DialogProvider';
 import { placeCall } from '../../lib/demo';
 import { formatDateTime, money, shortId } from '../../lib/format';
 
@@ -32,6 +33,7 @@ function Row({ label, value, strong }) {
 }
 
 export default function ReceiptScreen() {
+  const { show: showDialog } = useDialog();
   const { id } = useLocalSearchParams();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -131,7 +133,7 @@ export default function ReceiptScreen() {
                 // A number he can read is half the job; the receipt is where he
                 // goes back to a driver he liked, so the number dials.
                 <Pressable
-                  onPress={() => placeCall(driver.phone)}
+                  onPress={() => placeCall(driver.phone, showDialog)}
                   style={styles.row}
                   accessibilityRole="button"
                   accessibilityLabel={`اتصل بالسواق ${driver.phone}`}

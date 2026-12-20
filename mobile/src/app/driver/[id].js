@@ -11,6 +11,7 @@ import Icon from '../../components/Icon';
 import { ErrorNote, Txt } from '../../components/ui';
 import { driverPhotoUrl, getDriverProfile, getDriverRatings } from '../../lib/api';
 import { COLORS, RADIUS, SPACE, vehicleLabel } from '../../lib/constants';
+import { useDialog } from '../../components/DialogProvider';
 import { placeCall } from '../../lib/demo';
 import { isTopDriver } from '../../lib/badges';
 
@@ -25,6 +26,7 @@ function Stars({ value, size = 16 }) {
 }
 
 export default function DriverPage() {
+  const { show: showDialog } = useDialog();
   const { id } = useLocalSearchParams();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -127,7 +129,7 @@ export default function DriverPage() {
 
           {driver.phone ? (
             <Pressable
-              onPress={() => placeCall(driver.phone)}
+              onPress={() => placeCall(driver.phone, showDialog)}
               style={({ pressed }) => [styles.callRow, pressed && { opacity: 0.9 }]}
               accessibilityRole="button"
             >

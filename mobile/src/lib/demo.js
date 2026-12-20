@@ -9,7 +9,7 @@
 // One build-time flag turns both off without removing the screens: the buttons
 // stay where they are, say why they do nothing, and nothing leaves the phone.
 // A real build drops the flag and everything works.
-import { Alert, Linking } from 'react-native';
+import { Linking } from 'react-native';
 
 export const DEMO_MODE = process.env.EXPO_PUBLIC_DEMO_MODE === '1';
 
@@ -19,9 +19,13 @@ export const DEMO_DOCS_NOTE =
 
 // Every phone button in the app goes through here, so the trial build cannot
 // place a call from a screen somebody forgot to gate.
-export function placeCall(phone) {
+export function placeCall(phone, showDialog) {
   if (DEMO_MODE) {
-    Alert.alert('النسخة التجريبية', DEMO_CALL_NOTE);
+    // The screen passes its own dialog in: the app draws its own windows, and a
+    // plain module has no way to reach the provider.
+    if (showDialog) {
+      showDialog({ title: 'النسخة التجريبية', body: DEMO_CALL_NOTE, confirmLabel: 'تمام' });
+    }
     return;
   }
   if (!phone) return;

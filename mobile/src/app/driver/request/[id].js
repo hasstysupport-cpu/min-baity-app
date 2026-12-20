@@ -26,11 +26,13 @@ import {
 } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth';
 import { COLORS, RADIUS, SPACE } from '../../../lib/constants';
+import { useDialog } from '../../../components/DialogProvider';
 import { placeCall } from '../../../lib/demo';
 import { haversineKm } from '../../../lib/format';
 import { fetchRoute, formatDistance, formatDuration } from '../../../lib/route';
 
 export default function DriverRequestScreen() {
+  const { show: showDialog } = useDialog();
   const { id } = useLocalSearchParams();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -213,7 +215,7 @@ export default function DriverRequestScreen() {
               </Txt>
               {customer.phone ? (
                 <Pressable
-                  onPress={() => placeCall(customer.phone)}
+                  onPress={() => placeCall(customer.phone, showDialog)}
                   style={styles.callRow}
                   accessibilityLabel={`اتصل بالزبون ${customer.phone}`}
                 >

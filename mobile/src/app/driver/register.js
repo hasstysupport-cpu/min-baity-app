@@ -9,13 +9,14 @@
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Icon from '../../components/Icon';
 import { ErrorNote, Txt } from '../../components/ui';
 import { submitDriverApplication } from '../../lib/api';
 import { DEMO_DOCS_NOTE, DEMO_MODE } from '../../lib/demo';
+import { useDialog } from '../../components/DialogProvider';
 import { useAuth } from '../../lib/auth';
 import { COLORS, EGYPT_PHONE, RADIUS, SPACE, VEHICLE_TYPES } from '../../lib/constants';
 
@@ -30,6 +31,7 @@ const PHOTOS = [
 ];
 
 export default function DriverRegister() {
+  const { show: showDialog } = useDialog();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user, profile, refreshProfile } = useAuth();
@@ -52,7 +54,7 @@ export default function DriverRegister() {
   const pick = async (key) => {
     setError('');
     if (DEMO_MODE) {
-      Alert.alert('النسخة التجريبية', DEMO_DOCS_NOTE);
+      showDialog({ title: 'النسخة التجريبية', body: DEMO_DOCS_NOTE, confirmLabel: 'تمام' });
       return;
     }
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();

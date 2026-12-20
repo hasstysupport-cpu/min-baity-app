@@ -13,7 +13,6 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Image,
   Linking,
   Pressable,
@@ -47,6 +46,7 @@ import {
   suggestRidePrice,
 } from '../../lib/api';
 import { COLORS, FONTS, FUWWAH, RADIUS, SPACE, vehicleLabel } from '../../lib/constants';
+import { useDialog } from '../../components/DialogProvider';
 import { placeCall } from '../../lib/demo';
 import { DEMO_LINE } from '../../lib/legal';
 import { haversineKm } from '../../lib/format';
@@ -88,6 +88,7 @@ function minutesFrom(distance) {
 }
 
 export default function RideScreen() {
+  const { show: showDialog } = useDialog();
   const { id } = useLocalSearchParams();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -320,14 +321,14 @@ export default function RideScreen() {
   // it asks first. A ride cancelled by accident has to be requested again from
   // the beginning.
   const confirmCancel = () => {
-    Alert.alert(
-      'تغيّر رأيك؟',
-      'لو ألغيت المشوار، الطلب يتقفل ومش هيوصل لسواق تاني.',
-      [
-        { text: 'رجّعني', style: 'cancel' },
-        { text: 'أيوة، الغِ المشوار', style: 'destructive', onPress: () => cancel() },
-      ],
-    );
+    showDialog({
+      title: 'تغيّر رأيك؟',
+      body: 'لو ألغيت المشوار، الطلب يتقفل ومش هيوصل لسواق تاني.',
+      confirmLabel: 'أيوة، الغِ المشوار',
+      cancelLabel: 'رجّعني',
+      tone: 'danger',
+      onConfirm: () => cancel(),
+    });
   };
 
   const cancel = async () => {
@@ -866,7 +867,7 @@ export default function RideScreen() {
                 ) : null}
                 {ride.providers?.phone ? (
                   <Pressable
-                    onPress={() => placeCall(ride.providers.phone)}
+                    onPress={() => placeCall(ride.providers.phone, showDialog)}
                     hitSlop={8}
                     accessibilityRole="button"
                     accessibilityLabel={`اتصل بالسواق ${ride.providers.phone}`}
