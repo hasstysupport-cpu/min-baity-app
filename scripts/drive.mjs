@@ -3607,6 +3607,71 @@ function receiptPass() {
   }
 }
 
+// The buttons that carry the app's red. A control whose fill came from a colour
+// name the palette does not have renders as bare text, and the frames are the
+// only place that shows: this pass photographs the two screens that had one.
+function fillsPass() {
+  note('--- the red on the buttons ---');
+  const show = (name) => {
+    const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
+    shot(name);
+    note(`${name}: ${texts.slice(0, 22).join(' | ') || 'no text nodes'}`);
+    if (!alive()) note(`${name}: APP PROCESS GONE`);
+    return texts;
+  };
+  if (!SB_URL || !SB_KEY) {
+    note('fills: no Supabase credentials in this job');
+    return;
+  }
+  const rider = apiSignIn(NEG_CUSTOMER);
+  const driver = apiSignIn(NEG_DRIVER_A);
+  if (!rider || !driver) {
+    note('fills: a sign-in through the API failed');
+    return;
+  }
+  const providers = rest(`/rest/v1/providers?select=id,name,plate&phone=eq.${NEG_DRIVER_A}`, { token: rider.token });
+  const provider = Array.isArray(providers) ? providers[0] : null;
+  if (!provider) {
+    note('fills: the driver has no provider row');
+    return;
+  }
+  rest('/rest/v1/rides', {
+    method: 'POST',
+    token: rider.token,
+    body: {
+      customer_id: rider.userId,
+      driver_id: provider.id,
+      vehicle: 'tuktuk',
+      pickup_lat: 31.2049412,
+      pickup_lng: 30.5487811,
+      pickup_text: 'مدينة فوه',
+      drop_lat: 31.225,
+      drop_lng: 30.613,
+      drop_text: 'أبو دراز',
+      offered_price: 15,
+      final_price: 15,
+      status: 'completed',
+    },
+  });
+  adb(['shell', 'wm', 'size', '390x1700'], { allowFail: true });
+  sleep(3000);
+  try {
+    freshLogin(NEG_CUSTOMER, 'flash123', 'fills rider');
+    deepLink('orders', 'fills-history');
+    sleep(13000);
+    if (tapText('الفاتورة', { label: 'fills-open', optional: true })) {
+      sleep(9000);
+      show('fl1-receipt-buttons');
+    } else note('fills: the receipt link was not on the history row');
+    deepLink('support', 'fills-support');
+    sleep(9000);
+    show('fl2-support');
+  } finally {
+    adb(['shell', 'wm', 'size', 'reset'], { allowFail: true });
+    note('--- fills pass done ---');
+  }
+}
+
 // A request that lands while the driver is not on his home screen. The driver's
 // phone is signed in and parked on his account screen, the rider sends a request
 // through the API, and the strip has to appear over the account screen and open
@@ -5485,6 +5550,8 @@ function main() {
       repeatPass();
     } else if (STAGE === 'banner') {
       bannerPass();
+    } else if (STAGE === 'fills') {
+      fillsPass();
     } else if (STAGE === 'award') {
       weekAwardPass();
     } else if (STAGE === 'crashprobe') {
