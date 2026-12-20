@@ -572,6 +572,16 @@ export default function NewRideScreen() {
           // of the footer instead.
           contentContainerStyle={{ paddingBottom: shortScreen ? 84 : SPACE.sm }}
         >
+          {/* What happens after he taps, in the order it happens. A first-time
+              rider does not know whether the price is fixed, who answers, or how
+              he pays, and the answer is the same every time. */}
+          <View style={styles.howItWorks}>
+            <Icon name="information-circle-outline" size={16} color={COLORS.orange} />
+            <Txt variant="caption" color={COLORS.muted} style={{ flex: 1, lineHeight: 20 }}>
+              طلبك بيوصل للسواقين القريبين منك، وأول واحد يقبل بيجيلك. السعر بتتفقوا عليه، والدفع كاش للسواق.
+            </Txt>
+          </View>
+
           <View style={styles.sheetHead}>
             <Txt variant="subheading">اختار الخدمة اللي تناسبك</Txt>
 
@@ -899,6 +909,15 @@ const styles = StyleSheet.create({
     height: 4,
     borderRadius: 2,
     backgroundColor: COLORS.line,
+    marginBottom: SPACE.sm,
+  },
+  howItWorks: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: SPACE.xs,
+    backgroundColor: COLORS.raised,
+    borderRadius: RADIUS.sm,
+    padding: SPACE.sm,
     marginBottom: SPACE.sm,
   },
   sheetHead: {

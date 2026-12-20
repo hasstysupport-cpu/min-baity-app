@@ -146,13 +146,75 @@ export default function HomeScreen() {
           <Icon name="search" size={18} color={COLORS.faint} />
         </Pressable>
 
+        {/* What the app wants from him, in three steps, for somebody who has
+            never seen it. The ordering card used to live at the bottom of the
+            map, off-screen on a first open; it is now the first thing under the
+            search bar, with the button that actually orders. */}
+        <View style={styles.steps}>
+          <View style={styles.stepItem}>
+            <View style={styles.stepNum}>
+              <Txt variant="micro" weight="bold" color={COLORS.onPrimary}>
+                ١
+              </Txt>
+            </View>
+            <Txt variant="micro" color={COLORS.muted}>
+              حدد مكانك
+            </Txt>
+          </View>
+          <View style={styles.stepLine} />
+          <View style={styles.stepItem}>
+            <View style={styles.stepNum}>
+              <Txt variant="micro" weight="bold" color={COLORS.onPrimary}>
+                ٢
+              </Txt>
+            </View>
+            <Txt variant="micro" color={COLORS.muted}>
+              حدد وجهتك
+            </Txt>
+          </View>
+          <View style={styles.stepLine} />
+          <View style={styles.stepItem}>
+            <View style={styles.stepNum}>
+              <Txt variant="micro" weight="bold" color={COLORS.onPrimary}>
+                ٣
+              </Txt>
+            </View>
+            <Txt variant="micro" color={COLORS.muted}>
+              اتفق على السعر
+            </Txt>
+          </View>
+        </View>
+
+        <View style={styles.orderCard}>
+          <View style={styles.fareIcon}>
+            <Icon name="flash" size={20} color={COLORS.orange} />
+          </View>
+          <View style={{ flex: 1, alignItems: 'flex-end' }}>
+            <Txt variant="bodyStrong">توك توك</Txt>
+            <Txt variant="caption" color={COLORS.muted} numberOfLines={1} style={{ marginTop: 2 }}>
+              سعر بالاتفاق · الدفع كاش للسواق
+            </Txt>
+          </View>
+          <Pressable
+            onPress={() => router.push('/ride/new?vehicle=tuktuk')}
+            style={({ pressed }) => [styles.orderBtnWide, pressed && { opacity: 0.9 }]}
+            accessibilityRole="button"
+            accessibilityLabel="اطلب توك توك"
+            testID="home-order"
+          >
+            <Txt variant="button" color={COLORS.onPrimary}>
+              اطلب توك توك
+            </Txt>
+            <Icon name="arrow-back" size={15} color={COLORS.onPrimary} />
+          </Pressable>
+        </View>
+
         <View style={styles.availability}>
-          <View style={[styles.liveDot, !markers.length && { backgroundColor: COLORS.faint }]} />
           <Txt variant="micro" color={COLORS.muted} style={{ flex: 1 }}>
             {availabilityLine}
           </Txt>
           <Txt variant="micro" color={COLORS.orange}>
-            فوه
+            منطقة الخدمة: فوه
           </Txt>
         </View>
 
@@ -171,15 +233,20 @@ export default function HomeScreen() {
             </View>
             <View style={{ flex: 1, alignItems: 'flex-end' }}>
               <Txt variant="micro" color={COLORS.muted}>
-                سواق الأسبوع
+                أعلى سواق تقييماً في فوه الأسبوع ده
               </Txt>
               <Txt variant="bodyStrong" numberOfLines={1}>
                 {weekTop[0].name}
               </Txt>
             </View>
-            <Txt variant="caption" color={COLORS.accent}>
-              {Number(weekTop[0].average).toFixed(1)} نجمة · {weekTop[0].ratings} تقييم
-            </Txt>
+            <View style={{ alignItems: 'flex-end' }}>
+              <Txt variant="caption" color={COLORS.accent}>
+                {Number(weekTop[0].average).toFixed(1)} نجمة · {weekTop[0].ratings} تقييم
+              </Txt>
+              <Txt variant="micro" color={COLORS.muted} style={{ marginTop: 2 }}>
+                شوف صفحته
+              </Txt>
+            </View>
           </Pressable>
         ) : null}
 
@@ -196,30 +263,14 @@ export default function HomeScreen() {
             onMarkerTap={(marker) => setTappedDriver(marker)}
           />
 
-          <View style={styles.fareCard}>
-            <View style={styles.fareIcon}>
-              <Icon name="flash" size={20} color={COLORS.orange} />
-            </View>
-
-            <View style={{ flex: 1, alignItems: 'flex-end' }}>
-              <Txt variant="bodyStrong">توك توك</Txt>
-              <Txt variant="caption" color={COLORS.muted} numberOfLines={1} style={{ marginTop: 2 }}>
-                {tappedDriver?.label ? tappedDriver.label : 'سعر بالاتفاق · الدفع كاش'}
+          {tappedDriver?.label ? (
+            <View style={styles.mapCaption}>
+              <Icon name="car-sport" size={14} color={COLORS.orange} />
+              <Txt variant="caption" color={COLORS.ink} numberOfLines={1}>
+                {tappedDriver.label}
               </Txt>
             </View>
-
-            <Pressable
-              onPress={() => router.push('/ride/new?vehicle=tuktuk')}
-              style={({ pressed }) => [styles.orderBtn, pressed && { opacity: 0.9 }]}
-              accessibilityRole="button"
-              accessibilityLabel="اطلب توك توك"
-            >
-              <Txt variant="button" color={COLORS.onPrimary}>
-                اطلب
-              </Txt>
-              <Icon name="arrow-back" size={15} color={COLORS.onPrimary} />
-            </Pressable>
-          </View>
+          ) : null}
         </View>
 
         {/* last trips */}
@@ -350,6 +401,58 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.orange,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  steps: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: SPACE.xs,
+    paddingHorizontal: SPACE.lg,
+    marginTop: SPACE.sm,
+  },
+  stepItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  stepNum: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: COLORS.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepLine: { flex: 1, height: 1, backgroundColor: COLORS.line, marginHorizontal: 2 },
+  orderCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.sm,
+    backgroundColor: COLORS.card,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    padding: SPACE.md,
+    marginHorizontal: SPACE.lg,
+    marginTop: SPACE.sm,
+  },
+  orderBtnWide: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: COLORS.accent,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: SPACE.md,
+    height: 42,
+  },
+  mapCaption: {
+    position: 'absolute',
+    bottom: SPACE.sm,
+    left: SPACE.sm,
+    right: SPACE.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: COLORS.card,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: SPACE.sm,
+    paddingVertical: 6,
   },
   mapCard: {
     marginHorizontal: SPACE.lg,

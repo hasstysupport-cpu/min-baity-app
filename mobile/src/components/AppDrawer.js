@@ -103,7 +103,7 @@ export default function AppDrawer({ open, onClose, items: givenItems }) {
   const items =
     givenItems ||
     [
-      { label: 'بياناتي', icon: 'person-outline', path: '/profile-edit' },
+      { label: 'تعديل بياناتي', icon: 'person-outline', path: '/profile-edit' },
       { label: 'مشاويري', icon: 'car-outline', path: '/orders' },
       driver
         ? {
