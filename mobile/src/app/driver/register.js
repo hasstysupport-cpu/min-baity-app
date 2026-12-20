@@ -9,7 +9,7 @@
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Icon from '../../components/Icon';
@@ -52,7 +52,7 @@ export default function DriverRegister() {
   const pick = async (key) => {
     setError('');
     if (DEMO_MODE) {
-      setError(DEMO_DOCS_NOTE);
+      Alert.alert('النسخة التجريبية', DEMO_DOCS_NOTE);
       return;
     }
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();

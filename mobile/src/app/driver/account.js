@@ -7,7 +7,7 @@
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Icon from '../../components/Icon';
@@ -128,7 +128,9 @@ export default function DriverAccount() {
     if (!provider?.id || busyKind) return;
     setError('');
     if (DEMO_MODE) {
-      setError(DEMO_DOCS_NOTE);
+      // An inline note sat at the top of a long screen and was never on the page
+      // where he tapped, so he pressed the button and nothing happened at all.
+      Alert.alert('النسخة التجريبية', DEMO_DOCS_NOTE);
       return;
     }
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
