@@ -25,7 +25,7 @@ import { COLORS, RADIUS, SPACE } from '../lib/constants';
 import { money } from '../lib/format';
 import { realtimeChannel, supabase } from '../lib/supabase';
 
-const VISIBLE_MS = 15000;
+const VISIBLE_MS = 60000;
 
 export default function NewRequestBanner() {
   const { driver } = useAuth();
@@ -34,6 +34,7 @@ export default function NewRequestBanner() {
   const insets = useSafeAreaInsets();
   const [ride, setRide] = useState(null);
   const hideRef = useRef(null);
+  const shownIdRef = useRef(null);
 
   const approved = driver?.status === 'approved';
   // The two screens that already show the request do not need a strip over them:
@@ -54,7 +55,19 @@ export default function NewRequestBanner() {
         if (!place?.is_online) return;
         const full = await getRide(row.id).catch(() => null);
         if (!full || full.status !== 'requested') return;
+        shownIdRef.current = full.id;
         setRide(full);
+      })
+      // The request he is being shown can leave 'requested' while the strip is
+      // up — the rider cancels, or another captain takes it. A strip for a ride
+      // that is gone sends him to a dead page, so it goes with it.
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'rides' }, (payload) => {
+        const row = payload?.new;
+        if (!row || !shownIdRef.current || row.id !== shownIdRef.current) return;
+        if (row.status !== 'requested') {
+          shownIdRef.current = null;
+          setRide(null);
+        }
       })
       .subscribe();
     return () => {
@@ -74,6 +87,7 @@ export default function NewRequestBanner() {
 
   const open = () => {
     const id = ride.id;
+    shownIdRef.current = null;
     setRide(null);
     router.push(`/driver/request/${id}`);
   };
@@ -81,7 +95,7 @@ export default function NewRequestBanner() {
   return (
     <Pressable
       onPress={open}
-      style={[styles.strip, { paddingTop: insets.top + SPACE.sm }]}
+      style={[styles.strip, { marginTop: insets.top + SPACE.xs }]}
       accessibilityRole="button"
       accessibilityLabel="مشوار جديد"
       testID="new-request-banner"
@@ -106,21 +120,27 @@ export default function NewRequestBanner() {
 }
 
 const styles = StyleSheet.create({
+  // A card that floats over the screen, not a bar welded to the top edge: a bar
+  // there reads as the screen's own header gone wrong, because it covers the
+  // title of whatever he was reading.
   strip: {
     position: 'absolute',
     top: 0,
-    left: 0,
-    right: 0,
+    left: SPACE.sm,
+    right: SPACE.sm,
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACE.sm,
-    paddingHorizontal: SPACE.lg,
-    paddingBottom: SPACE.sm,
+    paddingHorizontal: SPACE.md,
+    paddingVertical: SPACE.sm,
     backgroundColor: COLORS.primary,
-    borderBottomLeftRadius: RADIUS.lg,
-    borderBottomRightRadius: RADIUS.lg,
+    borderRadius: RADIUS.lg,
     zIndex: 50,
     elevation: 8,
+    shadowColor: '#000',
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
   },
   icon: {
     width: 32,
