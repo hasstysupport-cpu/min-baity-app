@@ -3624,6 +3624,14 @@ function firstRunPass() {
   const phone = `0100000${String(Date.now()).slice(-4)}`;
   note(`first run: registering ${phone}`);
   try {
+    // A real first run is a phone with nothing on it: the walk had already signed
+    // in, so the app data goes first and the app comes back up at the consent
+    // screen with no account, which is exactly what a new person meets.
+    adb(['shell', 'pm', 'clear', PKG], { allowFail: true });
+    sleep(2000);
+    adb(['shell', 'am', 'start', '-n', `${PKG}/.MainActivity`], { allowFail: true });
+    sleep(14000);
+    if (tapText('أوافق وأكمل', { label: 'fr-consent', optional: true })) sleep(4000);
     show('fr0-login');
     if (!tapText('معندكش حساب', { label: 'fr-open-register', optional: true })) {
       note('first run: no register link on the login screen');
