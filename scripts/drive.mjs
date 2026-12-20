@@ -3837,6 +3837,15 @@ function gatesPass() {
       note(`gates: papers upload blocked: ${after.some((t) => t.includes('متوقف في النسخة التجريبية')) ? 'yes' : 'NO'}`);
     } else note('gates: the upload action was not found');
 
+    // 1b. the two pictures a customer sees: same upload, public bucket, and a
+    // tester cannot delete his own either.
+    if (tapText('تغيير', { label: 'gates-photo', optional: true })) {
+      sleep(4000);
+      const after = show('gt1b-photo-blocked');
+      note(`gates: the public photo change was blocked: ${after.some((t) => t.includes('تغيير الصور متوقف')) ? 'yes' : 'NO'}`);
+      dismissDialog('gates-dismiss-photo');
+    } else note('gates: the change-photo action was not found');
+
     // 2. the call button on the rider-facing driver page
     freshLogin(NEG_CUSTOMER, 'flash123', 'gates rider');
     if (provider) {
@@ -3867,6 +3876,25 @@ function gatesPass() {
       dismissDialog('gates-dismiss-2');
       show('gt6-request-after-dismiss');
     } else note('gates: the emergency button was not found');
+
+    // 4. the support call on the forgotten-password screen: a phone button that
+    // used to go straight to the dialer, past the gate.
+    adb(['shell', 'pm', 'clear', PKG], { allowFail: true });
+    sleep(2000);
+    adb(['shell', 'am', 'start', '-n', `${PKG}/.MainActivity`], { allowFail: true });
+    sleep(14000);
+    tapText('أوافق وأكمل', { label: 'gates-consent-4', optional: true });
+    sleep(3000);
+    if (tapText('نسيت الباسورد', { label: 'gates-forgot', optional: true })) {
+      sleep(4000);
+      show('gt7-forgot');
+      if (tapText('اتصل بالدعم', { label: 'gates-support-call', optional: true })) {
+        sleep(4000);
+        const after = show('gt7b-support-blocked');
+        note(`gates: the support call was blocked: ${after.some((t) => t.includes('مش بتتصل بأرقام حقيقية')) ? 'yes' : 'NO'}`);
+        dismissDialog('gates-dismiss-support');
+      } else note('gates: the support call button was not found');
+    } else note('gates: the forgot-password link was not found');
   } finally {
     note('--- gates pass done ---');
   }
