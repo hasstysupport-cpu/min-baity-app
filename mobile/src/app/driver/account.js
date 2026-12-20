@@ -25,7 +25,7 @@ import {
 } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { COLORS, RADIUS, SPACE } from '../../lib/constants';
-import { DEMO_DOCS_NOTE, DEMO_MODE } from '../../lib/demo';
+import { DEMO_DOCS_NOTE, DEMO_MODE, DEMO_PHOTO_NOTE } from '../../lib/demo';
 import { useDialog } from '../../components/DialogProvider';
 import { formatDate, formatTime, money } from '../../lib/format';
 
@@ -162,6 +162,13 @@ export default function DriverAccount() {
   const changePublicPhoto = async (kind) => {
     if (!provider?.id || busyKind) return;
     setError('');
+    if (DEMO_MODE) {
+      // These two go to a public bucket in the demo project, and the driver
+      // cannot delete his own upload there any more than he can delete his ID
+      // card: the same reason the papers are gated.
+      showDialog({ title: 'النسخة التجريبية', body: DEMO_PHOTO_NOTE, confirmLabel: 'تمام' });
+      return;
+    }
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
       setError('محتاجين إذن الصور علشان ترفع صورتك وصورة التوك توك');

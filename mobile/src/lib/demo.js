@@ -16,6 +16,10 @@ export const DEMO_MODE = process.env.EXPO_PUBLIC_DEMO_MODE === '1';
 export const DEMO_CALL_NOTE = 'النسخة التجريبية مش بتتصل بأرقام حقيقية';
 export const DEMO_DOCS_NOTE =
   'رفع الأوراق متوقف في النسخة التجريبية. مفيش مستندات حقيقية بتتخزن على السيرفر.';
+// The two pictures a customer sees are uploaded too, to a public bucket, and a
+// tester cannot take his own back either. Same gate, its own words.
+export const DEMO_PHOTO_NOTE =
+  'تغيير الصور متوقف في النسخة التجريبية. مفيش صور حقيقية بتتخزن على السيرفر.';
 
 // Every phone button in the app goes through here, so the trial build cannot
 // place a call from a screen somebody forgot to gate.
