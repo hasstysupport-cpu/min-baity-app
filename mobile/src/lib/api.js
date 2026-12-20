@@ -432,7 +432,9 @@ export function getMyRides(customerId) {
   return run(
     supabase
       .from('rides')
-      .select('id, status, final_price, offered_price, created_at, pickup_text, drop_text')
+      // The two ends come with the row: the list offers "اطلب تاني", which needs
+      // the coordinates, and asking for them here costs four numbers a row.
+      .select('id, status, final_price, offered_price, created_at, pickup_text, drop_text, pickup_lat, pickup_lng, drop_lat, drop_lng, vehicle')
       .eq('customer_id', customerId)
       .order('created_at', { ascending: false })
       .limit(30),
