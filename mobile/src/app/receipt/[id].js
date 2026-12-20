@@ -76,6 +76,26 @@ export default function ReceiptScreen() {
     }
   };
 
+  // The same trip again, in one tap: the two ends and the fare the last one was
+  // agreed at travel to the request screen, which stays the only place a ride is
+  // ordered from. A morning ride and the ride home are the same two places every
+  // day, and typing them again each time is the slowest thing in the app.
+  const canRepeat = Boolean(ride?.pickup_lat && ride?.pickup_lng && ride?.drop_lat && ride?.drop_lng);
+  const repeatRide = () => {
+    if (!canRepeat) return;
+    const query = [
+      `fromLat=${ride.pickup_lat}`,
+      `fromLng=${ride.pickup_lng}`,
+      `fromText=${encodeURIComponent(ride.pickup_text || '')}`,
+      `toLat=${ride.drop_lat}`,
+      `toLng=${ride.drop_lng}`,
+      `toText=${encodeURIComponent(ride.drop_text || '')}`,
+      `vehicle=${encodeURIComponent(ride.vehicle || 'tuktuk')}`,
+      `price=${encodeURIComponent(String(fare || ''))}`,
+    ].join('&');
+    router.push(`/ride/new?${query}`);
+  };
+
   return (
     <View style={[styles.root, { paddingTop: insets.top + SPACE.sm }]}>
       <View style={styles.header}>
@@ -131,6 +151,21 @@ export default function ReceiptScreen() {
             </Txt>
           </Pressable>
 
+          {canRepeat ? (
+            <Pressable
+              onPress={repeatRide}
+              style={styles.repeatBtn}
+              accessibilityRole="button"
+              accessibilityLabel="اطلب نفس المشوار تاني"
+              testID="receipt-repeat"
+            >
+              <Icon name="navigate-outline" size={17} color={COLORS.primary} />
+              <Txt variant="bodyStrong" color={COLORS.primary}>
+                اطلب نفس المشوار تاني
+              </Txt>
+            </Pressable>
+          ) : null}
+
           <ErrorNote message={error} />
         </ScrollView>
       )}
@@ -160,6 +195,16 @@ const styles = StyleSheet.create({
   },
   fareCard: { alignItems: 'flex-end' },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACE.md },
+  repeatBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: SPACE.sm,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.primary,
+    paddingVertical: 13,
+  },
   shareBtn: {
     flexDirection: 'row',
     alignItems: 'center',

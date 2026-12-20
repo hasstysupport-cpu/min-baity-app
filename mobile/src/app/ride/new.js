@@ -100,6 +100,32 @@ export default function NewRideScreen() {
   const [places, setPlaces] = useState([]);
   const [savingPlace, setSavingPlace] = useState('');
 
+  // A ride ordered again from its receipt. The two ends, the vehicle and the
+  // fare the last one was agreed at arrive as link params: the receipt owns the
+  // finished trip, this screen owns the order, and neither copies the other.
+  // Nothing here is trusted beyond shape — a coordinate that is not a number is
+  // dropped and the screen behaves exactly as it does on a cold open.
+  const repeat = useMemo(() => {
+    const fromLat = Number(params?.fromLat);
+    const fromLng = Number(params?.fromLng);
+    const toLat = Number(params?.toLat);
+    const toLng = Number(params?.toLng);
+    if (![fromLat, fromLng, toLat, toLng].every((value) => Number.isFinite(value) && value !== 0)) return null;
+    return {
+      pickup: { id: 'again', name: String(params?.fromText || 'مكان الاستلام'), lat: fromLat, lng: fromLng, zone: 1 },
+      drop: { id: 'again', name: String(params?.toText || 'الوصول'), lat: toLat, lng: toLng },
+      price: Number(params?.price) > 0 ? String(Number(params?.price)) : '',
+    };
+  }, [params?.fromLat, params?.fromLng, params?.fromText, params?.toLat, params?.toLng, params?.toText, params?.price]);
+
+  useEffect(() => {
+    if (!repeat) return;
+    setPickup(repeat.pickup);
+    setDrop(repeat.drop);
+    setDropPinned(false);
+    if (repeat.price) setSuggested(repeat.price);
+  }, [repeat]);
+
   useEffect(() => {
     getMyAddresses()
       .then((rows) => setPlaces(rows || []))
@@ -110,10 +136,12 @@ export default function NewRideScreen() {
     getAreas()
       .then((rows) => {
         setAreas(rows || []);
-        if (rows?.length > 0) setPickup(rows[0]);
+        // A ride repeated from a receipt already has its pickup; the first area
+        // in the list must not overwrite it.
+        if (rows?.length > 0 && !repeat) setPickup(rows[0]);
       })
       .catch((caught) => setError(caught.message));
-  }, []);
+  }, [repeat]);
 
   const useMyLocation = async () => {
     setError('');
