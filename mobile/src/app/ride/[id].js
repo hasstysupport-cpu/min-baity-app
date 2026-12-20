@@ -845,11 +845,14 @@ export default function RideScreen() {
                     </Txt>
                   </View>
                 ) : null}
-                <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 2 }}>
+                {/* One line each: on a 320-wide phone the plate used to wrap and
+                    leave «د ف» alone on a second line, and the rating wrapped the
+                    same way. Ellipsis is the honest fallback there. */}
+                <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 2 }} numberOfLines={1}>
                   {vehicleLabel(ride.providers?.vehicle_type)}
                   {ride.providers?.plate ? ` · نمرة ${ride.providers.plate}` : ''}
                 </Txt>
-                <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 2 }}>
+                <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 2 }} numberOfLines={1}>
                   {ride.providers?.rating
                     ? `${Number(ride.providers.rating).toFixed(1)} نجمة${
                         ride.providers?.rating_count ? ` · ${ride.providers.rating_count} تقييم` : ''
