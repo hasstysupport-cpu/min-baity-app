@@ -3635,10 +3635,10 @@ function gatesPass() {
     freshLogin(NEG_DRIVER_A, 'flash123', 'gates driver');
     deepLink('driver/account', 'gates-account');
     sleep(14000);
-    for (let i = 0; i < 3; i += 1) {
-      adb(['shell', 'input', 'swipe', '195', '700', '195', '300', '300'], { allowFail: true });
-      sleep(1200);
-    }
+    // One short swipe lands on the papers; three took the list past them into
+    // the ride history and the upload action was never on screen.
+    adb(['shell', 'input', 'swipe', '195', '640', '195', '360', '400'], { allowFail: true });
+    sleep(1500);
     show('gt0-papers');
     if (tapText('ارفعها', { label: 'gates-upload', optional: true })) {
       sleep(4000);
@@ -3656,7 +3656,9 @@ function gatesPass() {
         sleep(4000);
         const after = show('gt3-call-blocked');
         note(`gates: the call was blocked: ${after.some((t) => t.includes('مش بتتصل بأرقام حقيقية')) ? 'yes' : 'NO'}`);
-        adb(['shell', 'input', 'keyevent', 'KEYCODE_BACK'], { allowFail: true });
+        // The alert has to be dismissed before the next screen, or it sits over
+        // every frame after it and the next button is never found.
+        tapText('OK', { label: 'gates-dismiss', optional: true });
         sleep(1500);
       } else note('gates: the call button was not found');
     }
@@ -3669,6 +3671,7 @@ function gatesPass() {
       sleep(4000);
       const after = show('gt5-emergency-blocked');
       note(`gates: the emergency button was blocked: ${after.some((t) => t.includes('مش شغال في النسخة التجريبية')) ? 'yes' : 'NO'}`);
+      tapText('OK', { label: 'gates-dismiss-2', optional: true });
     } else note('gates: the emergency button was not found');
   } finally {
     note('--- gates pass done ---');
