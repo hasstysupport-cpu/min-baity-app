@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../../components/Icon';
 import { ErrorNote, Txt } from '../../components/ui';
 import { getRide } from '../../lib/api';
+import { repeatRideHref } from '../../lib/repeat';
 import { COLORS, RADIUS, RIDE_STATUS_LABEL, SPACE, vehicleLabel } from '../../lib/constants';
 import { formatDateTime, money, shortId } from '../../lib/format';
 
@@ -76,25 +77,10 @@ export default function ReceiptScreen() {
     }
   };
 
-  // The same trip again, in one tap: the two ends and the fare the last one was
-  // agreed at travel to the request screen, which stays the only place a ride is
-  // ordered from. A morning ride and the ride home are the same two places every
-  // day, and typing them again each time is the slowest thing in the app.
-  const canRepeat = Boolean(ride?.pickup_lat && ride?.pickup_lng && ride?.drop_lat && ride?.drop_lng);
-  const repeatRide = () => {
-    if (!canRepeat) return;
-    const query = [
-      `fromLat=${ride.pickup_lat}`,
-      `fromLng=${ride.pickup_lng}`,
-      `fromText=${encodeURIComponent(ride.pickup_text || '')}`,
-      `toLat=${ride.drop_lat}`,
-      `toLng=${ride.drop_lng}`,
-      `toText=${encodeURIComponent(ride.drop_text || '')}`,
-      `vehicle=${encodeURIComponent(ride.vehicle || 'tuktuk')}`,
-      `price=${encodeURIComponent(String(fare || ''))}`,
-    ].join('&');
-    router.push(`/ride/new?${query}`);
-  };
+  // The same trip again, in one tap: the link is built in one place, so the
+  // history row and this page cannot disagree about what "again" means.
+  const repeatHref = repeatRideHref(ride);
+  const canRepeat = Boolean(repeatHref);
 
   return (
     <View style={[styles.root, { paddingTop: insets.top + SPACE.sm }]}>
@@ -153,7 +139,7 @@ export default function ReceiptScreen() {
 
           {canRepeat ? (
             <Pressable
-              onPress={repeatRide}
+              onPress={() => router.push(repeatHref)}
               style={styles.repeatBtn}
               accessibilityRole="button"
               accessibilityLabel="اطلب نفس المشوار تاني"

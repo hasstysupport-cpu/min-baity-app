@@ -9,6 +9,7 @@ import { useDrawer } from '../../components/DrawerProvider';
 import Icon from '../../components/Icon';
 import { Empty, ErrorNote, StatusPill, Txt } from '../../components/ui';
 import { getMyRides } from '../../lib/api';
+import { repeatRideHref } from '../../lib/repeat';
 import { useAuth } from '../../lib/auth';
 import { COLORS, RADIUS, RIDE_STATUS_LABEL, SPACE } from '../../lib/constants';
 import { formatDateTime, money, shortId } from '../../lib/format';
@@ -194,20 +195,39 @@ export default function MyRides() {
                     </Txt>
                     {/* A finished ride has a page of its own: what it cost, who
                         drove it, and a line he can send to whoever pays. */}
-                    {ride.status === 'completed' ? (
-                      <Pressable
-                        onPress={() => router.push(`/receipt/${ride.id}`)}
-                        hitSlop={8}
-                        style={styles.receiptLink}
-                        accessibilityRole="button"
-                        accessibilityLabel="افتح فاتورة المشوار"
-                      >
-                        <Icon name="receipt-outline" size={14} color={COLORS.accent} />
-                        <Txt variant="caption" color={COLORS.accent}>
-                          الفاتورة
-                        </Txt>
-                      </Pressable>
-                    ) : null}
+                    <View style={styles.links}>
+                      {ride.status === 'completed' ? (
+                        <Pressable
+                          onPress={() => router.push(`/receipt/${ride.id}`)}
+                          hitSlop={8}
+                          style={styles.receiptLink}
+                          accessibilityRole="button"
+                          accessibilityLabel="افتح فاتورة المشوار"
+                        >
+                          <Icon name="receipt-outline" size={14} color={COLORS.accent} />
+                          <Txt variant="caption" color={COLORS.accent}>
+                            الفاتورة
+                          </Txt>
+                        </Pressable>
+                      ) : null}
+                      {/* The same trip again, from the list: the row is where a
+                          person looks for a ride he took before, and opening the
+                          receipt first is one tap too many for a daily commute. */}
+                      {repeatRideHref(ride) ? (
+                        <Pressable
+                          onPress={() => router.push(repeatRideHref(ride))}
+                          hitSlop={8}
+                          style={styles.receiptLink}
+                          accessibilityRole="button"
+                          accessibilityLabel="اطلب نفس المشوار تاني"
+                        >
+                          <Icon name="navigate-outline" size={13} color={COLORS.accent} />
+                          <Txt variant="caption" color={COLORS.accent}>
+                            اطلب تاني
+                          </Txt>
+                        </Pressable>
+                      ) : null}
+                    </View>
                   </View>
                 </Pressable>
               );
@@ -226,6 +246,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginTop: SPACE.sm,
   },
+  links: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md },
   receiptLink: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   root: { flex: 1, backgroundColor: COLORS.bg },
   header: {
