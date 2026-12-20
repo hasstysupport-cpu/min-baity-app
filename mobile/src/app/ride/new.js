@@ -400,7 +400,11 @@ export default function NewRideScreen() {
     selected: vehicle === item.id,
   }));
 
-  const mapHeight = Math.round(winH * 0.48);
+  // A cheap phone is 320x568, not 390x844. At 48% the trip card's own rows ran
+  // past the map and the sheet sliced the hint under them, so a short screen
+  // gives the map a little more room.
+  const shortScreen = winH < 640;
+  const mapHeight = Math.round(winH * (shortScreen ? 0.56 : 0.48));
 
   return (
     <View style={styles.root}>
@@ -526,8 +530,9 @@ export default function NewRideScreen() {
         </View>
 
 
-        {/* nearest real captain */}
-        {nearest ? (
+        {/* nearest real captain. On a short screen the floating card is what
+            the sheet slices, and the line in the trip card already names him. */}
+        {nearest && !shortScreen ? (
           <View style={styles.driverCard}>
             <View style={styles.driverIcon}>
               <Icon name="car-sport" size={20} color={COLORS.accent} />
