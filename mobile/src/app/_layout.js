@@ -7,6 +7,7 @@ import { Image, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import ConsentScreen from '../components/ConsentScreen';
+import NewRequestBanner from '../components/NewRequestBanner';
 import { Txt } from '../components/ui';
 import { AuthProvider, useAuth } from '../lib/auth';
 import { readConsent, saveConsent } from '../lib/consent';
@@ -124,6 +125,10 @@ function RootNavigator({ rtlNeedsRestart }) {
           animation: 'slide_from_left',
         }}
       />
+      {/* A request that lands while the driver is on another screen. It sits
+          over the app, above the router, so it does not depend on which screen
+          is open and cannot be missed behind one. */}
+      <NewRequestBanner />
     </View>
   );
 }
