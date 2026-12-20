@@ -3667,7 +3667,27 @@ function smallPass() {
     deepLink('ride/new', 'small-request');
     sleep(12000);
     show('sm4-request');
+    // The screens a rider actually lives on, at the small size: the live ride,
+    // the chat with the driver, and the driver's own trip screen.
+    const liveRows = rest(
+      `/rest/v1/rides?select=id&customer_id=eq.${rider.userId}&status=eq.completed&order=created_at.desc&limit=1`,
+      { token: rider.token },
+    );
+    const liveId = Array.isArray(liveRows) && liveRows[0] ? liveRows[0].id : null;
+    if (liveId) {
+      deepLink(`ride/${liveId}`, 'small-ride');
+      sleep(12000);
+      show('sm7-ride');
+      deepLink(`chat/${liveId}?role=customer`, 'small-chat');
+      sleep(9000);
+      show('sm8-chat');
+    } else note('small: no ride to open');
     freshLogin(NEG_DRIVER_A, 'flash123', 'small driver');
+    if (liveId) {
+      deepLink(`driver/trip/${liveId}`, 'small-driver-trip');
+      sleep(12000);
+      show('sm9-driver-trip');
+    }
     deepLink('driver/account', 'small-driver-account');
     sleep(12000);
     show('sm5-driver-account');
