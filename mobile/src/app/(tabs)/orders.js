@@ -188,9 +188,27 @@ export default function MyRides() {
                     </Txt>
                   </View>
 
-                  <Txt variant="caption" color={COLORS.faint} style={{ marginTop: SPACE.sm }}>
-                    {formatDateTime(ride.created_at)}
-                  </Txt>
+                  <View style={styles.foot}>
+                    <Txt variant="caption" color={COLORS.faint}>
+                      {formatDateTime(ride.created_at)}
+                    </Txt>
+                    {/* A finished ride has a page of its own: what it cost, who
+                        drove it, and a line he can send to whoever pays. */}
+                    {ride.status === 'completed' ? (
+                      <Pressable
+                        onPress={() => router.push(`/receipt/${ride.id}`)}
+                        hitSlop={8}
+                        style={styles.receiptLink}
+                        accessibilityRole="button"
+                        accessibilityLabel="افتح فاتورة المشوار"
+                      >
+                        <Icon name="receipt-outline" size={14} color={COLORS.accent} />
+                        <Txt variant="caption" color={COLORS.accent}>
+                          الفاتورة
+                        </Txt>
+                      </Pressable>
+                    ) : null}
+                  </View>
                 </Pressable>
               );
             })}
@@ -202,6 +220,13 @@ export default function MyRides() {
 }
 
 const styles = StyleSheet.create({
+  foot: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: SPACE.sm,
+  },
+  receiptLink: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   root: { flex: 1, backgroundColor: COLORS.bg },
   header: {
     flexDirection: 'row',

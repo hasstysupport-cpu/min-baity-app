@@ -1047,6 +1047,21 @@ export default function RideScreen() {
             </View>
           ) : null}
 
+          {ride.status === 'completed' ? (
+            <Pressable
+              onPress={() => router.push(`/receipt/${ride.id}`)}
+              style={styles.supportLink}
+              testID="ride-receipt"
+              accessibilityRole="button"
+              accessibilityLabel="فاتورة المشوار"
+            >
+              <Icon name="receipt-outline" size={16} color={COLORS.muted} />
+              <Txt variant="caption" color={COLORS.muted} style={{ marginLeft: 6 }}>
+                فاتورة المشوار
+              </Txt>
+            </Pressable>
+          ) : null}
+
           {/* After the ride the customer is asked one thing: how was he. The
               average it feeds is what lifts a good driver in the list later. */}
           {ride.status === 'completed' && ride.driver_id ? (

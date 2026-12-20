@@ -461,6 +461,14 @@ export default function NewRideScreen() {
                 </Txt>
               </Pressable>
             ))}
+            {!drop?.lat ? (
+              <View style={styles.inlineHint}>
+                <Icon name="locate-outline" size={12} color={COLORS.muted} />
+                <Txt variant="micro" color={COLORS.muted}>
+                  دوس على الخريطة تحدد وجهتك، أو اسحب الدبوس
+                </Txt>
+              </View>
+            ) : null}
             {drop?.lat
               ? ['البيت', 'الشغل']
                   .filter((label) => !places.some((place) => place.label === label))
@@ -482,14 +490,6 @@ export default function NewRideScreen() {
           </View>
         </View>
 
-        {!drop?.lat ? (
-          <View style={[styles.mapHint, { top: insets.top + 132 }]} pointerEvents="none">
-            <Icon name="locate-outline" size={13} color={COLORS.ink} />
-            <Txt variant="micro" color={COLORS.ink}>
-              دوس على الخريطة تحدد وجهتك، أو اسحب الدبوس
-            </Txt>
-          </View>
-        ) : null}
 
         {/* nearest real captain */}
         {nearest ? (
@@ -719,6 +719,7 @@ const styles = StyleSheet.create({
   dotPickup: { width: 11, height: 11, borderRadius: 6, backgroundColor: COLORS.accent },
   dotDrop: { width: 11, height: 11, borderRadius: 3, backgroundColor: COLORS.orange },
   tripDivider: { height: 1, backgroundColor: COLORS.line, marginStart: 22 },
+  inlineHint: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: SPACE.sm },
   placesRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm, marginTop: SPACE.sm, justifyContent: 'flex-end' },
   placeChip: {
     flexDirection: 'row',
