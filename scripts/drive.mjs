@@ -5368,15 +5368,44 @@ function firstTimePass() {
   note(`firsttime: ${fields.length} fields on the register screen`);
   if (fields.length < 4) return;
 
+  // Filling this form field by field, the way the old helper did it, put the
+  // walk back on the login screen: each field ended with a keyboard dismissal
+  // that pressed BACK, and one of those taps missed its field, so the BACK that
+  // was meant for the keyboard went to the previous screen instead. Here the
+  // keyboard is left up across the four fields, and the screen is checked after
+  // every fill.
+  const onRegister = () =>
+    uiNodes().some((n) => `${n.text || ''}${n.desc || ''}`.includes('تأكيد الباسورد'))
+    || uiNodes().some((n) => `${n.text || ''}${n.desc || ''}`.includes('حساب جديد'));
+  const fillField = (index, value, label) => {
+    const list = uiNodes().filter((n) => n.cls.includes('EditText'));
+    const node = list[index];
+    if (!node) {
+      note(`firsttime: no ${label} field (${list.length} fields on screen)`);
+      return false;
+    }
+    adb(['shell', 'input', 'tap', String(node.x), String(node.y)]);
+    sleep(800);
+    adb(['shell', 'input', 'text', value]);
+    sleep(600);
+    const typed = uiNodes().filter((n) => n.cls.includes('EditText'))[index];
+    note(`firsttime: ${label} field reads "${(typed && (typed.text || '')) || ''}"`);
+    return true;
+  };
+
   // A number that is not in the database, and a name the keyboard can type.
   const phone = `011${String(Date.now()).slice(-8)}`;
   note(`firsttime: registering ${phone}`);
-  typeInto(0, 'Mahmoud Test');
-  typeInto(1, phone);
-  typeInto(2, 'flash123');
-  typeInto(3, 'flash123');
+  fillField(0, 'Mahmoud Test', 'name');
+  fillField(1, phone, 'phone');
+  fillField(2, 'flash123', 'password');
+  fillField(3, 'flash123', 'confirm');
   hideKeyboard();
   sleep(800);
+  if (!onRegister()) {
+    note('firsttime: the register screen was left while filling the form');
+    if (tapText('سجّل', { label: 'firsttime-back-to-register', optional: true })) sleep(3000);
+  }
   show('ft02-register-filled');
   tapText('سجّل', { label: 'firsttime-register', optional: true });
   sleep(9000);
