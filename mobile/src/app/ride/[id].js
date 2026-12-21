@@ -720,7 +720,8 @@ export default function RideScreen() {
                   {nearbyCount == null
                     ? 'بندوّر على السواقين القريبين منك'
                     : nearbyCount > 0
-                      ? `طلبك اتبعت لـ ${nearbyCount} سواق قريبين منك`
+                      // Arabic counts its nouns: 10 needs «سواقين», not «سواق».
+                      ? `طلبك اتبعت لـ ${nearbyCount} ${nearbyCount === 1 ? 'سواق' : 'سواقين'} قريبين منك`
                       : 'مفيش سواق قريب متاح دلوقتي'}
                 </Txt>
                 <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 4 }}>
