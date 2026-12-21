@@ -2031,7 +2031,10 @@ function deliverySweep() {
   open('support', 'd15-support', null);
 
   note('--- delivery sweep: driver side ---');
-  freshLogin(DRIVER_PHONE, DRIVER_PASSWORD, 'driver sweep');
+  // The sweep's own driver constant had a password the account no longer has:
+  // every driver frame came back as the login screen. The driver the rest of the
+  // walks sign in as is a live approved driver, so the sweep uses him.
+  freshLogin(NEG_DRIVER_A, 'flash123', 'driver sweep');
   // A cold relaunch on this emulator shows the login screen for a few seconds
   // before the saved session comes back, so the frame waits for the driver's own
   // controls. If they never come, the login screen's own text goes into the note
