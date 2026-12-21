@@ -509,31 +509,43 @@ export default function DriverTrip() {
               {customer?.phone || 'رقمه مش ظاهر لحسابك'}
             </Txt>
           </View>
-          <Pressable
-            onPress={() =>
-              router.push({
-                pathname: '/chat/[rideId]',
-                params: {
-                  rideId: ride.id,
-                  role: 'driver',
-                  title: customer?.full_name || 'العميل',
-                },
-              })
-            }
-            style={[styles.callBtn, { marginLeft: SPACE.xs }]}
-            accessibilityRole="button"
-            accessibilityLabel="كلّم العميل"
-          >
-            <Icon name="chatbubble-outline" size={17} color={COLORS.ink} />
-          </Pressable>
-          <Pressable
-            onPress={pingCustomer}
-            style={styles.callBtn}
-            accessibilityRole="button"
-            accessibilityLabel="نبّه العميل"
-          >
-            <Icon name="notifications-outline" size={17} color={COLORS.ink} />
-          </Pressable>
+          {/* Same two buttons as the rider's screen, and the same problem: a
+              bell and a speech bubble with no words under them. */}
+          <View style={[styles.iconAction, { marginLeft: SPACE.xs }]}>
+            <Pressable
+              onPress={() =>
+                router.push({
+                  pathname: '/chat/[rideId]',
+                  params: {
+                    rideId: ride.id,
+                    role: 'driver',
+                    title: customer?.full_name || 'العميل',
+                  },
+                })
+              }
+              style={styles.callBtn}
+              accessibilityRole="button"
+              accessibilityLabel="كلّم العميل"
+            >
+              <Icon name="chatbubble-outline" size={17} color={COLORS.ink} />
+            </Pressable>
+            <Txt variant="micro" color={COLORS.muted} style={{ marginTop: 3 }}>
+              رسالة
+            </Txt>
+          </View>
+          <View style={styles.iconAction}>
+            <Pressable
+              onPress={pingCustomer}
+              style={styles.callBtn}
+              accessibilityRole="button"
+              accessibilityLabel="نبّه العميل"
+            >
+              <Icon name="notifications-outline" size={17} color={COLORS.ink} />
+            </Pressable>
+            <Txt variant="micro" color={COLORS.muted} style={{ marginTop: 3 }}>
+              نبّه
+            </Txt>
+          </View>
         </View>
 
         {customerWords ? (
@@ -783,6 +795,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   pingCard: { flexDirection: 'row', alignItems: 'center', borderColor: COLORS.warnBorder },
+  iconAction: { alignItems: 'center' },
   callBtn: {
     width: 40,
     height: 40,

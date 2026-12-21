@@ -878,31 +878,45 @@ export default function RideScreen() {
                   </Pressable>
                 ) : null}
               </View>
-              <Pressable
-                onPress={() =>
-                  router.push({
-                    pathname: '/chat/[rideId]',
-                    params: {
-                      rideId: ride.id,
-                      role: 'customer',
-                      title: ride.providers?.name || 'السواق',
-                    },
-                  })
-                }
-                style={[styles.callBtn, { marginLeft: SPACE.xs }]}
-                accessibilityRole="button"
-                accessibilityLabel="كلّم السواق"
-              >
-                <Icon name="chatbubble-outline" size={17} color={COLORS.ink} />
-              </Pressable>
-              <Pressable
-                onPress={pingCaptain}
-                style={styles.callBtn}
-                accessibilityRole="button"
-                accessibilityLabel="نبّه السواق"
-              >
-                <Icon name="notifications-outline" size={17} color={COLORS.ink} />
-              </Pressable>
+              {/* Two bare icons were a guessing game on the first ride: a speech
+                  bubble and a bell, no words. Each one now says what it does
+                  under the button, in the same small type the rest of the app
+                  uses for captions. */}
+              <View style={[styles.iconAction, { marginLeft: SPACE.xs }]}>
+                <Pressable
+                  onPress={() =>
+                    router.push({
+                      pathname: '/chat/[rideId]',
+                      params: {
+                        rideId: ride.id,
+                        role: 'customer',
+                        title: ride.providers?.name || 'السواق',
+                      },
+                    })
+                  }
+                  style={styles.callBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel="كلّم السواق"
+                >
+                  <Icon name="chatbubble-outline" size={17} color={COLORS.ink} />
+                </Pressable>
+                <Txt variant="micro" color={COLORS.muted} style={{ marginTop: 3 }}>
+                  رسالة
+                </Txt>
+              </View>
+              <View style={styles.iconAction}>
+                <Pressable
+                  onPress={pingCaptain}
+                  style={styles.callBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel="نبّه السواق"
+                >
+                  <Icon name="notifications-outline" size={17} color={COLORS.ink} />
+                </Pressable>
+                <Txt variant="micro" color={COLORS.muted} style={{ marginTop: 3 }}>
+                  نبّه
+                </Txt>
+              </View>
             </Pressable>
           ) : null}
 
@@ -1447,6 +1461,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  iconAction: { alignItems: 'center' },
   callBtn: {
     width: 40,
     height: 40,

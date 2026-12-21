@@ -415,7 +415,11 @@ export default function NewRideScreen() {
   // past the map and the sheet sliced the hint under them, so a short screen
   // gives the map a little more room.
   const shortScreen = winH < 640;
-  const mapHeight = Math.round(winH * (shortScreen ? 0.56 : 0.48));
+  // On a 320x568 phone the order sheet is the screen: the map only has to show
+  // the pickup and the drivers around it. At 56% the sheet was so short that the
+  // service cards were sliced by the fixed action row before a person could read
+  // which one was chosen.
+  const mapHeight = Math.round(winH * (shortScreen ? 0.46 : 0.48));
 
   return (
     <View style={styles.root}>
@@ -768,6 +772,10 @@ const styles = StyleSheet.create({
     height: 38,
     borderRadius: 12,
     backgroundColor: COLORS.card,
+    // A surface the same colour as the map is not a button: over the basemap the
+    // arrow read as a stray mark. The hairline gives it an edge.
+    borderWidth: 1,
+    borderColor: COLORS.line,
     alignItems: 'center',
     justifyContent: 'center',
     ...ELEV,
