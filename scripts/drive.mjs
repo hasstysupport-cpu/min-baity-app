@@ -5430,6 +5430,17 @@ function firstTimePass() {
   const after = show('ft06-no-destination');
   note(`firsttime: request with no destination tapped: ${asked}; the screen reads: ${after.slice(0, 8).join(' | ')}`);
 
+  // The home screen's own driver-of-the-week card: a first-time rider taps it,
+  // so the frame has to come from the tap, not from a deep link.
+  goHome();
+  sleep(2500);
+  if (tapText('شوف صفحته', { label: 'firsttime-week-driver', optional: true })) {
+    sleep(6000);
+    show('ft08-week-driver-page');
+    back();
+    sleep(2000);
+  } else note('firsttime: the «شوف صفحته» link was not on the home screen');
+
   // A driver's public page, by a real id, opened the way the home screen opens it.
   const rider = apiSignIn(phone);
   const rows = rider
