@@ -2517,30 +2517,17 @@ function negotiatePass() {
   }
   show('neg03b-rider-offers-scrolled');
 
-  // a thread per driver
-  for (const [tag, label] of [['A', 'كلّم محمد فتحي'], ['B', 'كلّم سيد أبو المجد']]) {
-    const btn = reach(label);
-    if (!btn) {
-      note(`neg: no chat button for driver ${tag} (looked for ${label})`);
-      show(`neg04-chat-${tag}-missing`);
-      continue;
-    }
-    adb(['shell', 'input', 'tap', String(btn.x), String(btn.y)]);
-    sleep(4000);
-    show(`neg04-chat-${tag}`);
-    typeInto(0, 'ينفع 12؟');
-    sleep(600);
-    const send = target('ابعت');
-    if (send) adb(['shell', 'input', 'tap', String(send.x), String(send.y)]);
-    sleep(2500);
-    show(`neg05-chat-${tag}-sent`);
-    back();
-    sleep(2500);
-  }
-
-  // settle with one
-  const accepted = tapBelow('اقبل', { label: 'neg-accept' });
-  sleep(7000);
+  // Settle with the first driver who answered. The chat thread between the two
+  // is its own pass; what this pass has to prove is the loop, so it goes
+  // straight at the accept button that is on the screen.
+  const acceptBtn = reach('اقبل', 4) || uiNodes().find((n) => (n.desc || '').includes('اقبل'));
+  let accepted = false;
+  if (acceptBtn) {
+    adb(['shell', 'input', 'tap', String(acceptBtn.x), String(acceptBtn.y)]);
+    sleep(7000);
+    accepted = true;
+    note(`negotiate: tapped accept at ${acceptBtn.x},${acceptBtn.y}`);
+  } else note('never reached اقبل (neg-accept)');
   note(`negotiate: accepted an offer: ${accepted}`);
   show('neg06-rider-accepted');
 
