@@ -12,7 +12,7 @@
 
 import * as Location from 'expo-location';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -84,6 +84,10 @@ export default function NewRideScreen() {
   // it to the drivers to say their number first.
   const [suggested, setSuggested] = useState('');
   const [error, setError] = useState('');
+  // The error note sits under the list, so it takes room from the list: the
+  // price box was left sliced in half when it appeared. The list scrolls to its
+  // end whenever a message shows, and keeps room for it.
+  const sheetScroll = useRef(null);
   const [locating, setLocating] = useState(false);
   const [busy, setBusy] = useState(false);
   const [routeInfo, setRouteInfo] = useState({ points: [], distanceM: 0, durationS: 0, source: 'none' });
@@ -338,6 +342,12 @@ export default function NewRideScreen() {
     return parts.filter(Boolean).join(' · ');
   }, [routeInfo.points.length, routeInfo.distanceM, routeInfo.durationS, nearest]);
 
+  useEffect(() => {
+    if (!error) return;
+    const t = setTimeout(() => sheetScroll.current?.scrollToEnd({ animated: true }), 60);
+    return () => clearTimeout(t);
+  }, [error]);
+
   const submit = async () => {
     setError('');
 
@@ -571,12 +581,13 @@ export default function NewRideScreen() {
         <View style={styles.grabber} />
 
         <ScrollView
+          ref={sheetScroll}
           style={{ flex: 1 }}
           showsVerticalScrollIndicator={false}
           // The share and emergency row is fixed under the list, so on a short
           // screen the last service row was sliced by it. The list scrolls clear
           // of the footer instead.
-          contentContainerStyle={{ paddingBottom: shortScreen ? 84 : SPACE.sm }}
+          contentContainerStyle={{ paddingBottom: (shortScreen ? 84 : SPACE.sm) + (error ? 64 : 0) }}
         >
           {/* What happens after he taps, in the order it happens. A first-time
               rider does not know whether the price is fixed, who answers, or how
