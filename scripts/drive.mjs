@@ -3838,7 +3838,10 @@ function gatesPass() {
     } else note('gates: the upload action was not found');
 
     // 1b. the two pictures a customer sees: same upload, public bucket, and a
-    // tester cannot delete his own either.
+    // tester cannot delete his own either. The papers dialog has to be closed
+    // first: it sat over the account screen and the button was never found.
+    dismissDialog('gates-dismiss-papers');
+    show('gt1a-account-after-papers');
     if (tapText('تغيير', { label: 'gates-photo', optional: true })) {
       sleep(4000);
       const after = show('gt1b-photo-blocked');
