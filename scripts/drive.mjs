@@ -2032,7 +2032,17 @@ function deliverySweep() {
 
   note('--- delivery sweep: driver side ---');
   freshLogin(DRIVER_PHONE, DRIVER_PASSWORD, 'driver sweep');
-  open('', 'd16-driver-home', null, 4000);
+  // A cold relaunch on this emulator shows the login screen for a few seconds
+  // before the saved session comes back, so the frame waits for the driver's own
+  // controls. If they never come, the login screen's own text goes into the note
+  // so a failed sign-in can be told apart from a slow start.
+  const driverUp = () => Boolean(target('افتح الاستقبال')) || Boolean(target('شغال')) || Boolean(target('الطلبات'));
+  for (let i = 0; i < 12 && !driverUp(); i += 1) sleep(2500);
+  if (!driverUp()) {
+    const stuck = uiNodes().map((n) => n.text || n.desc).filter(Boolean).slice(0, 8).join(' | ');
+    note(`driver sweep: not on the driver screen after 30s :: ${stuck}`);
+  } else note('driver sweep: the driver screen is up');
+  open('driver', 'd16-driver-home', null, 6000);
   open('driver', 'd17-driver-mode', null, 4000);
   open('driver/account', 'd18-driver-account', null, 4000);
   open('driver/register', 'd19-driver-signup', null);
@@ -5334,6 +5344,74 @@ function weekAwardPass() {
   note('--- the driver of the week done ---');
 }
 
+// A person who has never used Flash: a new account made on the register screen,
+// the home screen with nothing in it, the request screen with no destination
+// picked, and a real driver's page opened from the home screen's own link.
+function firstTimePass() {
+  note('--- first time in the app, on a new account ---');
+  const show = (name) => {
+    const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
+    shot(name);
+    note(`${name}: ${texts.slice(0, 10).join(' | ') || 'no text nodes'}`);
+    if (!alive()) note(`${name}: APP PROCESS GONE`);
+    return texts;
+  };
+
+  openLoginForm();
+  if (!tapText('معندكش حساب', { label: 'firsttime-open-register', optional: true })) {
+    note('firsttime: the register link was not on the login screen');
+    return;
+  }
+  sleep(3500);
+  show('ft01-register-empty');
+  const fields = waitForFields(4, 15000);
+  note(`firsttime: ${fields.length} fields on the register screen`);
+  if (fields.length < 4) return;
+
+  // A number that is not in the database, and a name the keyboard can type.
+  const phone = `011${String(Date.now()).slice(-8)}`;
+  note(`firsttime: registering ${phone}`);
+  typeInto(0, 'Mahmoud Test');
+  typeInto(1, phone);
+  typeInto(2, 'flash123');
+  typeInto(3, 'flash123');
+  hideKeyboard();
+  sleep(800);
+  show('ft02-register-filled');
+  tapText('سجّل', { label: 'firsttime-register', optional: true });
+  sleep(9000);
+  const onHome = Boolean(waitForText('رايح فين النهاردة', 20000)) || Boolean(target('اطلب مشوار'));
+  note(`firsttime: the new account landed on home: ${onHome}`);
+  show('ft03-home-new-account');
+  if (!onHome) return;
+
+  deepLink('orders', 'ft04-orders-empty');
+  sleep(4000);
+  show('ft04-orders-empty');
+
+  goHome();
+  if (!tapText('اطلب', { label: 'firsttime-open-ride' })) deepLink('ride/new', 'firsttime-ride');
+  sleep(3500);
+  show('ft05-order-screen');
+  const asked = tapText('اطلب توك توك', { label: 'firsttime-request-no-destination', optional: true });
+  sleep(3000);
+  const after = show('ft06-no-destination');
+  note(`firsttime: request with no destination tapped: ${asked}; the screen reads: ${after.slice(0, 8).join(' | ')}`);
+
+  // A driver's public page, by a real id, opened the way the home screen opens it.
+  const rider = apiSignIn(phone);
+  const rows = rider
+    ? rest('/rest/v1/providers?select=id,name&status=eq.approved&limit=1', { token: rider.token })
+    : null;
+  const realDriver = Array.isArray(rows) ? rows[0] : null;
+  if (realDriver) {
+    deepLink(`driver/${realDriver.id}`, 'ft07-driver-page');
+    sleep(6000);
+    show('ft07-driver-page');
+  } else note('firsttime: no approved provider row to open the driver page with');
+  note('--- first time done ---');
+}
+
 function ratingsPass() {
   note('--- ratings after a ride ---');
   const show = (name) => {
@@ -5557,6 +5635,18 @@ function ratingsPass() {
   deepLink(`driver/${ride.driver_id}`, 'ratings-driver-profile');
   sleep(6000);
   show('rate05-driver-profile');
+
+  // 6. the receipt for the ride he just rated, and the two screens a stale link
+  // lands on: both used to be a black screen with one line and nothing to tap.
+  deepLink(`receipt/${ride.id}`, 'rate06-receipt');
+  sleep(6000);
+  show('rate06-receipt');
+  deepLink('ride/30000000-0000-4000-8000-000000000009', 'rate07-ride-missing');
+  sleep(6000);
+  show('rate07-ride-missing');
+  deepLink('driver/20000000-0000-4000-8000-000000000009', 'rate08-driver-missing');
+  sleep(6000);
+  show('rate08-driver-missing');
   note('--- ratings done ---');
 }
 
@@ -5883,6 +5973,8 @@ function main() {
       negotiatePass();
     } else if (STAGE === 'map') {
       mapPass();
+    } else if (STAGE === 'firsttime') {
+      firstTimePass();
     } else if (STAGE === 'ratings') {
       ratingsPass();
     } else if (STAGE === 'driverpage') {
