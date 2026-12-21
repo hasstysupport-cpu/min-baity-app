@@ -418,8 +418,10 @@ export default function NewRideScreen() {
   // On a 320x568 phone the order sheet is the screen: the map only has to show
   // the pickup and the drivers around it. At 56% the sheet was so short that the
   // service cards were sliced by the fixed action row before a person could read
-  // which one was chosen.
-  const mapHeight = Math.round(winH * (shortScreen ? 0.46 : 0.48));
+  // which one was chosen; at 46% the trip card itself was taller than the map and
+  // its last row was cut off. 52% holds the card whole and still leaves the sheet
+  // room for the first service card.
+  const mapHeight = Math.round(winH * (shortScreen ? 0.52 : 0.48));
 
   return (
     <View style={styles.root}>
