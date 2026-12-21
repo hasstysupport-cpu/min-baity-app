@@ -2407,6 +2407,19 @@ function negotiatePass() {
     return sent;
   };
 
+  // Older runs leave requests in the table, and a driver's card is picked from
+  // the top of his list: without this the walk can send both prices to a ride
+  // from last night and then look for them on tonight's.
+  const staleRider = apiSignIn(NEG_CUSTOMER);
+  if (staleRider) {
+    rest(`/rest/v1/rides?customer_id=eq.${staleRider.userId}&status=eq.requested`, {
+      method: 'PATCH',
+      token: staleRider.token,
+      body: { status: 'cancelled' },
+      prefer: 'return=minimal',
+    });
+  }
+
   // the rider asks
   freshLogin(NEG_CUSTOMER, 'flash123', 'negotiating rider');
   note(`negotiate: rider signed in: ${waitForText('الرئيسية', 20000) || Boolean(target('رايح فين النهاردة'))}`);
@@ -2455,17 +2468,29 @@ function negotiatePass() {
     }
   }
 
-  // the rider sees both
+  // the rider sees both. The ride this run made, opened by its id: a list row
+  // could be any of the older requests still in his history.
+  let rideId = null;
+  if (riderRows) {
+    const mine = rest(
+      `/rest/v1/rides?select=id&customer_id=eq.${riderRows.userId}&order=created_at.desc&limit=1`,
+      { token: riderRows.token },
+    );
+    rideId = Array.isArray(mine) && mine[0] ? mine[0].id : null;
+  }
   freshLogin(NEG_CUSTOMER, 'flash123', 'rider back');
   sleep(2000);
-  deepLink('', 'rider-home');
-  sleep(3000);
-  deepLink('orders', 'rider-orders');
-  sleep(3000);
-  const openRide = uiNodes().find((n) => (n.text || '').includes('بندور') || (n.desc || '').includes('افتح المشوار'));
-  if (openRide) {
-    adb(['shell', 'input', 'tap', String(openRide.x), String(openRide.y)]);
+  if (rideId) {
+    deepLink(`ride/${rideId}`, 'rider-ride');
+    sleep(9000);
+  } else {
+    deepLink('orders', 'rider-orders');
     sleep(4000);
+    const openRide = uiNodes().find((n) => (n.text || '').includes('بندور') || (n.desc || '').includes('افتح المشوار'));
+    if (openRide) {
+      adb(['shell', 'input', 'tap', String(openRide.x), String(openRide.y)]);
+      sleep(4000);
+    }
   }
   show('neg03-rider-offers');
 
