@@ -24,6 +24,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import Button from '../../components/Button';
 import Icon from '../../components/Icon';
 import LiveMap from '../../components/LiveMap';
 import { ErrorNote, Txt } from '../../components/ui';
@@ -520,12 +521,44 @@ export default function RideScreen() {
     );
   }
 
+  // A ride that cannot be loaded used to be a black screen with one grey line
+  // and nothing to tap: no header, no back arrow, no way home. A rider who taps
+  // an old notification, or whose ride row is gone, had to know Android's back
+  // gesture to leave. The screen keeps its header and offers the way out.
   if (!ride) {
     return (
-      <View style={[styles.root, styles.center]}>
-        <Txt variant="body" color={COLORS.muted}>
-          المشوار مش موجود
-        </Txt>
+      <View style={styles.root}>
+        <View style={[styles.header, { paddingTop: insets.top + SPACE.sm }]}>
+          <Pressable
+            onPress={() => router.replace('/')}
+            style={styles.back}
+            accessibilityRole="button"
+            accessibilityLabel="رجوع"
+          >
+            <Icon name="chevron-forward" size={20} color={COLORS.ink} />
+          </Pressable>
+          <View style={{ flex: 1, alignItems: 'flex-end' }}>
+            <Txt variant="title" numberOfLines={1}>
+              المشوار
+            </Txt>
+            <Txt variant="meta" color={COLORS.muted} style={{ marginTop: 2 }} numberOfLines={1}>
+              مش لاقيين المشوار ده
+            </Txt>
+          </View>
+        </View>
+        <View style={[styles.center, { flex: 1, padding: SPACE.xl, gap: SPACE.md }]}>
+          <Icon name="receipt-outline" size={34} color={COLORS.muted} />
+          <Txt variant="body" color={COLORS.muted} style={{ textAlign: 'center' }}>
+            المشوار مش موجود. يمكن اتلغى أو الرابط قديم.
+          </Txt>
+          <Button label="روح للرئيسية" onPress={() => router.replace('/')} style={{ alignSelf: 'stretch' }} />
+          <Button
+            label="مشاويري"
+            variant="secondary"
+            onPress={() => router.replace('/orders')}
+            style={{ alignSelf: 'stretch' }}
+          />
+        </View>
       </View>
     );
   }

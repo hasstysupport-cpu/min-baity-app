@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import Button from '../../components/Button';
 import Icon from '../../components/Icon';
 import { ErrorNote, Txt } from '../../components/ui';
 import { driverPhotoUrl, getDriverProfile, getDriverRatings } from '../../lib/api';
@@ -71,8 +72,18 @@ export default function DriverPage() {
           <ActivityIndicator color={COLORS.accent} />
         </View>
       ) : !driver ? (
-        <View style={styles.center}>
-          <ErrorNote message={error || 'مش لاقيين السواق ده'} />
+        <View style={[styles.center, { flex: 1, padding: SPACE.xl, gap: SPACE.md }]}>
+          <Icon name="person-remove-outline" size={34} color={COLORS.muted} />
+          <Txt variant="body" color={COLORS.muted} style={{ textAlign: 'center' }}>
+            {error || 'مش لاقيين السواق ده'}
+          </Txt>
+          <Button label="روح للرئيسية" onPress={() => router.replace('/')} style={{ alignSelf: 'stretch' }} />
+          <Button
+            label="رجوع"
+            variant="secondary"
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+            style={{ alignSelf: 'stretch' }}
+          />
         </View>
       ) : (
         <ScrollView contentContainerStyle={{ padding: SPACE.lg, paddingBottom: insets.bottom + SPACE.xl }}>

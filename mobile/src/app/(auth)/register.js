@@ -50,7 +50,10 @@ export default function RegisterScreen() {
       // to the application form without creating a provider before submit.
       if (result?.session) return;
 
-      setNote('الحساب اتعمل. لو مطلوب تأكيد إيميل، اقفل الخيار من إعدادات Supabase وبعدها سجّل دخول');
+      // Nothing here should read like a developer's note. If the account was
+      // made but not signed in yet, the rider is told what to do next, not which
+      // switch to flip in the backend.
+      setNote('الحساب اتعمل. سجّل دخول بنفس الرقم والباسورد.');
     } catch (caught) {
       const message = String(caught?.message || '');
       const low = message.toLowerCase();

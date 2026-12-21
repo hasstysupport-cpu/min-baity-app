@@ -22,6 +22,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import Button from '../../../components/Button';
 import Icon from '../../../components/Icon';
 import LiveMap from '../../../components/LiveMap';
 // QA-native fixture only: seeds the driver's own position where the emulator
@@ -318,12 +319,36 @@ export default function DriverTrip() {
     );
   }
 
+  // Same dead end as the rider's ride screen had: a black screen with one grey
+  // line and no way back to his list. The driver gets his header and his list.
   if (!ride) {
     return (
-      <View style={[styles.root, styles.center]}>
-        <Txt variant="body" color={COLORS.muted}>
-          المشوار مش موجود
-        </Txt>
+      <View style={styles.root}>
+        <View style={[styles.header, { paddingTop: insets.top + SPACE.sm }]}>
+          <Pressable
+            onPress={() => router.replace('/driver')}
+            style={styles.back}
+            accessibilityRole="button"
+            accessibilityLabel="رجوع"
+          >
+            <Icon name="chevron-forward" size={20} color={COLORS.ink} />
+          </Pressable>
+          <View style={{ flex: 1, alignItems: 'flex-end' }}>
+            <Txt variant="title" numberOfLines={1}>
+              المشوار
+            </Txt>
+            <Txt variant="meta" color={COLORS.muted} style={{ marginTop: 2 }} numberOfLines={1}>
+              مش لاقيين المشوار ده
+            </Txt>
+          </View>
+        </View>
+        <View style={[styles.center, { flex: 1, padding: SPACE.xl, gap: SPACE.md }]}>
+          <Icon name="receipt-outline" size={34} color={COLORS.muted} />
+          <Txt variant="body" color={COLORS.muted} style={{ textAlign: 'center' }}>
+            المشوار مش موجود. يمكن اتلغى أو خلص من جهاز تاني.
+          </Txt>
+          <Button label="رجوع لمشاويري" onPress={() => router.replace('/driver')} style={{ alignSelf: 'stretch' }} />
+        </View>
       </View>
     );
   }
