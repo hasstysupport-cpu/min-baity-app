@@ -193,8 +193,13 @@ export default function RideScreen() {
     const live = ['accepted', 'arriving', 'started'];
     if (!id || !ride?.driver_id || !live.includes(ride.status)) return undefined;
     let alive = true;
+    // Only the driver of this ride. Any other driver who wrote on the request
+    // before it was taken is not the man coming, and his price is not this
+    // ride's price.
+    const acceptedDriver = ride?.providers?.owner_id;
+    if (ride?.providers?.name) setDriverName(ride.providers.name);
     const read = () => {
-      getLastRideMessageFrom(id, 'driver')
+      getLastRideMessageFrom(id, 'driver', acceptedDriver)
         .then((row) => {
           if (alive) setDriverWords(row?.body || '');
         })
@@ -217,19 +222,29 @@ export default function RideScreen() {
     }
     let alive = true;
     const tick = () => {
+      let offerRows = null;
       getRideOffers(id)
         .then((rows) => {
           if (!alive) return;
-          setOffers(rows || []);
-          const named = (rows || []).find((row) => row.providers?.name);
-          if (named) setDriverName(named.providers.name);
+          offerRows = rows || [];
+          setOffers(offerRows);
         })
         .catch(() => {});
       getRideMessages(id)
         .then((rows) => {
           if (!alive) return;
+          // The name has to be the name of the man who wrote the line. Before
+          // this, the card took the newest driver message from anyone and the
+          // first name it could find in the offers, which put one driver's
+          // words under another driver's name.
+          const byOwner = new Map();
+          (offerRows || []).forEach((row) => {
+            if (row.providers?.owner_id) byOwner.set(row.providers.owner_id, row.providers.name);
+          });
           const fromDriver = (rows || []).filter((row) => row.sender_role === 'driver');
-          setDriverWords(fromDriver.length ? fromDriver[fromDriver.length - 1].body : '');
+          const last = fromDriver.length ? fromDriver[fromDriver.length - 1] : null;
+          setDriverWords(last?.body || '');
+          if (last && byOwner.has(last.sender_id)) setDriverName(byOwner.get(last.sender_id));
         })
         .catch(() => {});
     };

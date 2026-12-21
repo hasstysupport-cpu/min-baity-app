@@ -225,7 +225,7 @@ export async function getRide(id) {
   const row = await run(
     supabase
       .from('rides')
-      .select('id, status, vehicle, customer_id, pickup_lat, pickup_lng, pickup_text, drop_lat, drop_lng, drop_text, offered_price, final_price, driver_id, created_at, driver_pinged_at, customer_pinged_at, errand_text, errand_fee, errand_status, providers(name, vehicle_type, plate, phone, photo_path, vehicle_photo_path, rating, rating_count)')
+      .select('id, status, vehicle, customer_id, pickup_lat, pickup_lng, pickup_text, drop_lat, drop_lng, drop_text, offered_price, final_price, driver_id, created_at, driver_pinged_at, customer_pinged_at, errand_text, errand_fee, errand_status, providers(name, owner_id, vehicle_type, plate, phone, photo_path, vehicle_photo_path, rating, rating_count)')
       .eq('id', id)
       .maybeSingle(),
   );
@@ -300,16 +300,18 @@ export async function saveMyAddress({ label, lat, lng, text }) {
 // The last thing the other side said on this ride. The chat screen is one tap
 // away, but a message nobody notices is the same as a message never sent: both
 // ride screens show this line so the thread announces itself.
-export function getLastRideMessageFrom(rideId, role) {
-  return run(
-    supabase
-      .from('ride_messages')
-      .select('id, body, sender_role, created_at')
-      .eq('ride_id', rideId)
-      .eq('sender_role', role)
-      .order('created_at', { ascending: false })
-      .limit(1),
-  ).then((rows) => (Array.isArray(rows) && rows[0]) || null);
+export function getLastRideMessageFrom(rideId, role, senderId) {
+  // senderId matters once more than one driver has written on the ride: without
+  // it the screen showed the last line from any driver under the accepted one's
+  // name, so a rider who agreed 18 read «20» on the next screen.
+  let query = supabase
+    .from('ride_messages')
+    .select('id, body, sender_role, sender_id, created_at')
+    .eq('ride_id', rideId)
+    .eq('sender_role', role);
+  if (senderId) query = query.eq('sender_id', senderId);
+  return run(query.order('created_at', { ascending: false }).limit(1))
+    .then((rows) => (Array.isArray(rows) && rows[0]) || null);
 }
 
 export async function sendRideMessage({ rideId, role, body }) {
