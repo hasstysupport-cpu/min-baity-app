@@ -12,14 +12,13 @@
 
 import * as Location from 'expo-location';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
   Linking,
   Modal,
   Pressable,
-  Share,
   ScrollView,
   StyleSheet,
   TextInput,
@@ -28,7 +27,6 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import AreaPicker from '../../components/AreaPicker';
 import Icon from '../../components/Icon';
 import LiveMap from '../../components/LiveMap';
 import { ErrorNote, Txt } from '../../components/ui';
@@ -377,18 +375,6 @@ export default function NewRideScreen() {
     }
   };
 
-  const shareTrip = async () => {
-    const from = pickup?.name || 'مكان الاستلام';
-    const to = drop?.name || 'مكان الوصول';
-    try {
-      await Share.share({
-        message: `أنا في مشوار بـ فلاش: من ${from} إلى ${to}.`,
-      });
-    } catch (caught) {
-      setError(caught.message || 'مش عارفين نشارك المشوار');
-    }
-  };
-
   // 123 is Egypt's police emergency line. In the trial build this button must
   // never place that call, so it says so instead of opening the dialer.
   const callEmergency = () => {
@@ -424,285 +410,474 @@ export default function NewRideScreen() {
   // A cheap phone is 320x568, not 390x844. At 48% the trip card's own rows ran
   // past the map and the sheet sliced the hint under them, so a short screen
   // gives the map a little more room.
+  // A cheap phone is 320x568, not 390x844. Everything below is sized so the
+  // same four steps hold on both without a sliced card or a button under the
+  // fold.
   const shortScreen = winH < 640;
-  // On a 320x568 phone the order sheet is the screen: the map only has to show
-  // the pickup and the drivers around it. At 56% the sheet was so short that the
-  // service cards were sliced by the fixed action row before a person could read
-  // which one was chosen; at 46% the trip card itself was taller than the map and
-  // its last row was cut off. 52% holds the card whole and still leaves the sheet
-  // room for the first service card.
-  const mapHeight = Math.round(winH * (shortScreen ? 0.52 : 0.48));
+
+  // The order is four questions, asked one at a time. The sheet carries only
+  // the question being answered and the answers already given; the button says
+  // what it will do, and the last one is the only one that sends anything.
+  //   1 الوجهة  2 الخدمة  3 السعر  4 المراجعة (هنا بس بيتبعت الطلب)
+  const [step, setStep] = useState(1);
+  const [picking, setPicking] = useState(null); // 'pickup' | 'drop' while the map is the input
+  const [pickupSheet, setPickupSheet] = useState(false);
+  const [searchMode, setSearchMode] = useState('drop'); // which end the search is for
+
+  const canPlace = Boolean(pickup?.lat && drop?.lat);
+  const stepNames = ['الوجهة', 'الخدمة', 'السعر', 'المراجعة'];
+
+  const openSearch = (mode) => {
+    setSearchMode(mode);
+    setSearchOpen(true);
+    setPicking(null);
+  };
+
+  // A tap on the map answers whichever end is being asked for. The destination
+  // is the default, so a first-time rider who just taps the map gets a
+  // destination, not a silent pickup change.
+  const handleMapTap = (point) => {
+    if (!point) return;
+    if (picking === 'pickup') {
+      const chosen = { id: 'map', name: 'نقطة على الخريطة', lat: point.lat, lng: point.lng, zone: 1 };
+      setPickup(chosen);
+      setPicking(null);
+      describePoint(point.lat, point.lng)
+        .then((described) => {
+          if (described?.name) {
+            setPickup((current) =>
+              current && current.lat === chosen.lat && current.lng === chosen.lng
+                ? { ...current, name: described.name }
+                : current,
+            );
+          }
+        })
+        .catch(() => {});
+      return;
+    }
+    setDropFromMap(point);
+  };
+
+  // The pickup, when the phone will not say where he is: he names it or he
+  // points at it. «موقعي الحالي» is offered, never assumed, and a refused
+  // permission leaves the three ways out on screen instead of a dead row.
+  const [pickError, setPickError] = useState('');
+  const useMyLocationForPickup = async () => {
+    setPickError('');
+    setLocating(true);
+    try {
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (permission.status !== 'granted') {
+        setPickError('من غير إذن الموقع، اكتب مكانك أو دوس على الخريطة.');
+        return;
+      }
+      const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+      setPickup({
+        id: 'me',
+        name: 'موقعي الحالي',
+        lat: position.coords.latitude,
+        lng: position.coords.longitude,
+        zone: 1,
+      });
+      setPickupSheet(false);
+    } catch (caught) {
+      setPickError(caught.message || 'مش عارفين نجيب موقعك، اكتب مكانك أو دوس على الخريطة.');
+    } finally {
+      setLocating(false);
+    }
+  };
+
+  const primaryLabel = (() => {
+    if (step === 1) return drop?.lat ? 'التالي: الخدمة' : 'حدد وجهتك';
+    if (step === 2) return 'التالي: السعر';
+    if (step === 3) return 'راجع طلبك';
+    return `اطلب ${activeVehicle.id === 'tuktuk' ? 'توك توك' : activeVehicle.label}`;
+  })();
+
+  const primaryAction = () => {
+    setError('');
+    if (step === 1) {
+      if (!drop?.lat) return openSearch('drop');
+      return setStep(2);
+    }
+    if (step === 2) return setStep(3);
+    if (step === 3) return setStep(4);
+    return submit();
+  };
+
+  const skipPrice = () => {
+    setSuggested('');
+    setStep(4);
+  };
+
+  const goBackStep = () => {
+    setError('');
+    if (step > 1) setStep(step - 1);
+    else router.back();
+  };
+
+  const recapVehicle = activeVehicle.id === 'tuktuk' ? 'توك توك عادي' : activeVehicle.label;
 
   return (
     <View style={styles.root}>
-      <View style={{ height: mapHeight }}>
+      {/* The map is the screen; the live drivers stay on it at every step. */}
+      <View style={StyleSheet.absoluteFill}>
         <LiveMap
-          height={mapHeight}
+          height={winH}
           markers={markers}
           route={routeInfo.points}
           routeEnds={false}
-          // Wide while the destination is still open, so the real area names are
-          // readable; once there is a destination the map fits both ends.
           fit={drop?.lat && !dropPinned ? [...driverMarkers, ...(pickup?.lat ? [pickup] : []), drop] : []}
           center={pickup?.lat ? { lat: pickup.lat, lng: pickup.lng } : FUWWAH}
-          // Close in from the start: at the old city-wide zoom the basemap had
-          // almost no names to show, so the map read as empty. A tap keeps this
-          // zoom, so a dropped pin still stays under the finger that placed it.
           zoom={qaZoom}
-          // The trip card sits over the top of the map and the driver card over
-          // the bottom left, so the camera centres on the strip between them.
-          padding={{ top: 120, bottom: 70, left: 12, right: 12 }}
+          padding={{ top: 130, bottom: Math.round(winH * (shortScreen ? 0.56 : 0.52)), left: 12, right: 12 }}
           interactive
-          onTap={setDropFromMap}
+          onTap={handleMapTap}
           draggableMarker="drop"
           onMarkerDrag={setDropFromMap}
         />
+      </View>
 
-        <Pressable
-          onPress={() => router.back()}
-          style={[styles.back, { top: insets.top + SPACE.sm }]}
-          accessibilityLabel="رجوع"
+      <Pressable
+        onPress={goBackStep}
+        style={[styles.roundBtn, { top: insets.top + SPACE.sm, left: SPACE.md }]}
+        accessibilityRole="button"
+        accessibilityLabel={step > 1 ? 'الخطوة اللي قبل' : 'رجوع'}
+      >
+        <Icon name="chevron-forward" size={20} color={COLORS.ink} />
+      </Pressable>
+
+      {/* The emergency button stays one tap away on every step, out of the way
+          of the question the sheet is asking. */}
+      <Pressable
+        onPress={callEmergency}
+        style={[styles.roundBtn, styles.shieldBtn, { top: insets.top + SPACE.sm, right: SPACE.md }]}
+        accessibilityRole="button"
+        accessibilityLabel="زر الطوارئ"
+      >
+        <Icon name="shield-checkmark-outline" size={18} color={COLORS.accent} />
+      </Pressable>
+
+      {picking ? (
+        <View style={[styles.mapBanner, { top: insets.top + 56 }]}>
+          <Icon name="locate-outline" size={13} color={COLORS.accent} />
+          <Txt variant="micro" color={COLORS.ink}>
+            {picking === 'pickup' ? 'دوس على الخريطة تحدد مكان الاستلام' : 'دوس على الخريطة تحدد وجهتك'}
+          </Txt>
+        </View>
+      ) : null}
+
+      <View style={[styles.sheet, { paddingBottom: insets.bottom + SPACE.md, maxHeight: Math.round(winH * (shortScreen ? 0.66 : 0.62)) }]}>
+        <View style={styles.grabber} />
+
+        <View style={styles.steps}>
+          {stepNames.map((name, index) => {
+            const n = index + 1;
+            const done = n < step || (n === 1 && canPlace && step === 1);
+            return (
+              <React.Fragment key={name}>
+                {index ? <Txt size={11} color={COLORS.faint}>·</Txt> : null}
+                <Txt
+                  size={11}
+                  weight={n === step ? 'semi' : 'regular'}
+                  color={n === step ? COLORS.accent : done ? COLORS.ok : COLORS.faint}
+                >
+                  {name}
+                  {done && n !== step ? ' ✓' : ''}
+                </Txt>
+              </React.Fragment>
+            );
+          })}
+        </View>
+
+        <ScrollView
+          style={{ flexGrow: 0 }}
+          contentContainerStyle={{ paddingBottom: 2 }}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
         >
-          <Icon name="chevron-forward" size={20} color={COLORS.ink} />
-        </Pressable>
+        {step === 1 ? (
+          <>
+            <Txt size={22} weight="bold">
+              رايح فين؟
+            </Txt>
+            <Txt size={13} color={COLORS.muted} style={{ marginTop: 4 }}>
+              اكتب المكان، أو دوس على الخريطة.
+            </Txt>
 
-        {/* trip card */}
-        <View style={[styles.tripCard, { top: insets.top + SPACE.sm }]}>
-          <AreaPicker
-            areas={areas}
-            value={pickup}
-            onChange={setPickup}
-            label="الانطلاق من"
-            renderTrigger={({ open }) => (
-              <Pressable onPress={open} style={styles.tripRow}>
-                <View style={styles.dotPickup} />
+            <View style={styles.card}>
+              <Pressable onPress={() => setPickupSheet(true)} style={styles.row} accessibilityRole="button">
+                <View style={styles.dotAmber} />
                 <View style={{ flex: 1, alignItems: 'flex-end' }}>
-                  <Txt size={11} color={COLORS.muted}>
-                    الانطلاق من
-                  </Txt>
-                  <Txt size={14} weight="semi" numberOfLines={1}>
+                  <Txt size={11} color={COLORS.muted}>الاستلام</Txt>
+                  <Txt size={15} weight="semi" numberOfLines={1}>
                     {pickup?.name || 'اختار مكان الاستلام'}
                   </Txt>
                 </View>
+                <Txt size={12} weight="semi" color={COLORS.accent}>تغيير</Txt>
               </Pressable>
-            )}
-          />
 
-          <View style={styles.tripDivider} />
-
-          <Pressable onPress={() => setSearchOpen(true)} style={styles.tripRow} accessibilityRole="button">
-            <View style={styles.dotDrop} />
-            <View style={{ flex: 1, alignItems: 'flex-end' }}>
-              <Txt size={11} color={COLORS.muted}>
-                رايح فين؟
-              </Txt>
-              <Txt size={14} weight="semi" numberOfLines={1} color={drop ? COLORS.ink : COLORS.faint}>
-                {naming && drop ? 'بنجيب اسم المكان…' : drop?.name || 'اكتب المكان أو دوس على الخريطة'}
-              </Txt>
-            </View>
-            <Icon name="chevron-back" size={15} color={COLORS.muted} />
-          </Pressable>
-
-          <View style={styles.tripSummary}>
-            <Icon name="clock" size={12} color={COLORS.muted} />
-            <Txt variant="caption" color={COLORS.muted} style={{ flex: 1 }} numberOfLines={1}>
-              {tripLine || 'اختار مكان الوصول ونقولك المسافة والوقت'}
-            </Txt>
-          </View>
-
-          {/* His own places, one tap each, and a way to keep the one he just
-              picked. Without this every ride starts with typing an address. */}
-          <View style={styles.placesRow}>
-            {places.map((place) => (
               <Pressable
-                key={place.id}
-                onPress={() => usePlace(place)}
-                style={styles.placeChip}
+                onPress={() => openSearch('drop')}
+                style={[styles.row, styles.rowLast, !drop?.lat && styles.rowActive]}
                 accessibilityRole="button"
-                accessibilityLabel={`روح ${place.label}`}
               >
-                <Icon name="star-outline" size={12} color={COLORS.accent} />
-                <Txt variant="micro" color={COLORS.ink}>
-                  {place.label}
-                </Txt>
+                <View style={drop?.lat ? styles.dotGreen : styles.dotHollow} />
+                <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                  <Txt size={11} color={COLORS.muted}>الوجهة</Txt>
+                  <Txt
+                    size={15}
+                    weight="semi"
+                    numberOfLines={1}
+                    color={drop?.lat ? COLORS.ink : COLORS.faint}
+                  >
+                    {naming && drop ? 'بنجيب اسم المكان…' : drop?.name || 'اكتب المكان أو دوس على الخريطة'}
+                  </Txt>
+                </View>
+                {drop?.lat ? (
+                  <Txt size={12} weight="semi" color={COLORS.accent}>تغيير</Txt>
+                ) : (
+                  <Icon name="chevron-back" size={15} color={COLORS.muted} />
+                )}
               </Pressable>
-            ))}
-            {!drop?.lat ? (
-              <View style={styles.inlineHint}>
-                <Icon name="locate-outline" size={12} color={COLORS.muted} />
-                <Txt variant="micro" color={COLORS.muted}>
-                  دوس على الخريطة تحدد وجهتك، أو اسحب الدبوس
-                </Txt>
+            </View>
+
+            {places.length ? (
+              <View style={styles.placesRow}>
+                {places.map((place) => (
+                  <Pressable
+                    key={place.id}
+                    onPress={() => usePlace(place)}
+                    style={styles.placeChip}
+                    accessibilityRole="button"
+                    accessibilityLabel={`روح ${place.label}`}
+                  >
+                    <Icon name="star-outline" size={12} color={COLORS.accent} />
+                    <Txt variant="micro" color={COLORS.ink}>{place.label}</Txt>
+                  </Pressable>
+                ))}
               </View>
             ) : null}
-            {drop?.lat
-              ? ['البيت', 'الشغل']
-                  .filter((label) => !places.some((place) => place.label === label))
-                  .map((label) => (
-                    <Pressable
-                      key={label}
-                      onPress={() => rememberPlace(label)}
-                      disabled={savingPlace === label}
-                      style={styles.saveChip}
-                      accessibilityRole="button"
-                      accessibilityLabel={`احفظ المكان ك${label}`}
-                    >
-                      <Txt variant="micro" color={COLORS.muted}>
-                        {savingPlace === label ? 'بنحفظ…' : `احفظ ${label}`}
-                      </Txt>
-                    </Pressable>
-                  ))
-              : null}
-          </View>
-        </View>
-
-
-        {/* nearest real captain. On a short screen the floating card is what
-            the sheet slices, and the line in the trip card already names him. */}
-        {nearest && !shortScreen ? (
-          <View style={styles.driverCard}>
-            <View style={styles.driverIcon}>
-              <Icon name="car-sport" size={20} color={COLORS.accent} />
-            </View>
-            <View style={{ flex: 1, alignItems: 'flex-end' }}>
-              <Txt size={13} weight="bold" numberOfLines={1}>
-                {nearest.marker.label}
-              </Txt>
-              <Txt size={11} color={COLORS.muted}>
-                على {Math.round(nearest.metres)} متر منك
-              </Txt>
-            </View>
-          </View>
+          </>
         ) : null}
-      </View>
 
-      {/* bottom sheet */}
-      <View style={[styles.sheet, { paddingBottom: insets.bottom + SPACE.md }]}>
-        <View style={styles.grabber} />
-
-        <ScrollView
-          ref={sheetScroll}
-          style={{ flex: 1 }}
-          showsVerticalScrollIndicator={false}
-          // The share and emergency row is fixed under the list, so on a short
-          // screen the last service row was sliced by it. The list scrolls clear
-          // of the footer instead.
-          contentContainerStyle={{ paddingBottom: (shortScreen ? 84 : SPACE.sm) + (error ? 64 : 0) }}
-        >
-          {/* What happens after he taps, in the order it happens. A first-time
-              rider does not know whether the price is fixed, who answers, or how
-              he pays, and the answer is the same every time. */}
-          <View style={styles.howItWorks}>
-            <Icon name="information-circle-outline" size={16} color={COLORS.orange} />
-            <Txt variant="caption" color={COLORS.muted} style={{ flex: 1, lineHeight: 20 }}>
-              طلبك بيوصل للسواقين القريبين منك، وأول واحد يقبل بيجيلك. السعر بتتفقوا عليه، والدفع كاش للسواق.
+        {step === 2 ? (
+          <>
+            <Txt size={22} weight="bold">اختار الخدمة</Txt>
+            <Txt size={13} color={COLORS.muted} style={{ marginTop: 4 }}>
+              وجهتك اتحددت. فضل حاجة واحدة: الخدمة.
             </Txt>
-          </View>
 
-          <View style={styles.sheetHead}>
-            <Txt variant="subheading">اختار الخدمة اللي تناسبك</Txt>
-
-            <Pressable
-              onPress={useMyLocation}
-              style={styles.distanceChip}
-              accessibilityRole="button"
-              accessibilityLabel="استخدم موقعي الحالي"
-            >
-              {locating ? (
-                <ActivityIndicator size="small" color={COLORS.accent} />
-              ) : (
-                <Icon name="navigate" size={12} color={COLORS.accent} />
-              )}
-              <Txt variant="micro" color={COLORS.accent}>
-                موقعي
+            <View style={styles.tripCard}>
+              <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' }}>
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Txt size={13} color={COLORS.muted}>من {pickup?.name || 'الاستلام'}</Txt>
+                  <Txt size={16} weight="bold" numberOfLines={1} style={{ marginTop: 2 }}>
+                    إلى {drop?.name || 'الوجهة'}
+                  </Txt>
+                </View>
+                <Pressable onPress={() => setStep(1)} accessibilityRole="button">
+                  <Txt size={12} weight="semi" color={COLORS.accent}>تغيير</Txt>
+                </Pressable>
+              </View>
+              <Txt size={12} color={COLORS.muted} style={{ marginTop: 6 }}>
+                {tripLine || 'بنحسب المسافة والوقت…'}
               </Txt>
+            </View>
+
+            <View style={styles.svcRow}>
+              {serviceRows.map((row) => (
+                <Pressable
+                  key={row.key}
+                  onPress={row.onPress}
+                  style={[styles.svcCard, row.selected && styles.svcCardOn]}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: row.selected }}
+                  accessibilityLabel={row.label}
+                >
+                  <View style={[styles.svcIcon, row.selected && styles.svcIconOn]}>
+                    <Icon name={row.icon} size={18} color={row.selected ? COLORS.orangeDeep : COLORS.accent} />
+                  </View>
+                  <Txt size={14} weight="bold" style={{ marginTop: 6 }}>{row.label}</Txt>
+                  <Txt size={11} color={COLORS.muted} style={{ marginTop: 2 }}>{row.hint}</Txt>
+                </Pressable>
+              ))}
+            </View>
+          </>
+        ) : null}
+
+        {step === 3 ? (
+          <>
+            <Txt size={22} weight="bold">عايز تقترح سعر؟</Txt>
+            <Txt size={13} color={COLORS.muted} style={{ marginTop: 4 }}>
+              اختياري. لو سيبته، السواق هو اللي يقول سعره.
+            </Txt>
+            <View style={{ marginTop: SPACE.md }}>
+              <PriceField
+                label="سعرك اللي تقترحه (ج.م)"
+                value={suggested}
+                onChangeText={setSuggested}
+                placeholder="مثال: 15"
+                hint="السواق بيرد بسعره، وإنت اللي تختار توافق ولا لأ. الدفع كاش بره التطبيق."
+              />
+            </View>
+          </>
+        ) : null}
+
+        {step === 4 ? (
+          <>
+            <Txt size={22} weight="bold">كل حاجة جاهزة</Txt>
+            <Txt size={13} color={COLORS.muted} style={{ marginTop: 4 }}>
+              راجع المشوار مرة، وبعدها اطلب.
+            </Txt>
+            <View style={styles.recap}>
+              <View style={styles.recapRow}>
+                <Txt size={13} color={COLORS.muted}>من</Txt>
+                <Txt size={14} weight="semi" numberOfLines={1} style={{ flex: 1, textAlign: 'left' }}>
+                  {pickup?.name || 'الاستلام'}
+                </Txt>
+              </View>
+              <View style={styles.recapRow}>
+                <Txt size={13} color={COLORS.muted}>إلى</Txt>
+                <Txt size={14} weight="semi" numberOfLines={1} style={{ flex: 1, textAlign: 'left' }}>
+                  {drop?.name || 'الوجهة'}
+                </Txt>
+              </View>
+              <View style={styles.recapRow}>
+                <Txt size={13} color={COLORS.muted}>الخدمة</Txt>
+                <Txt size={14} weight="semi">{recapVehicle}</Txt>
+              </View>
+              <View style={styles.recapRow}>
+                <Txt size={13} color={COLORS.muted}>سعرك</Txt>
+                <Txt size={14} weight="semi" color={Number(suggested) > 0 ? COLORS.accent : COLORS.ink}>
+                  {Number(suggested) > 0 ? money(Number(suggested)) : 'سيبه للسواق'}
+                </Txt>
+              </View>
+              <View style={[styles.recapRow, { borderBottomWidth: 0 }]}>
+                <Txt size={13} color={COLORS.muted}>الدفع</Txt>
+                <Txt size={14} weight="semi">كاش للسواق</Txt>
+              </View>
+            </View>
+            <Pressable onPress={() => setStep(2)} accessibilityRole="button" style={{ alignSelf: 'center', marginTop: SPACE.sm }}>
+              <Txt size={12} weight="semi" color={COLORS.accent}>عدّل الطلب</Txt>
             </Pressable>
-          </View>
-
-        {serviceRows.map((row) => (
-          <Pressable
-            key={row.key}
-            onPress={row.onPress}
-            style={[styles.serviceRow, row.selected && styles.serviceRowActive]}
-          >
-            <View style={[styles.radio, row.selected && styles.radioActive]}>
-              {row.selected ? <Icon name="checkmark" size={13} color={COLORS.onPrimary} /> : null}
-            </View>
-
-            <View style={styles.serviceIcon}>
-              <Icon name={row.icon} size={20} color={COLORS.orangeDeep} />
-            </View>
-
-            <View style={{ flex: 1, alignItems: 'flex-end' }}>
-              <Txt size={14} weight="bold">
-                {row.label}
-              </Txt>
-              <Txt size={11} color={COLORS.muted} numberOfLines={1}>
-                {row.hint}
-              </Txt>
-            </View>
-
-
-          </Pressable>
-        ))}
-
-        {/* The platform sets no fare. The rider may name his own number here and
-            the driver answers it with his, which is what keeps this an
-            advertising platform and not a transport operator. */}
-        <PriceField
-          // The field is optional, and a bare «0» in it read as a fare of zero:
-          // the first thing a new rider saw in the price box was a number he
-          // never chose. The label now says optional and the placeholder is a
-          // sample, not a value.
-          label="سعرك اللي تقترحه (ج.م) · اختياري"
-          value={suggested}
-          onChangeText={setSuggested}
-          placeholder="مثال: 15"
-          hint="لو حبيت اقترح سعر، والسواق يرد بسعره. مش لازم، تقدر تسيبها له. الدفع كاش بره التطبيق."
-        />
-        </ScrollView>
-
-        <View style={styles.actions}>
-          <Pressable onPress={shareTrip} style={styles.action} accessibilityRole="button">
-            <Icon name="share-social-outline" size={17} color={COLORS.muted} />
-            <Txt variant="micro" color={COLORS.ink}>
-              شارك المشوار
-            </Txt>
-          </Pressable>
-          <Pressable onPress={callEmergency} style={styles.action} accessibilityRole="button">
-            <Icon name="shield-checkmark-outline" size={17} color={COLORS.muted} />
-            <Txt variant="micro" color={COLORS.ink}>
-              زر الطوارئ
-            </Txt>
-          </Pressable>
-        </View>
+          </>
+        ) : null}
 
         {error ? (
-          <View style={{ marginBottom: SPACE.sm }}>
+          <View style={{ marginTop: SPACE.sm }}>
             <ErrorNote message={error} />
           </View>
         ) : null}
 
+        </ScrollView>
+
         <Pressable
-          onPress={submit}
+          onPress={primaryAction}
           disabled={busy}
           accessibilityRole="button"
-          accessibilityLabel={`اطلب ${activeVehicle.label}`}
-          style={({ pressed }) => [styles.orderBtn, (busy || pressed) && { opacity: 0.85 }]}
+          accessibilityLabel={primaryLabel}
+          style={({ pressed }) => [styles.orderBtn, { marginTop: SPACE.md }, (busy || pressed) && { opacity: 0.85 }]}
         >
           {busy ? (
             <ActivityIndicator color={COLORS.onPrimary} />
           ) : (
             <>
-              <Icon name="car-sport" size={19} color={COLORS.onPrimary} />
+              <Icon
+                name={step === 1 ? 'search' : step === 4 ? 'car-sport' : 'arrow-back'}
+                size={18}
+                color={COLORS.onPrimary}
+              />
               <Txt variant="button" color={COLORS.onPrimary}>
-                اطلب {activeVehicle.label}
-                {Number(suggested) > 0 ? ` · ${money(Number(suggested))}` : ''}
+                {primaryLabel}
+                {step === 4 && Number(suggested) > 0 ? ` · ${money(Number(suggested))}` : ''}
               </Txt>
             </>
           )}
         </Pressable>
+
+        {step === 2 || step === 3 ? (
+          <Pressable onPress={skipPrice} accessibilityRole="button" style={styles.underBtn}>
+            <Txt size={12} color={COLORS.muted}>سيبه للسواق يحدد السعر</Txt>
+          </Pressable>
+        ) : (
+          <View style={styles.underBtn}>
+            <Txt size={11} color={COLORS.faint} style={{ textAlign: 'center' }}>
+              {step === 1
+                ? 'أول حاجة الوجهة. بعدها الخدمة، والسعر لو حبيت.'
+                : 'أول سواق يقبل بيجيلك. زر الطوارئ فوق على الشمال في أي وقت.'}
+            </Txt>
+          </View>
+        )}
       </View>
+
+      {/* Where he starts from, when the phone will not say: name it, or point
+          at it on the map. */}
+      <Modal visible={pickupSheet} animationType="slide" transparent onRequestClose={() => setPickupSheet(false)}>
+        <View style={styles.pickBackdrop}>
+          <View style={[styles.pickSheet, { paddingBottom: insets.bottom + SPACE.lg }]}>
+            <View style={styles.pickHead}>
+              <Txt variant="heading">مكان الاستلام</Txt>
+              <Pressable onPress={() => setPickupSheet(false)} hitSlop={12} accessibilityRole="button">
+                <Icon name="close" size={18} color={COLORS.muted} />
+              </Pressable>
+            </View>
+
+            <Pressable
+              onPress={useMyLocationForPickup}
+              style={styles.pickRow}
+              accessibilityRole="button"
+              accessibilityLabel="استخدم موقعي الحالي"
+            >
+              <Icon name="navigate" size={17} color={COLORS.accent} />
+              <Txt size={14} weight="semi" style={{ flex: 1, textAlign: 'right' }}>موقعي الحالي</Txt>
+              {locating ? <ActivityIndicator size="small" color={COLORS.accent} /> : null}
+            </Pressable>
+
+            <Pressable onPress={() => openSearch('pickup')} style={styles.pickRow} accessibilityRole="button">
+              <Icon name="search" size={17} color={COLORS.accent} />
+              <Txt size={14} weight="semi" style={{ flex: 1, textAlign: 'right' }}>اكتب مكان الاستلام</Txt>
+            </Pressable>
+
+            <Pressable
+              onPress={() => {
+                setPickupSheet(false);
+                setPicking('pickup');
+              }}
+              style={styles.pickRow}
+              accessibilityRole="button"
+            >
+              <Icon name="map-outline" size={17} color={COLORS.accent} />
+              <Txt size={14} weight="semi" style={{ flex: 1, textAlign: 'right' }}>دوس على الخريطة</Txt>
+            </Pressable>
+
+            {pickError ? (
+              <View style={{ marginTop: SPACE.sm }}>
+                <ErrorNote message={pickError} />
+              </View>
+            ) : null}
+
+            <View style={{ height: 1, backgroundColor: COLORS.line, marginVertical: SPACE.sm }} />
+            <ScrollView style={{ maxHeight: shortScreen ? 150 : 230 }}>
+              {areas.map((area) => (
+                <Pressable
+                  key={area.id}
+                  onPress={() => {
+                    setPickup(area);
+                    setPickupSheet(false);
+                  }}
+                  style={styles.pickRow}
+                  accessibilityRole="button"
+                >
+                  <Icon name="business-outline" size={16} color={COLORS.muted} />
+                  <Txt size={14} style={{ flex: 1, textAlign: 'right' }}>{area.name}</Txt>
+                  {pickup?.id === area.id ? <Icon name="checkmark" size={15} color={COLORS.ok} /> : null}
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
 
       <Modal visible={searchOpen} animationType="slide" onRequestClose={() => setSearchOpen(false)}>
         <View style={[styles.searchSheet, { paddingTop: insets.top + SPACE.md }]}>
@@ -714,7 +889,7 @@ export default function NewRideScreen() {
               value={query}
               onChangeText={setQuery}
               autoFocus
-              placeholder="اكتب اسم المكان أو الشارع"
+              placeholder={searchMode === 'pickup' ? 'اكتب مكان الاستلام أو الشارع' : 'اكتب اسم المكان أو الشارع'}
               placeholderTextColor={COLORS.faint}
               style={styles.searchInput}
               accessibilityLabel="بحث عن مكان"
@@ -743,7 +918,19 @@ export default function NewRideScreen() {
               </View>
             }
             renderItem={({ item }) => (
-              <Pressable onPress={() => pickPlace(item)} style={styles.searchRow}>
+              <Pressable
+                onPress={() => {
+                  if (searchMode === 'pickup') {
+                    setPickup({ ...item, id: item.id || 'picked', zone: 1 });
+                    setSearchOpen(false);
+                    setQuery('');
+                    setGeoResults([]);
+                    return;
+                  }
+                  pickPlace(item);
+                }}
+                style={styles.searchRow}
+              >
                 <View style={styles.searchPin}>
                   <Icon
                     name={item.source === 'geo' ? 'location-outline' : 'business-outline'}
@@ -763,7 +950,14 @@ export default function NewRideScreen() {
             )}
           />
 
-          <Pressable onPress={() => setSearchOpen(false)} style={styles.searchMapBtn} accessibilityRole="button">
+          <Pressable
+            onPress={() => {
+              setSearchOpen(false);
+              setPicking(searchMode);
+            }}
+            style={styles.searchMapBtn}
+            accessibilityRole="button"
+          >
             <Icon name="map-outline" size={15} color={COLORS.ink} />
             <Txt variant="caption" color={COLORS.ink}>
               اختار من الخريطة بالدبوس
@@ -778,37 +972,85 @@ export default function NewRideScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.bg },
 
-  back: {
+  roundBtn: {
     position: 'absolute',
-    left: SPACE.md,
     width: 38,
     height: 38,
-    borderRadius: 12,
+    borderRadius: 19,
     backgroundColor: COLORS.card,
-    // A surface the same colour as the map is not a button: over the basemap the
-    // arrow read as a stray mark. The hairline gives it an edge.
     borderWidth: 1,
     borderColor: COLORS.line,
     alignItems: 'center',
     justifyContent: 'center',
     ...ELEV,
   },
+  shieldBtn: { borderColor: COLORS.warnBorder },
 
-  tripCard: {
+  mapBanner: {
     position: 'absolute',
-    right: SPACE.md,
-    left: 64,
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     backgroundColor: COLORS.card,
-    borderRadius: 20,
+    borderRadius: 14,
     paddingHorizontal: SPACE.md,
-    paddingVertical: SPACE.sm,
+    paddingVertical: 8,
+    borderWidth: 1,
+    borderColor: COLORS.line,
     ...ELEV,
   },
-  tripRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingVertical: 7 },
-  dotPickup: { width: 11, height: 11, borderRadius: 6, backgroundColor: COLORS.accent },
-  dotDrop: { width: 11, height: 11, borderRadius: 3, backgroundColor: COLORS.orange },
-  tripDivider: { height: 1, backgroundColor: COLORS.line, marginStart: 22 },
-  inlineHint: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: SPACE.sm },
+
+  sheet: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: COLORS.card,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    paddingHorizontal: SPACE.lg,
+    paddingTop: SPACE.sm,
+    ...ELEV,
+  },
+  grabber: {
+    alignSelf: 'center',
+    width: 44,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: COLORS.line,
+    marginBottom: SPACE.sm,
+  },
+  steps: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 6,
+    marginBottom: SPACE.sm,
+  },
+
+  card: {
+    marginTop: SPACE.md,
+    backgroundColor: COLORS.raised,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.sm,
+    paddingHorizontal: SPACE.md,
+    paddingVertical: 13,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.line,
+  },
+  rowLast: { borderBottomWidth: 0 },
+  rowActive: { borderWidth: 1.5, borderColor: COLORS.accent, borderRadius: 14, backgroundColor: COLORS.accentSoft },
+  dotAmber: { width: 10, height: 10, borderRadius: 5, backgroundColor: COLORS.accent },
+  dotGreen: { width: 10, height: 10, borderRadius: 5, backgroundColor: COLORS.ok },
+  dotHollow: { width: 10, height: 10, borderRadius: 5, borderWidth: 2, borderColor: COLORS.faint },
+
   placesRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm, marginTop: SPACE.sm, justifyContent: 'flex-end' },
   placeChip: {
     flexDirection: 'row',
@@ -821,35 +1063,86 @@ const styles = StyleSheet.create({
     borderColor: COLORS.accent,
     backgroundColor: COLORS.card,
   },
-  saveChip: {
-    paddingHorizontal: SPACE.md,
-    paddingVertical: 6,
-    borderRadius: RADIUS.pill,
+
+  tripCard: {
+    marginTop: SPACE.md,
+    backgroundColor: COLORS.raised,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: COLORS.line,
+    padding: SPACE.md,
   },
-  tripSummary: {
+  svcRow: { flexDirection: 'row', gap: SPACE.sm, marginTop: SPACE.md },
+  svcCard: {
+    flex: 1,
+    backgroundColor: COLORS.raised,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: COLORS.line,
+    padding: SPACE.md,
+    alignItems: 'flex-end',
+  },
+  svcCardOn: { borderColor: COLORS.accent, backgroundColor: COLORS.accentSoft },
+  svcIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: COLORS.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  svcIconOn: { backgroundColor: COLORS.accent },
+
+  recap: {
+    marginTop: SPACE.md,
+    backgroundColor: COLORS.raised,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    paddingHorizontal: SPACE.md,
+  },
+  recapRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingTop: SPACE.xs,
-    paddingBottom: SPACE.xs,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.line,
-    marginTop: SPACE.xs,
+    justifyContent: 'space-between',
+    gap: SPACE.sm,
+    paddingVertical: 11,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.line,
   },
 
-  mapHint: {
-    position: 'absolute',
-    alignSelf: 'center',
+  orderBtn: {
+    height: 54,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.accent,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    justifyContent: 'center',
+    gap: SPACE.sm,
+  },
+  underBtn: { alignSelf: 'center', marginTop: SPACE.sm, paddingVertical: 4 },
+
+  pickBackdrop: { flex: 1, backgroundColor: COLORS.scrim, justifyContent: 'flex-end' },
+  pickSheet: {
     backgroundColor: COLORS.card,
-    borderRadius: 14,
-    paddingHorizontal: SPACE.sm,
-    paddingVertical: 6,
-    ...ELEV,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: SPACE.lg,
+    paddingTop: SPACE.md,
+  },
+  pickHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: SPACE.sm,
+  },
+  pickRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.sm,
+    paddingVertical: 13,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.line,
   },
 
   searchSheet: { flex: 1, backgroundColor: COLORS.bg, paddingHorizontal: SPACE.lg },
@@ -893,156 +1186,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     paddingVertical: 14,
-  },
-
-  driverCard: {
-    position: 'absolute',
-    bottom: 26,
-    right: SPACE.lg,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACE.sm,
-    backgroundColor: COLORS.card,
-    borderRadius: 18,
-    paddingHorizontal: SPACE.sm,
-    paddingVertical: SPACE.sm,
-    minWidth: 190,
-    ...ELEV,
-  },
-  driverIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: COLORS.tealSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  sheet: {
-    flex: 1,
-    marginTop: -20,
-    backgroundColor: COLORS.card,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingHorizontal: SPACE.lg,
-    paddingTop: SPACE.sm,
-    ...ELEV,
-  },
-  grabber: {
-    alignSelf: 'center',
-    width: 44,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: COLORS.line,
-    marginBottom: SPACE.sm,
-  },
-  howItWorks: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: SPACE.xs,
-    backgroundColor: COLORS.raised,
-    borderRadius: RADIUS.sm,
-    padding: SPACE.sm,
-    marginBottom: SPACE.sm,
-  },
-  sheetHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: SPACE.sm,
-  },
-  distanceChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: COLORS.tealSoft,
-    borderRadius: RADIUS.pill,
-    paddingHorizontal: SPACE.sm,
-    paddingVertical: 6,
-  },
-
-  serviceRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACE.sm,
-    borderWidth: 1.5,
-    borderColor: COLORS.line,
-    borderRadius: 18,
-    paddingHorizontal: SPACE.sm,
-    paddingVertical: 8,
-    marginBottom: 6,
-    backgroundColor: COLORS.card,
-  },
-  serviceRowActive: { borderColor: COLORS.accent, backgroundColor: COLORS.tealSoft },
-  radio: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 1.5,
-    borderColor: COLORS.line,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radioActive: { backgroundColor: COLORS.accent, borderColor: COLORS.accent },
-  serviceIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: RADIUS.sm,
-    backgroundColor: COLORS.orangeSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  priceInput: {
-    width: 92,
-    height: 40,
-    borderRadius: RADIUS.sm,
-    borderWidth: 1,
-    borderColor: COLORS.line,
-    backgroundColor: COLORS.raised,
-    color: COLORS.ink,
-    textAlign: 'center',
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  priceRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACE.md,
-    marginTop: 2,
-    marginBottom: SPACE.sm,
-  },
-  step: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: COLORS.line,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  actions: { flexDirection: 'row', gap: SPACE.sm, marginBottom: SPACE.sm },
-  action: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    height: 44,
-    borderRadius: RADIUS.sm,
-    borderWidth: 1,
-    borderColor: COLORS.line,
-    backgroundColor: 'transparent',
-  },
-
-  orderBtn: {
-    height: 54,
-    borderRadius: RADIUS.md,
-    backgroundColor: COLORS.accent,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: SPACE.sm,
   },
 });
