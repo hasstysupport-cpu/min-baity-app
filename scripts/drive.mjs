@@ -3883,6 +3883,80 @@ function orderFlowPass(tag = 'of') {
 
 // The same order pass on the phone most riders hold: the permission refusal,
 // the pickup set three ways, the four steps and the send, all at 320x568.
+// The one tap the new home card exists for: the driver takes the rider's price
+// from the card, without opening the detail.
+function driverAcceptPass() {
+  note('--- driver accepts the rider price from the card ---');
+  const show = (name) => {
+    shot(name);
+    note(`${name}: ${uiNodes().map((n) => n.desc).filter(Boolean).slice(0, 6).join(' | ') || 'no text nodes'}`);
+    if (!alive()) note(`${name}: APP PROCESS GONE`);
+  };
+  if (!SB_URL || !SB_KEY) {
+    note('driveraccept: no Supabase credentials in this job');
+    return;
+  }
+  const rider = apiSignIn(NEG_CUSTOMER);
+  if (!rider) {
+    note('driveraccept: the rider sign-in through the API failed');
+    return;
+  }
+  const providers = rest(`/rest/v1/providers?select=id,name&phone=eq.${NEG_DRIVER_A}`, { token: rider.token });
+  const provider = Array.isArray(providers) ? providers[0] : null;
+  if (!provider) {
+    note('driveraccept: the driver has no provider row');
+    return;
+  }
+  rest(`/rest/v1/rides?customer_id=eq.${rider.userId}&status=eq.requested`, {
+    method: 'PATCH',
+    token: rider.token,
+    body: { status: 'cancelled' },
+    prefer: 'return=minimal',
+  });
+  rest('/rest/v1/rides', {
+    method: 'POST',
+    token: rider.token,
+    body: {
+      customer_id: rider.userId,
+      vehicle: 'tuktuk',
+      pickup_lat: 31.2049412,
+      pickup_lng: 30.5487811,
+      pickup_text: 'مدينة فوه',
+      drop_lat: 31.225,
+      drop_lng: 30.613,
+      drop_text: 'أبو دراز',
+      offered_price: 18,
+      status: 'requested',
+    },
+  });
+  const rows = rest(
+    `/rest/v1/rides?select=id&customer_id=eq.${rider.userId}&status=eq.requested&order=created_at.desc&limit=1`,
+    { token: rider.token },
+  );
+  const rideId = Array.isArray(rows) && rows[0] ? rows[0].id : null;
+  if (!rideId) {
+    note('driveraccept: the request was not created');
+    return;
+  }
+
+  freshLogin(NEG_DRIVER_A, 'flash123', 'accept driver');
+  deepLink('driver', 'driver-accept-home');
+  sleep(9000);
+  show('da1-before-accept');
+  const button = uiNodes().find((n) => (n.desc || '').includes('اقبل سعره'));
+  if (!button) {
+    note('driveraccept: the accept button was not on the card');
+    return;
+  }
+  adb(['shell', 'input', 'tap', String(button.x), String(button.y)]);
+  sleep(9000);
+  show('da2-after-accept');
+  const after = rest(`/rest/v1/rides?select=status,driver_id,final_price&id=eq.${rideId}`, { token: rider.token });
+  note(`driveraccept: the row after the tap ${JSON.stringify(after)}`);
+  note(`driveraccept: driver set to ${provider.id}: ${Array.isArray(after) && after[0] && after[0].driver_id === provider.id}`);
+  note('--- driver accept from the card done ---');
+}
+
 // The driver's own screens after the map-first rebuild: a request arriving with
 // the map under it, the second request folded behind a row, and the detail.
 function driverCardsPass(tag = 'dc') {
@@ -6313,6 +6387,8 @@ function main() {
       loginsPass();
     } else if (STAGE === 'negotiate') {
       negotiatePass();
+    } else if (STAGE === 'driveraccept') {
+      driverAcceptPass();
     } else if (STAGE === 'drivercards') {
       driverCardsPass();
     } else if (STAGE === 'drivercardssmall') {
