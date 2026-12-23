@@ -383,7 +383,9 @@ export default function DriverTrip() {
   // The map is the screen and the sheet over it is the trip, the way it is on
   // the rider's screen. The bar he taps stays inside the sheet at its foot, so
   // it is never a scroll away from his thumb.
-  const sheetHeight = Math.round(windowHeight * (windowHeight < 700 ? 0.66 : 0.58));
+  // Tall enough that the trip, the step he is on and the row with the rider's
+  // number all sit above the action bar at rest, with no row cut in half.
+  const sheetHeight = Math.round(windowHeight * (windowHeight < 700 ? 0.74 : 0.64));
 
   const markers = [
     { id: 'pickup', lat: ride.pickup_lat, lng: ride.pickup_lng, type: 'pickup', label: ride.pickup_text || 'الاستلام' },
