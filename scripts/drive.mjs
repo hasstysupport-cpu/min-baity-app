@@ -3903,6 +3903,21 @@ function driverCardsPass(tag = 'dc') {
     note(`${tag}: the rider sign-in through the API failed`);
     return;
   }
+  // A ride left open by an older run sits on this driver's account as an active
+  // trip and its card pushes the request down the sheet. Close it first.
+  const providerRows = rest(`/rest/v1/providers?select=id&phone=eq.${NEG_DRIVER_A}`, { token: rider.token });
+  const driverProvider = Array.isArray(providerRows) ? providerRows[0] : null;
+  if (driverProvider) {
+    for (const status of ['accepted', 'arriving', 'started']) {
+      rest(`/rest/v1/rides?driver_id=eq.${driverProvider.id}&status=eq.${status}`, {
+        method: 'PATCH',
+        token: rider.token,
+        body: { status: 'cancelled' },
+        prefer: 'return=minimal',
+      });
+    }
+  }
+
   // Clear anything still open from an older run, then put exactly two requests
   // on the table so the folded row is on the screen.
   rest(`/rest/v1/rides?customer_id=eq.${rider.userId}&status=eq.requested`, {
