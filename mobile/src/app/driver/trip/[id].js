@@ -607,9 +607,11 @@ export default function DriverTrip() {
             >
               <Icon name="chatbubble-outline" size={17} color={COLORS.ink} />
             </Pressable>
-            <Txt variant="micro" color={COLORS.muted} style={{ marginTop: 3 }}>
-              رسالة
-            </Txt>
+            {windowHeight >= 700 ? (
+              <Txt variant="micro" color={COLORS.muted} style={{ marginTop: 3 }}>
+                رسالة
+              </Txt>
+            ) : null}
           </View>
           <View style={styles.iconAction}>
             <Pressable
@@ -620,9 +622,11 @@ export default function DriverTrip() {
             >
               <Icon name="notifications-outline" size={17} color={COLORS.ink} />
             </Pressable>
-            <Txt variant="micro" color={COLORS.muted} style={{ marginTop: 3 }}>
-              نبّه
-            </Txt>
+            {windowHeight >= 700 ? (
+              <Txt variant="micro" color={COLORS.muted} style={{ marginTop: 3 }}>
+                نبّه
+              </Txt>
+            ) : null}
           </View>
         </View>
 
