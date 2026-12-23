@@ -3907,6 +3907,16 @@ function driverAcceptPass() {
     note('driveraccept: the driver has no provider row');
     return;
   }
+  // The app refuses a second request while a trip is running, so a ride left
+  // open by an earlier walk has to be closed before this one can be taken.
+  for (const status of ['accepted', 'arriving', 'started']) {
+    rest(`/rest/v1/rides?driver_id=eq.${provider.id}&status=eq.${status}`, {
+      method: 'PATCH',
+      token: rider.token,
+      body: { status: 'cancelled' },
+      prefer: 'return=minimal',
+    });
+  }
   rest(`/rest/v1/rides?customer_id=eq.${rider.userId}&status=eq.requested`, {
     method: 'PATCH',
     token: rider.token,
