@@ -2374,6 +2374,54 @@ const NEG_CUSTOMER = '01223456789';
 const NEG_DRIVER_A = '01098765432';
 const NEG_DRIVER_B = '01122334455';
 
+
+// The order screen asks four questions in order: the destination, the service,
+// the price (skippable), then a review whose button is the only one that sends
+// anything. Every walk that used to tap one red button drives those steps here,
+// so a change to the flow is one place and not eleven.
+function orderRide({ drop = 'أبو دراز', price = null, label = 'order' } = {}) {
+  if (!waitForText('رايح فين؟', 20000) && !target('حدد وجهتك')) {
+    note(`${label}: the order screen did not open`);
+    return false;
+  }
+  if (!target('التالي: الخدمة')) {
+    if (!tapText('اكتب المكان أو دوس على الخريطة', { label: `${label}-open-search`, optional: true })) {
+      note(`${label}: the destination row was not on the first step`);
+      return false;
+    }
+    sleep(3200);
+    if (!tapText(drop, { label: `${label}-pick-area`, optional: true })) {
+      note(`${label}: ${drop} was not in the list`);
+      return false;
+    }
+    sleep(2800);
+  }
+  if (!tapText('التالي: الخدمة', { label: `${label}-to-service`, optional: true })) return false;
+  sleep(2200);
+  if (!tapText('التالي: السعر', { label: `${label}-to-price`, optional: true })) return false;
+  sleep(2200);
+  if (price) {
+    const field = uiNodes().find((n) => n.cls.includes('EditText'));
+    if (field) {
+      adb(['shell', 'input', 'tap', String(field.x), String(field.y)]);
+      sleep(600);
+      adb(['shell', 'input', 'text', String(price)]);
+      sleep(600);
+      hideKeyboard();
+      sleep(700);
+    } else note(`${label}: no price field on the price step`);
+    if (!tapText('راجع طلبك', { label: `${label}-to-review`, optional: true })) return false;
+  } else if (!tapText('سيبه للسواق يحدد السعر', { label: `${label}-skip-price`, optional: true })) {
+    if (!tapText('راجع طلبك', { label: `${label}-to-review`, optional: true })) return false;
+  }
+  sleep(2200);
+  if (!tapText('اطلب توك توك', { label: `${label}-send`, optional: true })) {
+    note(`${label}: the send button was not on the review step`);
+    return false;
+  }
+  return Boolean(waitForText('بندور على سواق', 20000));
+}
+
 function negotiatePass() {
   note('--- parallel negotiation ---');
   const show = (name) => {
@@ -2438,28 +2486,9 @@ function negotiatePass() {
   note(`negotiate: rider signed in: ${waitForText('الرئيسية', 20000) || Boolean(target('رايح فين النهاردة'))}`);
   goHome();
   if (!tapText('اطلب', { label: 'open-ride' })) deepLink('ride/new', 'neg-ride');
-  sleep(2500);
-  tapText('رايح فين', { label: 'pick-drop' });
-  waitForText('دوّر على المنطقة', 8000);
-  sleep(1200);
-  const area = uiNodes().map((n) => n.text).find((t) => t === 'أبو دراز')
-    || uiNodes().map((n) => n.text).find((t) => t === 'مدينة فوه');
-  if (area) tapText(area, { label: 'pick-area', optional: true });
-  sleep(2500);
-  const priceField = uiNodes().find((n) => n.cls.includes('EditText'));
-  if (priceField) {
-    adb(['shell', 'input', 'tap', String(priceField.x), String(priceField.y)]);
-    sleep(500);
-    adb(['shell', 'input', 'text', '15']);
-    sleep(500);
-    hideKeyboard();
-    sleep(500);
-    tapText('حدد', { label: 'set-price', optional: true });
-    sleep(2000);
-  }
-  show('neg01-rider-fare');
-  tapText('اطلب توك توك', { label: 'request-ride', optional: true });
-  note(`negotiate: request sent: ${waitForText('بندور على سواق', 20000)}`);
+  sleep(3000);
+  show('neg00-rider-step1');
+  note(`negotiate: request sent: ${orderRide({ drop: 'أبو دراز', price: 15, label: 'neg' })}`);
   show('neg02-rider-requested');
 
   // both drivers answer
@@ -3727,6 +3756,162 @@ function firstRunPass() {
     } else note('first run: the home search box did not open anything');
   } finally {
     note('--- first run done ---');
+  }
+}
+
+
+// The order journey as he approved it: one question at a time, and the map with
+// the live drivers on it at every step. This pass photographs each step on a
+// 390-wide phone, including the two places the promise can break: a phone that
+// refuses location, and the one button that sends.
+function orderFlowPass() {
+  note('--- the order screen, step by step ---');
+  const show = (name) => {
+    const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
+    shot(name);
+    note(`${name}: ${texts.slice(0, 14).join(' | ') || 'no text nodes'}`);
+    if (!alive()) note(`${name}: APP PROCESS GONE`);
+    return texts;
+  };
+  const denyPrompt = () => {
+    sleep(2500);
+    for (const word of ["Don't allow", 'DENY', 'Deny', 'لا تسمح', 'رفض']) {
+      if (tapText(word, { label: 'deny-location', optional: true })) {
+        sleep(2000);
+        return true;
+      }
+    }
+    return false;
+  };
+
+  // A phone that says no to location: nothing is granted before the sign-in.
+  freshLogin(NEG_CUSTOMER, 'flash123', 'order rider, no location', { grant: false });
+  adb(['shell', 'pm', 'revoke', PKG, 'android.permission.ACCESS_FINE_LOCATION'], { allowFail: true });
+  adb(['shell', 'pm', 'revoke', PKG, 'android.permission.ACCESS_COARSE_LOCATION'], { allowFail: true });
+  goHome();
+  if (!tapText('اطلب', { label: 'order-open', optional: true })) deepLink('ride/new', 'order-flow');
+  sleep(4000);
+  show('of01-step1-no-destination');
+
+  // pickup, the way he asked for it: name it or point at it
+  if (tapText('تغيير', { label: 'order-open-pickup', optional: true })) {
+    sleep(2500);
+    show('of02-pickup-sheet');
+    if (tapText('موقعي الحالي', { label: 'order-my-location', optional: true })) {
+      const denied = denyPrompt();
+      note(`order: the location prompt was answered with no: ${denied}`);
+      show('of03-pickup-denied');
+      if (!denied) back();
+    }
+    if (tapText('اكتب مكان الاستلام', { label: 'order-pickup-search', optional: true })) {
+      sleep(2500);
+      const field = uiNodes().find((n) => n.cls.includes('EditText'));
+      if (field) {
+        adb(['shell', 'input', 'tap', String(field.x), String(field.y)]);
+        sleep(600);
+        adb(['shell', 'input', 'text', 'فوه']);
+        sleep(2500);
+        hideKeyboard();
+        sleep(1200);
+      }
+      show('of04-pickup-search');
+      const pick = uiNodes().find((n) => (n.text || '').includes('فوه'));
+      if (pick) {
+        adb(['shell', 'input', 'tap', String(pick.x), String(pick.y)]);
+        sleep(2500);
+      }
+      show('of05-pickup-set');
+    }
+  } else note('order: the pickup row had no way in');
+
+  // pickup by pointing at the map
+  if (tapText('تغيير', { label: 'order-open-pickup-2', optional: true })) {
+    sleep(2000);
+    if (tapText('دوس على الخريطة', { label: 'order-pickup-map', optional: true })) {
+      sleep(2000);
+      adb(['shell', 'input', 'tap', '195', '300']);
+      sleep(2500);
+      show('of06-pickup-from-map');
+    }
+  }
+
+  // the destination, then the three steps
+  if (!target('التالي: الخدمة')) {
+    if (tapText('اكتب المكان أو دوس على الخريطة', { label: 'order-open-dest', optional: true })) {
+      sleep(3000);
+      tapText('أبو دراز', { label: 'order-pick-drop', optional: true });
+      sleep(3000);
+    }
+  }
+  show('of07-step1-ready');
+  if (tapText('التالي: الخدمة', { label: 'order-to-service', optional: true })) {
+    sleep(3000);
+    show('of08-step2-service');
+  }
+  if (tapText('التالي: السعر', { label: 'order-to-price', optional: true })) {
+    sleep(3000);
+    const field = uiNodes().find((n) => n.cls.includes('EditText'));
+    if (field) {
+      adb(['shell', 'input', 'tap', String(field.x), String(field.y)]);
+      sleep(600);
+      adb(['shell', 'input', 'text', '15']);
+      sleep(600);
+      hideKeyboard();
+      sleep(800);
+    }
+    show('of09-step3-price');
+  }
+  if (tapText('راجع طلبك', { label: 'order-to-review', optional: true })) {
+    sleep(3000);
+    show('of10-step4-review');
+  }
+  const sent = tapText('اطلب توك توك', { label: 'order-send', optional: true });
+  sleep(6000);
+  const after = show('of11-sent');
+  note(`order: the send button was tapped: ${sent}; the ride screen is up: ${after.some((t) => t.includes('بندور'))}`);
+  note('--- order flow done ---');
+}
+
+// The same four steps on the phone most riders hold.
+function orderSmallPass() {
+  note('--- the order screen on a 320x568 phone ---');
+  const show = (name) => {
+    const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
+    shot(name);
+    note(`${name}: ${texts.slice(0, 14).join(' | ') || 'no text nodes'}`);
+    if (!alive()) note(`${name}: APP PROCESS GONE`);
+    return texts;
+  };
+  adb(['shell', 'wm', 'size', '320x568'], { allowFail: true });
+  sleep(3000);
+  try {
+    freshLogin(NEG_CUSTOMER, 'flash123', 'small order rider');
+    goHome();
+    if (!tapText('اطلب', { label: 'small-order-open', optional: true })) deepLink('ride/new', 'small-order');
+    sleep(4000);
+    show('os01-step1');
+    if (tapText('اكتب المكان أو دوس على الخريطة', { label: 'small-order-dest', optional: true })) {
+      sleep(3000);
+      tapText('أبو دراز', { label: 'small-order-pick', optional: true });
+      sleep(3000);
+    }
+    show('os02-step1-ready');
+    if (tapText('التالي: الخدمة', { label: 'small-to-service', optional: true })) {
+      sleep(2800);
+      show('os03-step2-service');
+    }
+    if (tapText('التالي: السعر', { label: 'small-to-price', optional: true })) {
+      sleep(2800);
+      show('os04-step3-price');
+    }
+    if (tapText('راجع طلبك', { label: 'small-to-review', optional: true })) {
+      sleep(2800);
+      show('os05-step4-review');
+    }
+    note('--- small order flow done ---');
+  } finally {
+    adb(['shell', 'wm', 'size', 'reset'], { allowFail: true });
+    sleep(1500);
   }
 }
 
@@ -5424,11 +5609,16 @@ function firstTimePass() {
   goHome();
   if (!tapText('اطلب', { label: 'firsttime-open-ride' })) deepLink('ride/new', 'firsttime-ride');
   sleep(3500);
-  show('ft05-order-screen');
-  const asked = tapText('اطلب توك توك', { label: 'firsttime-request-no-destination', optional: true });
-  sleep(3000);
-  const after = show('ft06-no-destination');
-  note(`firsttime: request with no destination tapped: ${asked}; the screen reads: ${after.slice(0, 8).join(' | ')}`);
+  const firstStep = show('ft05-order-screen');
+  // The order screen now asks for the destination before it offers to send
+  // anything: the only button on the first step is «حدد وجهتك».
+  const sendOffered = firstStep.some((t) => t === 'اطلب توك توك');
+  note(`firsttime: a send button before a destination: ${sendOffered}`);
+  note(`firsttime: the first step offers: ${firstStep.filter((t) => t.includes('حدد') || t.includes('التالي')).join(' | ')}`);
+  const asked = tapText('حدد وجهتك', { label: 'firsttime-open-destination', optional: true });
+  sleep(3200);
+  show('ft06-destination-search');
+  note(`firsttime: tapping «حدد وجهتك» opened the place search: ${asked}`);
 
   // The home screen's own driver-of-the-week card: a first-time rider taps it,
   // so the frame has to come from the tap, not from a deep link.
@@ -5494,27 +5684,8 @@ function ratingsPass() {
   const askForRide = (tag) => {
     goHome();
     if (!tapText('اطلب', { label: 'open-ride' })) deepLink('ride/new', `${tag}-ride`);
-    sleep(2500);
-    tapText('رايح فين', { label: 'pick-drop' });
-    waitForText('دوّر على المنطقة', 8000);
-    sleep(1200);
-    const area = uiNodes().map((n) => n.text).find((t) => t === 'أبو دراز')
-      || uiNodes().map((n) => n.text).find((t) => t === 'مدينة فوه');
-    if (area) tapText(area, { label: 'pick-area', optional: true });
-    sleep(2500);
-    const field = uiNodes().find((n) => n.cls.includes('EditText'));
-    if (field) {
-      adb(['shell', 'input', 'tap', String(field.x), String(field.y)]);
-      sleep(500);
-      adb(['shell', 'input', 'text', '15']);
-      sleep(500);
-      hideKeyboard();
-      sleep(500);
-      tapText('حدد', { label: 'set-price', optional: true });
-      sleep(2000);
-    }
-    tapText('اطلب توك توك', { label: 'request-ride', optional: true });
-    return Boolean(waitForText('بندور على سواق', 20000));
+    sleep(3000);
+    return orderRide({ drop: 'أبو دراز', price: 15, label: tag });
   };
 
   const driverPrices = (price) => {
@@ -6016,6 +6187,10 @@ function main() {
       negotiatePass();
     } else if (STAGE === 'map') {
       mapPass();
+    } else if (STAGE === 'orderflow') {
+      orderFlowPass();
+    } else if (STAGE === 'ordersmall') {
+      orderSmallPass();
     } else if (STAGE === 'firsttime') {
       firstTimePass();
     } else if (STAGE === 'ratings') {
