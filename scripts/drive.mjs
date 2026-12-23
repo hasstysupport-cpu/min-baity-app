@@ -3775,7 +3775,10 @@ function orderFlowPass() {
   };
   const denyPrompt = () => {
     sleep(2500);
-    for (const word of ["Don't allow", 'DENY', 'Deny', 'لا تسمح', 'رفض']) {
+    // Android writes the refusal with a typographic apostrophe: "Don’t allow".
+    // Matching the ASCII one left the system dialog open over every frame after
+    // it, and the walk went on tapping at a screen it could not see.
+    for (const word of ['t allow', 'DENY', 'Deny', 'لا تسمح', 'رفض']) {
       if (tapText(word, { label: 'deny-location', optional: true })) {
         sleep(2000);
         return true;
@@ -3800,7 +3803,13 @@ function orderFlowPass() {
     if (tapText('موقعي الحالي', { label: 'order-my-location', optional: true })) {
       const denied = denyPrompt();
       note(`order: the location prompt was answered with no: ${denied}`);
-      show('of03-pickup-denied');
+      sleep(1800);
+      // The frame that matters is the sheet after the refusal: the error line,
+      // and the other two ways to set the pickup still on it.
+      const afterDeny = show('of03-pickup-denied');
+      note(
+        `order: after the refusal the sheet still offers search and map: ${afterDeny.some((t) => t.includes('اكتب مكان الاستلام'))}/${afterDeny.some((t) => t.includes('دوس على الخريطة'))}`,
+      );
       if (!denied) back();
     }
     if (tapText('اكتب مكان الاستلام', { label: 'order-pickup-search', optional: true })) {
