@@ -685,7 +685,7 @@ export default function RideScreen() {
 
       <Pressable
         onPress={() => router.replace('/')}
-        style={[styles.roundBtn, { top: insets.top + SPACE.sm, right: SPACE.md }]}
+        style={[styles.roundBtn, { top: insets.top + SPACE.sm, left: SPACE.md }]}
         accessibilityRole="button"
         accessibilityLabel="رجوع"
       >
@@ -696,7 +696,7 @@ export default function RideScreen() {
           whatever the sheet is saying. */}
       <Pressable
         onPress={callEmergency}
-        style={[styles.roundBtn, styles.shieldBtn, { top: insets.top + SPACE.sm, left: SPACE.md }]}
+        style={[styles.roundBtn, styles.shieldBtn, { top: insets.top + SPACE.sm, right: SPACE.md }]}
         accessibilityRole="button"
         accessibilityLabel="زر الطوارئ"
       >
