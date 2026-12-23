@@ -3883,6 +3883,96 @@ function orderFlowPass(tag = 'of') {
 
 // The same order pass on the phone most riders hold: the permission refusal,
 // the pickup set three ways, the four steps and the send, all at 320x568.
+// The driver's own screens after the map-first rebuild: a request arriving with
+// the map under it, the second request folded behind a row, and the detail.
+function driverCardsPass(tag = 'dc') {
+  note('--- driver screens: the card, the folded row, the detail ---');
+  const show = (name) => {
+    const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
+    shot(name);
+    note(`${name}: ${texts.slice(0, 10).join(' | ') || 'no text nodes'}`);
+    if (!alive()) note(`${name}: APP PROCESS GONE`);
+    return texts;
+  };
+  if (!SB_URL || !SB_KEY) {
+    note(`${tag}: no Supabase credentials in this job`);
+    return;
+  }
+  const rider = apiSignIn(NEG_CUSTOMER);
+  if (!rider) {
+    note(`${tag}: the rider sign-in through the API failed`);
+    return;
+  }
+  // Clear anything still open from an older run, then put exactly two requests
+  // on the table so the folded row is on the screen.
+  rest(`/rest/v1/rides?customer_id=eq.${rider.userId}&status=eq.requested`, {
+    method: 'PATCH',
+    token: rider.token,
+    body: { status: 'cancelled' },
+    prefer: 'return=minimal',
+  });
+  const make = (drop, price) =>
+    rest('/rest/v1/rides', {
+      method: 'POST',
+      token: rider.token,
+      body: {
+        customer_id: rider.userId,
+        vehicle: 'tuktuk',
+        pickup_lat: 31.2049412,
+        pickup_lng: 30.5487811,
+        pickup_text: 'مدينة فوه',
+        drop_lat: 31.225,
+        drop_lng: 30.613,
+        drop_text: drop,
+        offered_price: price,
+        status: 'requested',
+      },
+    });
+  make('أبو دراز', 15);
+  make('منية الأشراف', 20);
+
+  freshLogin(NEG_DRIVER_A, 'flash123', 'driver cards');
+  deepLink('driver', `${tag}-home`);
+  sleep(9000);
+  show(`${tag}1-home-two-requests`);
+
+  // the folded row swaps the second request into the top card
+  const folded = uiNodes().find((n) => (n.desc || '').includes('اعرض الطلب'));
+  if (folded) {
+    adb(['shell', 'input', 'tap', String(folded.x), String(folded.y)]);
+    sleep(3500);
+    show(`${tag}2-folded-swapped`);
+  } else note(`${tag}: no folded row on the home screen`);
+
+  const top = uiNodes().find((n) => (n.desc || '').includes('افتح الطلب'));
+  if (top) {
+    adb(['shell', 'input', 'tap', String(top.x), String(top.y)]);
+    sleep(6000);
+    show(`${tag}3-detail`);
+  } else note(`${tag}: no top request card to open`);
+
+  // leave the table the way it was found
+  rest(`/rest/v1/rides?customer_id=eq.${rider.userId}&status=eq.requested`, {
+    method: 'PATCH',
+    token: rider.token,
+    body: { status: 'cancelled' },
+    prefer: 'return=minimal',
+  });
+  note('--- driver screens done ---');
+}
+
+function driverCardsSmallPass() {
+  note('--- driver screens on a 320x568 phone ---');
+  adb(['shell', 'wm', 'size', '320x568'], { allowFail: true });
+  sleep(3000);
+  try {
+    driverCardsPass('ds');
+  } finally {
+    adb(['shell', 'wm', 'size', 'reset'], { allowFail: true });
+    sleep(1500);
+  }
+}
+
 function orderFlowSmallPass() {
   note('--- the whole order flow on a 320x568 phone ---');
   adb(['shell', 'wm', 'size', '320x568'], { allowFail: true });
@@ -6208,6 +6298,10 @@ function main() {
       loginsPass();
     } else if (STAGE === 'negotiate') {
       negotiatePass();
+    } else if (STAGE === 'drivercards') {
+      driverCardsPass();
+    } else if (STAGE === 'drivercardssmall') {
+      driverCardsSmallPass();
     } else if (STAGE === 'map') {
       mapPass();
     } else if (STAGE === 'orderflow') {
