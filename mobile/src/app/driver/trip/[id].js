@@ -459,7 +459,10 @@ export default function DriverTrip() {
       <ScrollView
         ref={scrollRef}
         style={{ flex: 1 }}
-        contentContainerStyle={{ padding: SPACE.lg, paddingBottom: SPACE.md, flexGrow: 1 }}
+        // The action bar is fixed under this list, so the list ends above it
+        // with room to spare: the last row can always be scrolled clear instead
+        // of sitting half under the red button.
+        contentContainerStyle={{ padding: SPACE.lg, paddingBottom: 150, flexGrow: 1 }}
         showsVerticalScrollIndicator={false}
       >
         {/* the errand that just landed, at the top where he cannot miss it */}
