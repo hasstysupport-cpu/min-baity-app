@@ -412,7 +412,10 @@ export default function DriverHome() {
     );
   }
 
-  const sheetHeight = Math.round(windowHeight * (windowHeight < 700 ? 0.63 : 0.55));
+  // Tall enough that the whole decision is on the screen: the offer, both
+  // buttons, and the row that swaps in the other request. On the short phone
+  // the sheet takes more of the screen for the same reason.
+  const sheetHeight = Math.round(windowHeight * (windowHeight < 700 ? 0.74 : 0.66));
   const mapMarkers = [
     ...(myPoint?.lat
       ? [{ id: 'me', lat: myPoint.lat, lng: myPoint.lng, heading: myPoint.heading ?? null, type: 'driver', label: 'موقعك' }]
