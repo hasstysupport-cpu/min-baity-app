@@ -5163,6 +5163,18 @@ function tripPass() {
 // 7. The best-driver badge. The bar was twenty ratings, which no driver in the
 //    demo could reach, so the badge existed and nobody could see it. The frame
 //    has to be the same driver page before and after he reaches the new bar.
+function tripSmallPass() {
+  note('--- the driver trip on a 320x568 phone ---');
+  adb(['shell', 'wm', 'size', '320x568'], { allowFail: true });
+  sleep(3000);
+  try {
+    tripPass();
+  } finally {
+    adb(['shell', 'wm', 'size', 'reset'], { allowFail: true });
+    sleep(1500);
+  }
+}
+
 function badgePass() {
   note('--- the best-driver badge, before and after the new bar ---');
   const show = (name) => {
@@ -6427,6 +6439,8 @@ function main() {
       badgePass();
     } else if (STAGE === 'trip') {
       tripPass();
+    } else if (STAGE === 'tripsmall') {
+      tripSmallPass();
     } else if (STAGE === 'doubleaccept') {
       doubleAcceptPass();
     } else if (STAGE === 'customer') {
