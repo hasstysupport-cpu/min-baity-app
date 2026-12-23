@@ -537,21 +537,34 @@ export default function DriverTrip() {
           })}
         </View>
 
-        <View style={styles.card}>
-          <Txt variant="caption" color={COLORS.muted}>
-            من
-          </Txt>
-          <Txt variant="bodyStrong" style={{ marginTop: 2 }}>
-            {ride.pickup_text || 'الاستلام'}
-          </Txt>
-          <View style={styles.divider} />
-          <Txt variant="caption" color={COLORS.muted}>
-            إلى
-          </Txt>
-          <Txt variant="bodyStrong" style={{ marginTop: 2 }}>
-            {ride.drop_text || 'الوصول'}
-          </Txt>
-        </View>
+        {/* Two rows on a tall phone, one line on a short one: on a 320 screen
+            the second row was the thing sitting under the action bar. */}
+        {windowHeight < 700 ? (
+          <View style={styles.card}>
+            <Txt variant="micro" color={COLORS.muted}>
+              المشوار
+            </Txt>
+            <Txt variant="bodyStrong" numberOfLines={1} style={{ marginTop: 2 }}>
+              {ride.pickup_text || 'الاستلام'} ← {ride.drop_text || 'الوصول'}
+            </Txt>
+          </View>
+        ) : (
+          <View style={styles.card}>
+            <Txt variant="caption" color={COLORS.muted}>
+              من
+            </Txt>
+            <Txt variant="bodyStrong" style={{ marginTop: 2 }}>
+              {ride.pickup_text || 'الاستلام'}
+            </Txt>
+            <View style={styles.divider} />
+            <Txt variant="caption" color={COLORS.muted}>
+              إلى
+            </Txt>
+            <Txt variant="bodyStrong" style={{ marginTop: 2 }}>
+              {ride.drop_text || 'الوصول'}
+            </Txt>
+          </View>
+        )}
 
         <View style={[styles.card, styles.rowCard]}>
           <View style={styles.avatar}>
