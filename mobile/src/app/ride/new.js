@@ -834,7 +834,17 @@ export default function NewRideScreen() {
               {locating ? <ActivityIndicator size="small" color={COLORS.accent} /> : null}
             </Pressable>
 
-            <Pressable onPress={() => openSearch('pickup')} style={styles.pickRow} accessibilityRole="button">
+            {/* The search opens over this sheet, so the sheet has to close
+                first: otherwise picking a place from the search drops the
+                rider back onto the pickup sheet he had already answered. */}
+            <Pressable
+              onPress={() => {
+                setPickupSheet(false);
+                openSearch('pickup');
+              }}
+              style={styles.pickRow}
+              accessibilityRole="button"
+            >
               <Icon name="search" size={17} color={COLORS.accent} />
               <Txt size={14} weight="semi" style={{ flex: 1, textAlign: 'right' }}>اكتب مكان الاستلام</Txt>
             </Pressable>
