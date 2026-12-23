@@ -447,15 +447,24 @@ export default function DriverTrip() {
 
       <View style={[styles.sheet, { height: sheetHeight }]}>
         <View style={styles.grabber} />
+        {/* One line on a 320 screen: the title and the distance. The hint under
+            it is the thing that pushed the rider row under the action bar. */}
         <View style={styles.sheetHead}>
-          <Txt variant="title" numberOfLines={1}>
-            {currentLabel}
-          </Txt>
-          <Txt variant="meta" color={COLORS.muted} numberOfLines={1} style={{ marginTop: 2 }}>
-            {[step ? step.hint : 'المشوار خلص', shownInfo.points.length > 1 ? formatDistance(shownInfo.distanceM) : null]
-              .filter(Boolean)
-              .join(' • ')}
-          </Txt>
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.sm }}>
+            <Txt variant="title" numberOfLines={1}>
+              {currentLabel}
+            </Txt>
+            {shownInfo.points.length > 1 ? (
+              <Txt variant="caption" color={COLORS.muted} numberOfLines={1}>
+                {formatDistance(shownInfo.distanceM)}
+              </Txt>
+            ) : null}
+          </View>
+          {windowHeight >= 700 ? (
+            <Txt variant="meta" color={COLORS.muted} numberOfLines={1} style={{ marginTop: 2 }}>
+              {step ? step.hint : 'المشوار خلص'}
+            </Txt>
+          ) : null}
         </View>
 
       <ScrollView
