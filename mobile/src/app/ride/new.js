@@ -540,7 +540,7 @@ export default function NewRideScreen() {
 
       <Pressable
         onPress={goBackStep}
-        style={[styles.roundBtn, { top: insets.top + SPACE.sm, left: SPACE.md }]}
+        style={[styles.roundBtn, { top: insets.top + SPACE.sm, right: SPACE.md }]}
         accessibilityRole="button"
         accessibilityLabel={step > 1 ? 'الخطوة اللي قبل' : 'رجوع'}
       >
@@ -551,7 +551,7 @@ export default function NewRideScreen() {
           of the question the sheet is asking. */}
       <Pressable
         onPress={callEmergency}
-        style={[styles.roundBtn, styles.shieldBtn, { top: insets.top + SPACE.sm, right: SPACE.md }]}
+        style={[styles.roundBtn, styles.shieldBtn, { top: insets.top + SPACE.sm, left: SPACE.md }]}
         accessibilityRole="button"
         accessibilityLabel="زر الطوارئ"
       >

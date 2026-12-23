@@ -48,7 +48,8 @@ import {
 } from '../../lib/api';
 import { COLORS, FONTS, FUWWAH, RADIUS, SPACE, vehicleLabel } from '../../lib/constants';
 import { useDialog } from '../../components/DialogProvider';
-import { placeCall } from '../../lib/demo';
+import { DEMO_MODE, placeCall } from '../../lib/demo';
+import { useNearbyDrivers } from '../../lib/useNearbyDrivers';
 import { DEMO_LINE } from '../../lib/legal';
 import { haversineKm } from '../../lib/format';
 import { realtimeChannel, supabase } from '../../lib/supabase';
@@ -374,6 +375,34 @@ export default function RideScreen() {
     };
   }, [ride?.status, ride?.pickup_lat, ride?.pickup_lng]);
 
+  // The drivers who are online around him stay on this map at every step, the
+  // same dots the order screen shows: the rider watches the map while he waits,
+  // and a map that goes empty the moment he sends reads as "the app lost them".
+  const { markers: nearbyDriverMarkers } = useNearbyDrivers();
+
+  // 123 is Egypt's police emergency line. In the trial build this button must
+  // never place that call, so it says so instead of opening the dialer.
+  const callEmergency = () => {
+    if (DEMO_MODE) {
+      showDialog({
+        title: 'زر الطوارئ',
+        body: 'زر الطوارئ مش شغال في النسخة التجريبية. لو في خطر حقيقي اتصل بالطوارئ من تليفونك.',
+        confirmLabel: 'تمام',
+        icon: 'shield-checkmark-outline',
+      });
+      return;
+    }
+    showDialog({
+      title: 'زر الطوارئ',
+      body: 'هنفتح لوحة الاتصال على رقم الطوارئ 123.',
+      confirmLabel: 'اتصل بالطوارئ',
+      cancelLabel: 'إلغاء',
+      tone: 'danger',
+      icon: 'shield-checkmark-outline',
+      onConfirm: () => placeCall('123'),
+    });
+  };
+
   const markers = useMemo(() => {
     if (!ride) return [];
     const list = [
@@ -410,6 +439,16 @@ export default function RideScreen() {
   // from him to the destination. Once the customer is in the car the blue goes
   // and the red is the live trip.
   const journeyRoute = enRoute ? routeInfo.points : [];
+  // What the map draws: his own point, the destination, the captain once he is
+  // on the ride, and every other driver who is online around him. The captain's
+  // own dot comes from his live position, not from the nearby list, so the same
+  // car is never drawn twice.
+  const drawMarkers = useMemo(() => {
+    const captainId = ride?.driver_id || '';
+    const others = nearbyDriverMarkers.filter((marker) => marker.id !== captainId);
+    return [...markers, ...others];
+  }, [markers, nearbyDriverMarkers, ride?.driver_id]);
+
   const fitMarkers = useMemo(
     () => (enRoute ? markers.filter((marker) => marker.id !== 'drop') : markers),
     [markers, enRoute],
@@ -617,46 +656,17 @@ export default function RideScreen() {
     cancelled: 'المشوار اتلغى',
   }[ride.status] || '';
 
-  // The map keeps a card's height instead of half the screen: the status and
-  // the arrival window are what the rider opens this screen for, and the map
-  // answers the next question, not the first one.
-  const mapHeight = Math.max(190, Math.min(240, Math.round(windowHeight * 0.26)));
+  // The map is the screen, the way it is on the order screen: the drivers stay
+  // on it at every step, and the sheet over it holds the one thing the rider is
+  // being told right now.
+  const sheetHeight = Math.round(windowHeight * (windowHeight < 700 ? 0.66 : 0.58));
 
   return (
     <View style={styles.root}>
-      <View style={[styles.header, { paddingTop: insets.top + SPACE.sm }]}>
-        <Pressable
-          onPress={() => router.replace('/')}
-          style={styles.back}
-          accessibilityRole="button"
-          accessibilityLabel="رجوع"
-        >
-          <Icon name="chevron-forward" size={20} color={COLORS.ink} />
-        </Pressable>
-
-        <View style={{ flex: 1, alignItems: 'flex-end' }}>
-          <Txt variant="title" numberOfLines={1}>
-            {statusLabel}
-          </Txt>
-          <Txt variant="meta" color={COLORS.muted} style={{ marginTop: 2 }} numberOfLines={1}>
-            {statusLine}
-          </Txt>
-        </View>
-      </View>
-
-      {etaLine ? (
-        <View style={styles.etaRow}>
-          <Icon name="clock" size={13} color={COLORS.orange} />
-          <Txt variant="micro" color={COLORS.ink} style={{ flex: 1 }} numberOfLines={1}>
-            {etaLine}
-          </Txt>
-        </View>
-      ) : null}
-
-      <View style={[styles.mapCard, { height: mapHeight }]}>
+      <View style={StyleSheet.absoluteFill}>
         <LiveMap
-          height={mapHeight}
-          markers={markers}
+          height={windowHeight}
+          markers={drawMarkers}
           route={shownRoute}
           routeColor={enRoute ? APPROACH_BLUE : '#E8232B'}
           routeCasing={enRoute ? '#DCEBFF' : '#0A0A0C'}
@@ -668,19 +678,49 @@ export default function RideScreen() {
           center={{ lat: ride.pickup_lat, lng: ride.pickup_lng }}
           zoom={15}
           interactive={false}
-          style={styles.map}
+          padding={{ top: 110, bottom: sheetHeight + 30, left: 16, right: 16 }}
+          style={styles.mapFill}
         />
-        {pillText ? (
-          <View style={styles.routePill}>
-            <Icon name="navigate" size={12} color={COLORS.ink} />
-            <Txt variant="micro" color={COLORS.ink}>
-              {pillText}
+      </View>
+
+      <Pressable
+        onPress={() => router.replace('/')}
+        style={[styles.roundBtn, { top: insets.top + SPACE.sm, right: SPACE.md }]}
+        accessibilityRole="button"
+        accessibilityLabel="رجوع"
+      >
+        <Icon name="chevron-forward" size={20} color={COLORS.ink} />
+      </Pressable>
+
+      {/* The emergency button is one tap away at every step, out of the way of
+          whatever the sheet is saying. */}
+      <Pressable
+        onPress={callEmergency}
+        style={[styles.roundBtn, styles.shieldBtn, { top: insets.top + SPACE.sm, left: SPACE.md }]}
+        accessibilityRole="button"
+        accessibilityLabel="زر الطوارئ"
+      >
+        <Icon name="shield-checkmark-outline" size={18} color={COLORS.accent} />
+      </Pressable>
+
+      <View style={[styles.sheet, { height: sheetHeight }]}>
+        <View style={styles.grabber} />
+        <View style={styles.sheetHead}>
+          <Txt variant="title" numberOfLines={1}>
+            {statusLabel}
+          </Txt>
+          <Txt variant="meta" color={COLORS.muted} style={{ marginTop: 2 }} numberOfLines={1}>
+            {statusLine}
+          </Txt>
+        </View>
+        {etaLine || pillText ? (
+          <View style={styles.etaRow}>
+            <Icon name="clock" size={13} color={COLORS.orange} />
+            <Txt variant="micro" color={COLORS.ink} style={{ flex: 1 }} numberOfLines={1}>
+              {etaLine || pillText}
             </Txt>
           </View>
         ) : null}
-      </View>
-
-      <View style={styles.sheet}>
         <ScrollView
           style={{ flex: 1 }}
           contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingBottom: SPACE.md }}
@@ -803,7 +843,7 @@ export default function RideScreen() {
                             accessibilityLabel={`اقبل عرض ${offer.providers?.name || ''} بـ ${offer.price} جنيه`}
                           >
                             <Txt variant="bodyStrong" color={COLORS.onPrimary}>
-                              اقبل {offer.price} ج.م
+                              اقبل
                             </Txt>
                           </Pressable>
                         </View>
@@ -1383,13 +1423,39 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     borderRadius: RADIUS.pill,
   },
+  roundBtn: {
+    position: 'absolute',
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: COLORS.card,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  shieldBtn: { borderColor: COLORS.warnBorder },
+  mapFill: { borderRadius: 0, borderWidth: 0 },
+  grabber: {
+    alignSelf: 'center',
+    width: 44,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: COLORS.line,
+    marginBottom: SPACE.sm,
+  },
+  sheetHead: { paddingHorizontal: SPACE.lg, paddingBottom: SPACE.xs },
   sheet: {
-    flex: 1,
-    marginTop: SPACE.md,
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
     backgroundColor: COLORS.bg,
     borderTopWidth: 1,
     borderColor: COLORS.line,
-    paddingTop: SPACE.md,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingTop: SPACE.sm,
   },
   progress: { flexDirection: 'row', gap: 5 },
   progressLabels: { flexDirection: 'row', gap: 5, marginTop: SPACE.xs, marginBottom: SPACE.lg },
