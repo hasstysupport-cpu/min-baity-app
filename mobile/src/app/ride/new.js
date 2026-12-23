@@ -567,7 +567,7 @@ export default function NewRideScreen() {
         </View>
       ) : null}
 
-      <View style={[styles.sheet, { paddingBottom: insets.bottom + SPACE.md, maxHeight: Math.round(winH * (shortScreen ? 0.66 : 0.62)) }]}>
+      <View style={[styles.sheet, { paddingBottom: insets.bottom + SPACE.md, maxHeight: Math.round(winH * (shortScreen ? 0.74 : 0.62)) }]}>
         <View style={styles.grabber} />
 
         <View style={styles.steps}>
@@ -642,7 +642,10 @@ export default function NewRideScreen() {
               </Pressable>
             </View>
 
-            {places.length ? (
+            {/* On the small phone this row was being pushed under the button
+                and never seen, so the two services are chosen on their own
+                step there instead of a shortcut nobody could reach. */}
+            {places.length && !shortScreen ? (
               <View style={styles.placesRow}>
                 {places.map((place) => (
                   <Pressable
@@ -726,10 +729,12 @@ export default function NewRideScreen() {
 
         {step === 4 ? (
           <>
-            <Txt size={22} weight="bold">كل حاجة جاهزة</Txt>
-            <Txt size={13} color={COLORS.muted} style={{ marginTop: 4 }}>
-              راجع المشوار مرة، وبعدها اطلب.
-            </Txt>
+            <Txt size={shortScreen ? 20 : 22} weight="bold">كل حاجة جاهزة</Txt>
+            {shortScreen ? null : (
+              <Txt size={13} color={COLORS.muted} style={{ marginTop: 4 }}>
+                راجع المشوار مرة، وبعدها اطلب.
+              </Txt>
+            )}
             <View style={styles.recap}>
               <View style={styles.recapRow}>
                 <Txt size={13} color={COLORS.muted}>من</Txt>
@@ -805,7 +810,9 @@ export default function NewRideScreen() {
             <Txt size={11} color={COLORS.faint} style={{ textAlign: 'center' }}>
               {step === 1
                 ? 'أول حاجة الوجهة. بعدها الخدمة، والسعر لو حبيت.'
-                : 'أول سواق يقبل بيجيلك. زر الطوارئ فوق على الشمال في أي وقت.'}
+                : shortScreen
+                  ? 'أول سواق يقبل بيجيلك.'
+                  : 'أول سواق يقبل بيجيلك. زر الطوارئ فوق على الشمال في أي وقت.'}
             </Txt>
           </View>
         )}
@@ -1116,7 +1123,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: SPACE.sm,
-    paddingVertical: 11,
+    paddingVertical: 9,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.line,
   },
