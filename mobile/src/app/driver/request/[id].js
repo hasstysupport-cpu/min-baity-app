@@ -8,9 +8,19 @@
 
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Linking,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import Button from '../../../components/Button';
 import Icon from '../../../components/Icon';
 import LiveMap from '../../../components/LiveMap';
 import { ErrorNote, Txt } from '../../../components/ui';
@@ -25,10 +35,11 @@ import {
   sendRideOffer,
 } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth';
-import { COLORS, RADIUS, SPACE } from '../../../lib/constants';
+import { COLORS, FUWWAH, RADIUS, SPACE } from '../../../lib/constants';
 import { useDialog } from '../../../components/DialogProvider';
-import { placeCall } from '../../../lib/demo';
+import { DEMO_MODE, placeCall } from '../../../lib/demo';
 import { haversineKm } from '../../../lib/format';
+import { useNearbyDrivers } from '../../../lib/useNearbyDrivers';
 import { fetchRoute, formatDistance, formatDuration } from '../../../lib/route';
 
 export default function DriverRequestScreen() {
@@ -37,6 +48,8 @@ export default function DriverRequestScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
+  const { height: windowHeight } = useWindowDimensions();
+  const { markers: nearbyDriverMarkers } = useNearbyDrivers();
 
   const [ride, setRide] = useState(null);
   const [customer, setCustomer] = useState({ name: '', phone: '' });
@@ -114,6 +127,27 @@ export default function DriverRequestScreen() {
     ) * 1000;
   }, [myPoint, ride?.pickup_lat, ride?.pickup_lng]);
 
+  const callEmergency = () => {
+    if (DEMO_MODE) {
+      showDialog({
+        title: 'زر الطوارئ',
+        body: 'زر الطوارئ مش شغال في النسخة التجريبية. لو في خطر حقيقي اتصل بالطوارئ من تليفونك.',
+        confirmLabel: 'تمام',
+        icon: 'shield-checkmark-outline',
+      });
+      return;
+    }
+    showDialog({
+      title: 'زر الطوارئ',
+      body: 'هنفتح لوحة الاتصال على رقم الطوارئ 123.',
+      confirmLabel: 'اتصل بالطوارئ',
+      cancelLabel: 'إلغاء',
+      tone: 'danger',
+      icon: 'shield-checkmark-outline',
+      onConfirm: () => placeCall('123'),
+    });
+  };
+
   const accept = async () => {
     if (!provider?.id || !ride) return;
     setBusy(true);
@@ -160,103 +194,168 @@ export default function DriverRequestScreen() {
     }
   };
 
-  const mapHeight = 300;
+  const sheetHeight = Math.round(windowHeight * (windowHeight < 700 ? 0.68 : 0.6));
+  const tripLine = routeInfo.source === 'same-place'
+    ? 'نفس المكان'
+    : [formatDistance(routeInfo.distanceM), formatDuration(routeInfo.durationS)].filter(Boolean).join(' • ');
+  const drawMarkers = [...markers, ...nearbyDriverMarkers.filter((marker) => marker.id !== 'me')];
 
   return (
-    <View style={[styles.root, { paddingTop: insets.top }]}>
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()} style={styles.back} accessibilityLabel="رجوع">
-          <Icon name="arrow-back" size={20} color={COLORS.ink} />
-        </Pressable>
-        <Txt variant="title">طلب جديد</Txt>
+    <View style={styles.root}>
+      <View style={StyleSheet.absoluteFill}>
+        <LiveMap
+          height={windowHeight}
+          markers={drawMarkers}
+          route={routeInfo.points}
+          routeEnds={false}
+          fit={markers}
+          center={{ lat: ride?.pickup_lat || FUWWAH.lat, lng: ride?.pickup_lng || FUWWAH.lng }}
+          zoom={15}
+          interactive={false}
+          padding={{ top: 110, bottom: sheetHeight + 30, left: 16, right: 16 }}
+          style={styles.mapFill}
+        />
       </View>
 
-      {loading ? (
-        <View style={styles.center}>
-          <ActivityIndicator color={COLORS.accent} />
-        </View>
-      ) : !ride ? (
-        <View style={{ padding: SPACE.lg }}>
-          <ErrorNote message="الطلب ده مش موجود" />
-        </View>
-      ) : (
-        <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + SPACE.xl }}>
-          <LiveMap
-            height={mapHeight}
-            markers={markers}
-            route={routeInfo.points}
-            routeEnds={false}
-            fit={markers}
-            center={{ lat: ride.pickup_lat, lng: ride.pickup_lng }}
-            zoom={15}
-            interactive={false}
-          />
-          {routeInfo.points.length > 1 || routeInfo.source === 'same-place' ? (
-            <View style={styles.routePill}>
-              <Txt variant="micro" color={COLORS.muted}>
-                {routeInfo.source === 'same-place'
-                  ? 'الانطلاق والوصول نفس المكان'
-                  : [formatDistance(routeInfo.distanceM), formatDuration(routeInfo.durationS)]
-                      .filter(Boolean)
-                      .join(' · ')}
+      <Pressable
+        onPress={() => router.back()}
+        style={[styles.roundBtn, { top: insets.top + SPACE.sm, left: SPACE.md }]}
+        accessibilityRole="button"
+        accessibilityLabel="رجوع"
+      >
+        <Icon name="chevron-forward" size={20} color={COLORS.ink} />
+      </Pressable>
+
+      <Pressable
+        onPress={callEmergency}
+        style={[styles.roundBtn, styles.shieldBtn, { top: insets.top + SPACE.sm, right: SPACE.md }]}
+        accessibilityRole="button"
+        accessibilityLabel="زر الطوارئ"
+      >
+        <Icon name="shield-checkmark-outline" size={18} color={COLORS.accent} />
+      </Pressable>
+
+      <View style={[styles.sheet, { height: sheetHeight }]}>
+        <View style={styles.grabber} />
+
+        {loading ? (
+          <View style={styles.center}>
+            <ActivityIndicator color={COLORS.accent} />
+          </View>
+        ) : !ride ? (
+          <View style={{ padding: SPACE.lg }}>
+            <ErrorNote message="الطلب ده مش موجود" />
+          </View>
+        ) : (
+          <ScrollView
+            contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingBottom: insets.bottom + SPACE.lg }}
+            showsVerticalScrollIndicator={false}
+          >
+            <View style={styles.sheetHead}>
+              <Txt variant="title" numberOfLines={1}>
+                طلب جديد
+              </Txt>
+              <Txt variant="meta" color={COLORS.muted} numberOfLines={1} style={{ marginTop: 2 }}>
+                {[ride.pickup_text || 'الاستلام', ride.drop_text || 'الوصول', tripLine].filter(Boolean).join(' • ')}
               </Txt>
             </View>
-          ) : null}
 
-          <View style={{ paddingHorizontal: SPACE.lg, gap: SPACE.md, marginTop: SPACE.md }}>
-            {error ? <ErrorNote message={error} onRetry={load} /> : null}
+            {error ? (
+              <View style={{ marginBottom: SPACE.sm }}>
+                <ErrorNote message={error} onRetry={load} />
+              </View>
+            ) : null}
 
-            <View style={styles.card}>
-              <Txt variant="micro" color={COLORS.muted}>
-                الزبون
-              </Txt>
-              <Txt variant="bodyStrong" style={{ marginTop: 4 }}>
-                {customer.name}
-              </Txt>
-              {customer.phone ? (
-                <Pressable
-                  onPress={() => placeCall(customer.phone, showDialog)}
-                  style={styles.callRow}
-                  accessibilityLabel={`اتصل بالزبون ${customer.phone}`}
-                >
-                  <Icon name="call" size={14} color={COLORS.accent} />
-                  <Txt variant="caption" color={COLORS.accent} style={{ writingDirection: 'ltr' }}>
-                    {customer.phone}
+            {/* What he answers with, where his thumb already is. */}
+            <View style={styles.offerCard}>
+              <View style={styles.offerTop}>
+                <View style={{ alignItems: 'flex-start' }}>
+                  <Txt variant="micro" color={COLORS.muted}>
+                    الزبون عارض
                   </Txt>
-                </Pressable>
+                  <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 3, marginTop: 2 }}>
+                    <Txt variant="price" color={COLORS.orange}>
+                      {Number(ride.offered_price) > 0 ? ride.offered_price : '—'}
+                    </Txt>
+                    <Txt variant="caption" color={COLORS.muted} style={{ paddingBottom: 2 }}>
+                      ج.م
+                    </Txt>
+                  </View>
+                </View>
+                <View style={styles.chips}>
+                  <View style={styles.chip}>
+                    <Txt variant="micro" color={COLORS.muted}>
+                      {toPickupM == null ? 'المسافة مش معروفة' : `${formatDistance(toPickupM)} منك`}
+                    </Txt>
+                  </View>
+                  <View style={styles.chip}>
+                    <Txt variant="micro" color={COLORS.muted}>
+                      {tripLine || 'المشوار'}
+                    </Txt>
+                  </View>
+                  <View style={styles.chip}>
+                    <Txt variant="micro" color={COLORS.muted}>
+                      كاش
+                    </Txt>
+                  </View>
+                </View>
+              </View>
+
+              {Number(ride.offered_price) > 0 ? (
+                <Button
+                  label="اقبل سعره"
+                  size="md"
+                  onPress={accept}
+                  disabled={busy}
+                  style={{ marginTop: SPACE.sm }}
+                />
               ) : null}
+
+              <View style={{ marginTop: SPACE.sm, gap: SPACE.sm }}>
+                <PriceField
+                  label="سعرك انت (ج.م)"
+                  value={price}
+                  onChangeText={setPrice}
+                  current={Number(ride.offered_price) || null}
+                  hint="اكتب السعر اللي يرضيك، والزبون يرد عليك في المحادثة."
+                />
+                <Button
+                  label="ابعت سعرك"
+                  variant="secondary"
+                  size="md"
+                  onPress={offer}
+                  disabled={busy}
+                />
+              </View>
             </View>
 
             <View style={styles.card}>
-              <View style={styles.row}>
-                <Txt variant="caption" color={COLORS.muted}>
-                  المسافة لمكان الاستلام
-                </Txt>
-                <Txt variant="bodyStrong">{toPickupM == null ? '—' : formatDistance(toPickupM)}</Txt>
-              </View>
-              <View style={[styles.row, { marginTop: SPACE.sm }]}>
-                <Txt variant="caption" color={COLORS.muted}>
-                  طول المشوار
-                </Txt>
-                <Txt variant="bodyStrong">
-                  {routeInfo.points.length > 1
-                    ? formatDistance(routeInfo.distanceM)
-                    : routeInfo.source === 'same-place'
-                      ? 'نفس المكان'
-                      : '—'}
-                </Txt>
-              </View>
-              <View style={[styles.row, { marginTop: SPACE.sm }]}>
-                <Txt variant="caption" color={COLORS.muted}>
-                  الوقت المتوقع
-                </Txt>
-                <Txt variant="bodyStrong">
-                  {routeInfo.points.length > 1
-                    ? formatDuration(routeInfo.durationS)
-                    : routeInfo.source === 'same-place'
-                      ? 'أقل من دقيقة'
-                      : '—'}
-                </Txt>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
+                <View style={styles.avatar}>
+                  <Txt variant="heading" color={COLORS.orange}>
+                    {(customer.name || 'ز').slice(0, 1)}
+                  </Txt>
+                </View>
+                <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                  <Txt variant="bodyStrong" numberOfLines={1}>
+                    {customer.name}
+                  </Txt>
+                  {customer.phone ? (
+                    <Txt variant="caption" color={COLORS.muted} style={{ writingDirection: 'ltr' }}>
+                      {customer.phone}
+                    </Txt>
+                  ) : null}
+                </View>
+                {customer.phone ? (
+                  <Pressable
+                    onPress={() => placeCall(customer.phone, showDialog)}
+                    style={styles.callBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel={`اتصل بالزبون ${customer.phone}`}
+                  >
+                    <Icon name="call" size={18} color={COLORS.accent} />
+                  </Pressable>
+                ) : null}
               </View>
             </View>
 
@@ -269,7 +368,8 @@ export default function DriverRequestScreen() {
                   {ride.pickup_text || '—'}
                 </Txt>
               </View>
-              <View style={[styles.row, { marginTop: SPACE.sm }]}>
+              <View style={styles.divider} />
+              <View style={styles.row}>
                 <Txt variant="caption" color={COLORS.muted}>
                   الوصول
                 </Txt>
@@ -279,58 +379,86 @@ export default function DriverRequestScreen() {
               </View>
             </View>
 
-            <View style={styles.card}>
-              {Number(ride.offered_price) > 0 ? (
-                <>
-                  <Txt variant="micro" color={COLORS.muted}>
-                    الزبون عارض
-                  </Txt>
-                  <View style={[styles.row, { marginTop: 6 }]}>
-                    <Txt variant="price" color={COLORS.orange}>
-                      {ride.offered_price} ج.م
-                    </Txt>
-                    <Pressable
-                      onPress={accept}
-                      disabled={busy}
-                      style={[styles.primaryBtn, busy && { opacity: 0.6 }]}
-                      accessibilityLabel="اقبل سعره"
-                    >
-                      <Txt variant="bodyStrong" color={COLORS.onPrimary}>
-                        اقبل سعره
-                      </Txt>
-                    </Pressable>
-                  </View>
-                </>
-              ) : null}
-
-              <View style={{ marginTop: Number(ride.offered_price) > 0 ? SPACE.md : 0, gap: SPACE.sm }}>
-                <PriceField
-                  label="سعرك انت (ج.م)"
-                  value={price}
-                  onChangeText={setPrice}
-                  current={Number(ride.offered_price) || null}
-                  hint="اكتب السعر اللي يرضيك، والزبون يرد عليك في المحادثة."
-                />
-                <Pressable
-                  onPress={offer}
-                  disabled={busy}
-                  style={[styles.primaryBtn, busy && { opacity: 0.6 }]}
-                  accessibilityLabel="ابعت سعرك"
-                >
-                  <Txt variant="bodyStrong" color={COLORS.onPrimary}>
-                    ابعت سعرك
-                  </Txt>
-                </Pressable>
-              </View>
-            </View>
-          </View>
-        </ScrollView>
-      )}
+            <Txt variant="caption" color={COLORS.faint} align="center" style={{ marginTop: SPACE.sm }}>
+              لو قبلت، الراكب بيشوف صورتك ونمرتك ورقمك.
+            </Txt>
+          </ScrollView>
+        )}
+      </View>
     </View>
   );
 }
-
 const styles = StyleSheet.create({
+  mapFill: { borderRadius: 0, borderWidth: 0 },
+  roundBtn: {
+    position: 'absolute',
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: COLORS.card,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  shieldBtn: { borderColor: COLORS.warnBorder },
+  grabber: {
+    alignSelf: 'center',
+    width: 44,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: COLORS.line,
+    marginBottom: SPACE.sm,
+  },
+  sheet: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: COLORS.bg,
+    borderTopWidth: 1,
+    borderColor: COLORS.line,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingTop: SPACE.sm,
+  },
+  sheetHead: { paddingBottom: SPACE.sm, alignItems: 'flex-end' },
+  offerCard: {
+    padding: SPACE.md,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.accent,
+    backgroundColor: COLORS.raised,
+    marginBottom: SPACE.sm,
+  },
+  offerTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: SPACE.sm },
+  chips: { flexDirection: 'row', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end', flexShrink: 1 },
+  chip: {
+    paddingHorizontal: SPACE.sm,
+    paddingVertical: 3,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    backgroundColor: COLORS.card,
+  },
+  avatar: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: COLORS.orangeSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  callBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  divider: { height: 1, backgroundColor: COLORS.line, marginVertical: SPACE.sm },
   root: { flex: 1, backgroundColor: COLORS.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   header: {
@@ -358,6 +486,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.line,
     borderRadius: RADIUS.md,
     padding: SPACE.md,
+    marginBottom: SPACE.sm,
   },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACE.md },
   callRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: SPACE.sm },

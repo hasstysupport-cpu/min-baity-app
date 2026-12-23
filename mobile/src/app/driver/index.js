@@ -15,12 +15,15 @@ import {
   ScrollView,
   StyleSheet,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Button from '../../components/Button';
 import Icon from '../../components/Icon';
+import LiveMap from '../../components/LiveMap';
+import { useDialog } from '../../components/DialogProvider';
 import { ErrorNote, SectionHead, Txt } from '../../components/ui';
 import {
   acceptRideAsDriver,
@@ -38,6 +41,8 @@ import { COLORS, FUWWAH, RADIUS, SPACE } from '../../lib/constants';
 import { realtimeChannel, supabase } from '../../lib/supabase';
 import { alertNow, askToBeAlerted } from '../../lib/alerts';
 import { haversineKm, shortId } from '../../lib/format';
+import { DEMO_MODE, placeCall } from '../../lib/demo';
+import { useNearbyDrivers } from '../../lib/useNearbyDrivers';
 
 const LOGO = require('../../../assets/images/logo.png');
 
@@ -58,6 +63,12 @@ export default function DriverHome() {
   const params = useLocalSearchParams();
   const insets = useSafeAreaInsets();
   const { user, profile } = useAuth();
+  const { height: windowHeight } = useWindowDimensions();
+  const { show: showDialog } = useDialog();
+  const { markers: nearbyDriverMarkers } = useNearbyDrivers();
+  // Which of the incoming requests has the sheet. The rest wait behind a row:
+  // a driver riding wants one decision under his thumb, not a list to compare.
+  const [expandedId, setExpandedId] = useState(null);
 
   const [provider, setProvider] = useState(null);
   const [online, setOnline] = useState(false);
@@ -348,6 +359,28 @@ export default function DriverHome() {
 
   const anchor = myPoint || FUWWAH;
 
+  // The same shield the rider has, on the screen he is on when a request lands.
+  const callEmergency = () => {
+    if (DEMO_MODE) {
+      showDialog({
+        title: 'زر الطوارئ',
+        body: 'زر الطوارئ مش شغال في النسخة التجريبية. لو في خطر حقيقي اتصل بالطوارئ من تليفونك.',
+        confirmLabel: 'تمام',
+        icon: 'shield-checkmark-outline',
+      });
+      return;
+    }
+    showDialog({
+      title: 'زر الطوارئ',
+      body: 'هنفتح لوحة الاتصال على رقم الطوارئ 123.',
+      confirmLabel: 'اتصل بالطوارئ',
+      cancelLabel: 'إلغاء',
+      tone: 'danger',
+      icon: 'shield-checkmark-outline',
+      onConfirm: () => placeCall('123'),
+    });
+  };
+
   if (loading) {
     return (
       <View style={[styles.root, styles.center]}>
@@ -379,296 +412,403 @@ export default function DriverHome() {
     );
   }
 
+  const sheetHeight = Math.round(windowHeight * (windowHeight < 700 ? 0.63 : 0.55));
+  const mapMarkers = [
+    ...(myPoint?.lat
+      ? [{ id: 'me', lat: myPoint.lat, lng: myPoint.lng, heading: myPoint.heading ?? null, type: 'driver', label: 'موقعك' }]
+      : []),
+    ...nearbyDriverMarkers.filter((marker) => marker.id !== 'me'),
+  ];
+  // The request he is deciding on. One card, the rest behind a row.
+  const shownRide = openRides.find((ride) => ride.id === expandedId) || openRides[0] || null;
+  const foldedRides = openRides.filter((ride) => ride.id !== (shownRide && shownRide.id));
+  const shownMetres = shownRide
+    ? haversineKm(anchor, { lat: shownRide.pickup_lat, lng: shownRide.pickup_lng }) * 1000
+    : null;
+  const shownSuggested = shownRide ? Number(shownRide.offered_price) || 0 : 0;
+  const shownMine = shownRide ? myOffers[shownRide.id] : null;
+
   return (
     <View style={styles.root}>
-      <ScrollView contentContainerStyle={{ paddingBottom: SPACE.xxl }} showsVerticalScrollIndicator={false}>
-        <View style={[styles.header, { paddingTop: insets.top + SPACE.sm }]}>
-          <Image source={LOGO} style={styles.logo} resizeMode="contain" />
-          <View style={{ flex: 1, alignItems: 'flex-end' }}>
-            <Txt size={12} color={COLORS.muted}>
-              وضع السواق
-            </Txt>
-            <Txt size={17} weight="bold" style={{ marginTop: 1 }}>
-              {provider.name}
-            </Txt>
-          </View>
-        </View>
+      {/* The map is the screen, the way it is on the order and ride screens: he
+          can see where the rider is standing before he decides anything. */}
+      <View style={StyleSheet.absoluteFill}>
+        <LiveMap
+          height={windowHeight}
+          markers={mapMarkers}
+          center={myPoint?.lat ? { lat: myPoint.lat, lng: myPoint.lng } : FUWWAH}
+          zoom={15}
+          interactive={false}
+          padding={{ top: 110, bottom: sheetHeight + 30, left: 16, right: 16 }}
+          style={styles.mapFill}
+        />
+      </View>
 
-        {/* The one action on this screen, and the biggest thing on it. It used
-            to be a switch in the corner of a card, which is where a driver who
-            has just been approved never looks. */}
-        <View style={[styles.card, styles.onlineCard, online && styles.onlineCardOn]}>
-          <View style={styles.onlineHead}>
-            <View style={[styles.statusDot, { backgroundColor: online ? COLORS.ok : COLORS.faint }]} />
-            <Txt
-              variant="subheading"
-              color={online ? COLORS.ink : COLORS.muted}
-              style={{ flex: 1 }}
+      <Pressable
+        onPress={callEmergency}
+        style={[styles.roundBtn, styles.shieldBtn, { top: insets.top + SPACE.sm, right: SPACE.md }]}
+        accessibilityRole="button"
+        accessibilityLabel="زر الطوارئ"
+      >
+        <Icon name="shield-checkmark-outline" size={18} color={COLORS.accent} />
+      </Pressable>
+
+      <View style={[styles.sheet, { height: sheetHeight }]}>
+        <View style={styles.grabber} />
+        <ScrollView contentContainerStyle={{ paddingBottom: SPACE.md }} showsVerticalScrollIndicator={false}>
+          <View style={styles.headRow}>
+            <View style={{ flex: 1, alignItems: 'flex-end' }}>
+              <Txt size={12} color={COLORS.muted}>
+                وضع السواق
+              </Txt>
+              <Txt size={17} weight="bold" style={{ marginTop: 1 }} numberOfLines={1}>
+                {provider.name}
+              </Txt>
+            </View>
+            <Pressable
+              onPress={() => (online ? goOffline() : goOnline())}
+              disabled={!approved || connecting}
+              style={[styles.statePill, online && styles.statePillOn, (!approved || connecting) && { opacity: 0.6 }]}
+              accessibilityRole="button"
+              accessibilityLabel={online ? 'اقفل الاستقبال' : 'افتح الاستقبال'}
             >
-              {!approved ? 'حسابك مستني تفعيل' : online ? 'شغال — بنستقبل طلباتك' : 'قافل دلوقتي'}
-            </Txt>
+              <View style={[styles.statusDot, { backgroundColor: online ? COLORS.ok : COLORS.faint }]} />
+              <Txt variant="caption" color={online ? COLORS.ok : COLORS.muted} numberOfLines={1}>
+                {connecting ? 'بنجهّز موقعك...' : online ? 'اقفل الاستقبال' : 'افتح الاستقبال'}
+              </Txt>
+            </Pressable>
           </View>
-          <Txt variant="caption" color={COLORS.muted} style={{ marginTop: SPACE.xs }}>
+
+          <Txt
+            variant="caption"
+            color={COLORS.muted}
+            style={{ marginHorizontal: SPACE.lg, marginTop: SPACE.xs, textAlign: 'right' }}
+            numberOfLines={1}
+          >
             {!approved
               ? 'الإدارة بتفعّل حسابك، وبعدها تفتح الاستقبال من هنا'
-              : connecting
-                ? 'بنجهّز موقعك، استنى ثانية'
-                : online
-                  ? myPoint
-                    ? 'موقعك بيتبعت للعملاء وأقرب السواقين'
-                    : 'بنجهّز موقعك'
-                  : 'افتح الاستقبال علشان توصلك الطلبات'}
+              : online
+                ? myPoint
+                  ? 'موقعك بيتبعت للعملاء وأقرب السواقين'
+                  : 'بنجهّز موقعك'
+                : 'افتح الاستقبال علشان توصلك الطلبات'}
           </Txt>
-          <Button
-            label={connecting ? 'بنجهّز موقعك...' : online ? 'اقفل الاستقبال' : 'افتح الاستقبال'}
-            variant={online ? 'secondary' : 'primary'}
-            size="lg"
-            onPress={() => (online ? goOffline() : goOnline())}
-            disabled={!approved || connecting}
-            style={{ marginTop: SPACE.md }}
-          />
-          {/* A driver who taps and sees nothing for ten seconds decides the app
-              is broken. The pending state is on the button from the first tap,
-              and a fix that never comes ends in this line, not in silence. */}
-          {error && !online && !connecting ? (
-            <Button
-              label="جرّب تاني"
-              variant="secondary"
-              size="sm"
-              onPress={goOnline}
-              style={{ marginTop: SPACE.sm }}
-            />
+
+          {error ? (
+            <View style={{ paddingHorizontal: SPACE.lg, marginTop: SPACE.sm }}>
+              <ErrorNote message={error} onRetry={load} />
+            </View>
           ) : null}
-        </View>
 
-        {error ? (
-          <View style={{ paddingHorizontal: SPACE.lg, marginTop: SPACE.md }}>
-            <ErrorNote message={error} onRetry={load} />
+          {/* an errand that just landed while he is on a trip */}
+          {errandAlert ? (
+            <Pressable
+              onPress={() => router.push(`/driver/trip/${errandAlert.rideId}`)}
+              style={[styles.card, styles.errandAlertCard, { marginHorizontal: SPACE.lg, marginTop: SPACE.sm }]}
+              testID="home-errand-alert"
+            >
+              <View style={styles.errandAlertHead}>
+                <Icon name="megaphone" size={16} color={COLORS.orange} />
+                <Txt variant="bodyStrong" color={COLORS.orange} style={{ flex: 1, marginRight: 6 }}>
+                  العميل طالب منك حاجة في السكة
+                </Txt>
+              </View>
+              <Txt variant="body" color={COLORS.ink} numberOfLines={2} style={{ marginTop: SPACE.xs }}>
+                {errandAlert.text}
+              </Txt>
+              <Txt variant="caption" color={COLORS.accent} style={{ marginTop: 2 }}>
+                وتاخد عليها {errandAlert.fee} ج.م توصيل — افتح المشوار ورد
+              </Txt>
+            </Pressable>
+          ) : null}
+
+          {/* the trip he is on */}
+          {activeRide && ['accepted', 'arriving', 'started'].includes(activeRide.status) ? (
+            <Pressable
+              onPress={() => router.push(`/driver/trip/${activeRide.id}`)}
+              style={[styles.card, styles.activeCard, { marginHorizontal: SPACE.lg, marginTop: SPACE.sm }]}
+            >
+              <View style={styles.activeHead}>
+                <View style={styles.liveDot} />
+                <Txt variant="micro" color={COLORS.ok}>
+                  {TRIP_LABEL[activeRide.status] || 'مشوار شغال'}
+                </Txt>
+                <View style={{ flex: 1 }} />
+                <Icon name="chevron-forward" size={16} color={COLORS.ink} />
+              </View>
+              <Txt variant="bodyStrong" numberOfLines={1} style={{ marginTop: SPACE.sm }}>
+                {activeRide.pickup_text || 'الاستلام'} ← {activeRide.drop_text || 'الوصول'}
+              </Txt>
+              <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 3 }}>
+                {activeRide.final_price} ج.م
+              </Txt>
+            </Pressable>
+          ) : null}
+
+          {/* the ride he just finished, said out loud */}
+          {finished ? (
+            <Pressable
+              onPress={() => setFinished(null)}
+              style={[styles.card, styles.finishedCard, { marginHorizontal: SPACE.lg, marginTop: SPACE.sm }]}
+              testID="ride-finished"
+            >
+              <View style={styles.errandAlertHead}>
+                <Icon name="checkmark-circle" size={16} color={COLORS.ok} />
+                <Txt variant="bodyStrong" color={COLORS.ok} style={{ flex: 1, marginRight: 6 }}>
+                  خلصت المشوار
+                </Txt>
+                <Txt variant="caption" color={COLORS.muted}>
+                  اقفل
+                </Txt>
+              </View>
+              <Txt variant="body" color={COLORS.ink} style={{ marginTop: SPACE.xs }}>
+                {finished.fare ? `+${finished.fare} ج.م على أرباحك النهاردة` : 'المشوار اتقفل'}
+              </Txt>
+              <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 2 }}>
+                العميل هيقيّمك، والتقييم بيوصل على صفحتك على طول
+              </Txt>
+            </Pressable>
+          ) : null}
+
+          {/* the request under his thumb */}
+          <View style={styles.sectionRow}>
+            <Txt variant="subheading">طلبات جديدة</Txt>
+            {openRides.length ? (
+              <View style={styles.countPill}>
+                <Txt variant="micro" color={COLORS.orange}>
+                  {openRides.length} طلب
+                </Txt>
+              </View>
+            ) : null}
           </View>
-        ) : null}
 
-        {/* incoming */}
-        <SectionHead
-          title="طلبات جديدة"
-          action={openRides.length ? `${openRides.length} طلب` : undefined}
-          style={{ paddingHorizontal: SPACE.lg, marginTop: SPACE.xl }}
-        />
+          {shownRide ? (
+            <View style={[styles.requestCard, { marginHorizontal: SPACE.lg }]}>
+              <Pressable
+                onPress={() => router.push(`/driver/request/${shownRide.id}`)}
+                accessibilityLabel={`افتح الطلب ${shortId(shownRide.id)}`}
+                style={{ alignItems: 'flex-end' }}
+              >
+                <Txt variant="title" numberOfLines={1} style={{ textAlign: 'right' }}>
+                  {shownRide.pickup_text || 'الاستلام'} ← {shownRide.drop_text || 'الوصول'}
+                </Txt>
+                <Txt variant="meta" color={COLORS.muted} numberOfLines={1} style={{ marginTop: 2 }}>
+                  {[distanceText(shownMetres), `#${shortId(shownRide.id)}`].filter(Boolean).join(' • ')}
+                </Txt>
+              </Pressable>
 
-        {openRides.length === 0 ? (
-          <View style={[styles.card, { marginHorizontal: SPACE.lg }]}>
-            <Txt variant="bodyStrong">مفيش طلبات دلوقتي</Txt>
-            <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 4 }}>
-              {online ? 'أول ما طلب ييجي هيظهر هنا على طول' : 'افتح الاستقبال علشان توصلك الطلبات'}
-            </Txt>
-          </View>
-        ) : (
-          <View style={{ gap: SPACE.sm, paddingHorizontal: SPACE.lg }}>
-            {openRides.map((ride) => {
-              const metres = haversineKm(anchor, { lat: ride.pickup_lat, lng: ride.pickup_lng }) * 1000;
-              const suggested = Number(ride.offered_price) || 0;
-              const mine = myOffers[ride.id];
-              return (
-                <Pressable
-                  key={ride.id}
-                  style={styles.card}
-                  onPress={() => router.push(`/driver/request/${ride.id}`)}
-                  accessibilityLabel={`افتح الطلب ${shortId(ride.id)}`}
-                >
-                  <View style={styles.requestTop}>
-                    <View style={{ flex: 1, alignItems: 'flex-end' }}>
-                      <Txt variant="bodyStrong" numberOfLines={1}>
-                        {ride.pickup_text || 'الاستلام'}
-                      </Txt>
-                      <Txt variant="caption" color={COLORS.muted} numberOfLines={1} style={{ marginTop: 2 }}>
-                        ← {ride.drop_text || 'الوصول'}
-                      </Txt>
-                      <Txt variant="caption" color={COLORS.faint} style={{ marginTop: 2, writingDirection: 'ltr' }}>
-                        #{shortId(ride.id)}
-                      </Txt>
-                    </View>
-                  </View>
-
-                  <View style={styles.requestMeta}>
-                    <Icon name="navigate" size={12} color={COLORS.orange} />
+              <View style={styles.offerCard}>
+                <View style={styles.offerTop}>
+                  <View style={{ alignItems: 'flex-start' }}>
                     <Txt variant="micro" color={COLORS.muted}>
-                      {distanceText(metres)}
+                      الزبون عارض
                     </Txt>
-                  </View>
-
-                  {/* The customer's own number, when he named one. It is his,
-                      not a fare the app worked out. */}
-                  {suggested > 0 ? (
-                    <View style={styles.suggestedRow}>
-                      <Pressable
-                        onPress={() => accept(ride)}
-                        disabled={busyId === ride.id}
-                        style={[styles.acceptSmall, busyId === ride.id && { opacity: 0.6 }]}
-                        accessibilityLabel="اقبل سعر الزبون"
-                      >
-                        <Txt variant="micro" color={COLORS.onPrimary}>
-                          اقبل سعره
-                        </Txt>
-                      </Pressable>
-                      <Txt variant="micro" color={COLORS.muted} style={{ flex: 1 }}>
-                        الزبون عارض
+                    <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 3, marginTop: 2 }}>
+                      <Txt variant="price" color={COLORS.orange}>
+                        {shownSuggested || '—'}
                       </Txt>
-                      <Txt variant="price" color={COLORS.ink}>
-                        {suggested}
-                      </Txt>
-                      <Txt variant="caption" color={COLORS.muted} style={{ marginRight: 3 }}>
+                      <Txt variant="caption" color={COLORS.muted} style={{ paddingBottom: 2 }}>
                         ج.م
                       </Txt>
                     </View>
-                  ) : null}
-
-                  <Txt variant="micro" color={COLORS.muted} style={{ marginTop: SPACE.sm, marginBottom: 4 }}>
-                    سعرك انت (ج.م)
-                  </Txt>
-                  <View style={styles.offerRow}>
-                    <Pressable
-                      onPress={() => offer(ride)}
-                      disabled={busyId === ride.id}
-                      style={[styles.acceptBtn, busyId === ride.id && { opacity: 0.6 }]}
-                      accessibilityLabel="ابعت سعرك"
-                    >
-                      {busyId === ride.id ? (
-                        <ActivityIndicator color={COLORS.onPrimary} />
-                      ) : (
-                        <Txt variant="micro" color={COLORS.onPrimary}>
-                          {mine ? 'عدّل سعرك' : 'ابعت سعرك'}
-                        </Txt>
-                      )}
-                    </Pressable>
-                    <TextInput
-                      value={drafts[ride.id] ?? (mine ? String(mine) : '')}
-                      onChangeText={(text) =>
-                        setDrafts((current) => ({
-                          ...current,
-                          [ride.id]: text.replace(/[^0-9]/g, '').slice(0, 4),
-                        }))
-                      }
-                      keyboardType="number-pad"
-                      placeholder="0"
-                      placeholderTextColor={COLORS.faint}
-                      style={styles.offerInput}
-                      accessibilityLabel="سعرك انت بالجنيه"
-                    />
-                    <Txt variant="caption" color={COLORS.muted}>ج.م</Txt>
                   </View>
+                  <View style={styles.chips}>
+                    {shownMetres != null ? (
+                      <View style={styles.chip}>
+                        <Txt variant="micro" color={COLORS.muted}>
+                          {distanceText(shownMetres)}
+                        </Txt>
+                      </View>
+                    ) : null}
+                    <View style={styles.chip}>
+                      <Txt variant="micro" color={COLORS.muted}>
+                        كاش
+                      </Txt>
+                    </View>
+                  </View>
+                </View>
 
-                  {mine ? (
-                    <Txt variant="caption" color={COLORS.orange} style={{ marginTop: SPACE.xs }}>
-                      عرضك الحالي {mine} ج.م — مستني رد الزبون
-                    </Txt>
-                  ) : null}
-                </Pressable>
-              );
-            })}
-          </View>
-        )}
-        {/* today. Two numbers, and each one says what it is: a count of trips,
-            and the money they made. The label used to leave it open whether the
-            number was a count or a fare. */}
-        <View style={styles.earningsRow}>
-          <View style={[styles.card, styles.earnCard]}>
-            <Txt variant="micro" color={COLORS.muted}>
-              مشاوير خلصتها النهاردة
-            </Txt>
-            <Txt variant="title" style={{ marginTop: SPACE.xs }}>
-              {today.count}
-            </Txt>
-          </View>
-          <View style={[styles.card, styles.earnCard]}>
-            <Txt variant="micro" color={COLORS.muted}>
-              أرباحك النهاردة
-            </Txt>
-            <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4, marginTop: SPACE.xs }}>
-              <Txt variant="price" color={COLORS.orange}>
-                {Math.round(today.total)}
+                <Button
+                  label="اقبل سعره"
+                  size="md"
+                  onPress={() => accept(shownRide)}
+                  disabled={!shownSuggested || busyId === shownRide.id}
+                  style={{ marginTop: SPACE.sm }}
+                />
+                <Button
+                  label={shownMine ? 'عدّل سعرك' : 'ابعت سعرك'}
+                  variant="secondary"
+                  size="md"
+                  onPress={() => router.push(`/driver/request/${shownRide.id}`)}
+                  disabled={busyId === shownRide.id}
+                  style={{ marginTop: SPACE.sm }}
+                />
+                {shownMine ? (
+                  <Txt variant="caption" color={COLORS.orange} style={{ marginTop: SPACE.xs, textAlign: 'right' }}>
+                    عرضك الحالي {shownMine} ج.م — مستني رد الزبون
+                  </Txt>
+                ) : null}
+              </View>
+            </View>
+          ) : (
+            <View style={[styles.card, { marginHorizontal: SPACE.lg }]}>
+              <Txt variant="bodyStrong">مفيش طلبات دلوقتي</Txt>
+              <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 4 }}>
+                {online ? 'أول ما طلب ييجي هيظهر هنا على طول' : 'افتح الاستقبال علشان توصلك الطلبات'}
               </Txt>
-              <Txt variant="caption" color={COLORS.muted} style={{ paddingBottom: 3 }}>
-                ج.م
+            </View>
+          )}
+
+          {/* the ones behind the row, one tap each */}
+          {foldedRides.map((ride) => (
+            <Pressable
+              key={ride.id}
+              onPress={() => setExpandedId(ride.id)}
+              style={[styles.foldedRow, { marginHorizontal: SPACE.lg }]}
+              accessibilityLabel={`اعرض الطلب ${shortId(ride.id)}`}
+            >
+              <Icon name="chevron-forward" size={14} color={COLORS.muted} />
+              <Txt variant="caption" color={COLORS.muted} numberOfLines={1} style={{ flex: 1, textAlign: 'right' }}>
+                الطلب التاني ({ride.pickup_text || 'الاستلام'} ← {ride.drop_text || 'الوصول'})
               </Txt>
+            </Pressable>
+          ))}
+
+          {/* today. Two numbers, and each one says what it is. */}
+          <View style={styles.earningsRow}>
+            <View style={[styles.card, styles.earnCard]}>
+              <Txt variant="micro" color={COLORS.muted}>
+                مشاوير خلصتها النهاردة
+              </Txt>
+              <Txt variant="title" style={{ marginTop: SPACE.xs }}>
+                {today.count}
+              </Txt>
+            </View>
+            <View style={[styles.card, styles.earnCard]}>
+              <Txt variant="micro" color={COLORS.muted}>
+                أرباحك النهاردة
+              </Txt>
+              <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4, marginTop: SPACE.xs }}>
+                <Txt variant="price" color={COLORS.orange}>
+                  {Math.round(today.total)}
+                </Txt>
+                <Txt variant="caption" color={COLORS.muted} style={{ paddingBottom: 3 }}>
+                  ج.م
+                </Txt>
+              </View>
             </View>
           </View>
-        </View>
-
-        {/* the ride he just finished, said out loud */}
-        {finished ? (
-          <Pressable
-            onPress={() => setFinished(null)}
-            style={[styles.card, styles.finishedCard]}
-            testID="ride-finished"
-          >
-            <View style={styles.errandAlertHead}>
-              <Icon name="checkmark-circle" size={16} color={COLORS.ok} />
-              <Txt variant="bodyStrong" color={COLORS.ok} style={{ flex: 1, marginRight: 6 }}>
-                خلصت المشوار
-              </Txt>
-              <Txt variant="caption" color={COLORS.muted}>
-                اقفل
-              </Txt>
-            </View>
-            <Txt variant="body" color={COLORS.ink} style={{ marginTop: SPACE.xs }}>
-              {finished.fare ? `+${finished.fare} ج.م على أرباحك النهاردة` : 'المشوار اتقفل'}
-            </Txt>
-            <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 2 }}>
-              العميل هيقيّمك، والتقييم بيوصل على صفحتك على طول
-            </Txt>
-          </Pressable>
-        ) : null}
-
-        {/* an errand that just landed while he is on a trip */}
-        {errandAlert ? (
-          <Pressable
-            onPress={() => router.push(`/driver/trip/${errandAlert.rideId}`)}
-            style={[styles.card, styles.errandAlertCard]}
-            testID="home-errand-alert"
-          >
-            <View style={styles.errandAlertHead}>
-              <Icon name="megaphone" size={16} color={COLORS.orange} />
-              <Txt variant="bodyStrong" color={COLORS.orange} style={{ flex: 1, marginRight: 6 }}>
-                العميل طالب منك حاجة في السكة
-              </Txt>
-            </View>
-            <Txt variant="body" color={COLORS.ink} numberOfLines={2} style={{ marginTop: SPACE.xs }}>
-              {errandAlert.text}
-            </Txt>
-            <Txt variant="caption" color={COLORS.accent} style={{ marginTop: 2 }}>
-              وتاخد عليها {errandAlert.fee} ج.م توصيل — افتح المشوار ورد
-            </Txt>
-          </Pressable>
-        ) : null}
-
-        {/* the trip he is on */}
-        {activeRide && ['accepted', 'arriving', 'started'].includes(activeRide.status) ? (
-          <Pressable
-            onPress={() => router.push(`/driver/trip/${activeRide.id}`)}
-            style={[styles.card, styles.activeCard]}
-          >
-            <View style={styles.activeHead}>
-              <View style={styles.liveDot} />
-              <Txt variant="micro" color={COLORS.ok}>
-                {TRIP_LABEL[activeRide.status] || 'مشوار شغال'}
-              </Txt>
-              <View style={{ flex: 1 }} />
-              <Icon name="arrow-back" size={16} color={COLORS.ink} />
-            </View>
-            <Txt variant="bodyStrong" numberOfLines={1} style={{ marginTop: SPACE.sm }}>
-              {activeRide.pickup_text || 'الاستلام'} ← {activeRide.drop_text || 'الوصول'}
-            </Txt>
-            <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 3 }}>
-              {activeRide.final_price} ج.م
-            </Txt>
-          </Pressable>
-        ) : null}
-
-      </ScrollView>
+        </ScrollView>
+      </View>
     </View>
   );
 }
-
 const styles = StyleSheet.create({
+  mapFill: { borderRadius: 0, borderWidth: 0 },
+  roundBtn: {
+    position: 'absolute',
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: COLORS.card,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  shieldBtn: { borderColor: COLORS.warnBorder },
+  grabber: {
+    alignSelf: 'center',
+    width: 44,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: COLORS.line,
+    marginBottom: SPACE.sm,
+  },
+  sheet: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: COLORS.bg,
+    borderTopWidth: 1,
+    borderColor: COLORS.line,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingTop: SPACE.sm,
+  },
+  headRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.sm,
+    paddingHorizontal: SPACE.lg,
+    paddingBottom: SPACE.xs,
+  },
+  statePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: SPACE.md,
+    height: 32,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    backgroundColor: COLORS.card,
+  },
+  statePillOn: { borderColor: COLORS.okBorder, backgroundColor: COLORS.okSoft },
+  sectionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.sm,
+    paddingHorizontal: SPACE.lg,
+    marginTop: SPACE.md,
+    marginBottom: SPACE.sm,
+  },
+  countPill: {
+    paddingHorizontal: SPACE.sm,
+    paddingVertical: 2,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    borderColor: COLORS.orange,
+    backgroundColor: COLORS.orangeSoft,
+  },
+  requestCard: {
+    backgroundColor: COLORS.card,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    borderRadius: RADIUS.lg,
+    padding: SPACE.md,
+  },
+  offerCard: {
+    marginTop: SPACE.sm,
+    padding: SPACE.md,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.accent,
+    backgroundColor: COLORS.raised,
+  },
+  offerTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: SPACE.sm },
+  chips: { flexDirection: 'row', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' },
+  chip: {
+    paddingHorizontal: SPACE.sm,
+    paddingVertical: 3,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    backgroundColor: COLORS.card,
+  },
+  foldedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.sm,
+    marginTop: SPACE.sm,
+    paddingHorizontal: SPACE.md,
+    paddingVertical: SPACE.sm,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    backgroundColor: COLORS.card,
+  },
   root: { flex: 1, backgroundColor: COLORS.bg },
   center: { alignItems: 'center', justifyContent: 'center' },
   header: {

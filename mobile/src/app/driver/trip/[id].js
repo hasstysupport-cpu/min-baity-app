@@ -29,6 +29,7 @@ import LiveMap from '../../../components/LiveMap';
 // delivers no continuous location updates.
 import { FIXTURE_SELF_POINT } from '../../../lib/fixtureSelfPoint';
 import { ErrorNote, Txt } from '../../../components/ui';
+import { useDialog } from '../../../components/DialogProvider';
 import {
   answerRideErrand,
   getMyDriverProvider,
@@ -44,6 +45,7 @@ import { useAuth } from '../../../lib/auth';
 import { COLORS, FUWWAH, RADIUS, SPACE } from '../../../lib/constants';
 import { fetchRoute, formatDistance, formatDuration } from '../../../lib/route';
 import { alertNow } from '../../../lib/alerts';
+import { DEMO_MODE, placeCall } from '../../../lib/demo';
 import { realtimeChannel, supabase } from '../../../lib/supabase';
 
 const NEXT = {
@@ -69,6 +71,7 @@ export default function DriverTrip() {
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
   const { user } = useAuth();
+  const { show: showDialog } = useDialog();
 
   const [ride, setRide] = useState(null);
   const [provider, setProvider] = useState(null);
@@ -262,6 +265,27 @@ export default function DriverTrip() {
     };
   }, [headingToCustomer, myPoint, ride?.pickup_lat, ride?.pickup_lng]);
 
+  const callEmergency = () => {
+    if (DEMO_MODE) {
+      showDialog({
+        title: 'زر الطوارئ',
+        body: 'زر الطوارئ مش شغال في النسخة التجريبية. لو في خطر حقيقي اتصل بالطوارئ من تليفونك.',
+        confirmLabel: 'تمام',
+        icon: 'shield-checkmark-outline',
+      });
+      return;
+    }
+    showDialog({
+      title: 'زر الطوارئ',
+      body: 'هنفتح لوحة الاتصال على رقم الطوارئ 123.',
+      confirmLabel: 'اتصل بالطوارئ',
+      cancelLabel: 'إلغاء',
+      tone: 'danger',
+      icon: 'shield-checkmark-outline',
+      onConfirm: () => placeCall('123'),
+    });
+  };
+
   const pingCustomer = async () => {
     try {
       await pingRide(ride.id, 'driver');
@@ -356,7 +380,10 @@ export default function DriverTrip() {
   // The map takes the room the cards left empty above the action bar. On a
   // phone in a scooter mount the map and the step he is on are what he looks at,
   // and a band of empty screen between them bought him nothing.
-  const mapHeight = Math.max(200, Math.min(300, Math.round(windowHeight * 0.32)));
+  // The map is the screen and the sheet over it is the trip, the way it is on
+  // the rider's screen. The bar he taps stays inside the sheet at its foot, so
+  // it is never a scroll away from his thumb.
+  const sheetHeight = Math.round(windowHeight * (windowHeight < 700 ? 0.66 : 0.58));
 
   const markers = [
     { id: 'pickup', lat: ride.pickup_lat, lng: ride.pickup_lng, type: 'pickup', label: ride.pickup_text || 'الاستلام' },
@@ -380,55 +407,54 @@ export default function DriverTrip() {
 
   return (
     <View style={styles.root}>
-      <View style={[styles.header, { paddingTop: insets.top + SPACE.sm }]}>
-        <Pressable
-          onPress={() => router.replace('/driver')}
-          style={styles.back}
-          accessibilityRole="button"
-          accessibilityLabel="رجوع"
-        >
-          <Icon name="chevron-forward" size={20} color={COLORS.ink} />
-        </Pressable>
-        <View style={{ flex: 1, alignItems: 'flex-end' }}>
-          <Txt variant="title" numberOfLines={1}>
-            {currentLabel}
-          </Txt>
-          <Txt variant="meta" color={COLORS.muted} style={{ marginTop: 2 }} numberOfLines={1}>
-            {step ? step.hint : 'المشوار خلص'}
-          </Txt>
-        </View>
-      </View>
-
-      <View style={[styles.mapCard, { height: mapHeight }]}>
-        {!mapMounted ? <View style={{ flex: 1, backgroundColor: COLORS.mapCanvas }} /> : null}
+      <View style={StyleSheet.absoluteFill}>
         {mapMounted ? (
           <LiveMap
-            height={mapHeight}
+            height={windowHeight}
             markers={markers}
             route={shownRoute}
             routeColor={headingToCustomer ? APPROACH_BLUE : '#E8232B'}
             routeEnds={false}
             fit={fitMarkers}
             interactive={false}
-            // The same vector map the customer sees. This screen used to force
-            // the raster fallback, which made the driver's map a pale grey sheet
-            // next to the customer's dark one; the component still falls back on
-            // its own if a phone's WebView will not draw the canvas.
             center={{ lat: ride.pickup_lat, lng: ride.pickup_lng }}
             zoom={15}
-            style={styles.map}
+            padding={{ top: 110, bottom: sheetHeight + 30, left: 16, right: 16 }}
+            style={styles.mapFill}
           />
         ) : null}
-        {shownInfo.points.length > 1 ? (
-          <View style={styles.routePill}>
-            <Txt variant="micro" color={COLORS.ink}>
-              {[formatDistance(shownInfo.distanceM), formatDuration(shownInfo.durationS)]
-                .filter(Boolean)
-                .join(' · ')}
-            </Txt>
-          </View>
-        ) : null}
       </View>
+
+      <Pressable
+        onPress={() => router.replace('/driver')}
+        style={[styles.roundBtn, { top: insets.top + SPACE.sm, left: SPACE.md }]}
+        accessibilityRole="button"
+        accessibilityLabel="رجوع"
+      >
+        <Icon name="chevron-forward" size={20} color={COLORS.ink} />
+      </Pressable>
+
+      <Pressable
+        onPress={callEmergency}
+        style={[styles.roundBtn, styles.shieldBtn, { top: insets.top + SPACE.sm, right: SPACE.md }]}
+        accessibilityRole="button"
+        accessibilityLabel="زر الطوارئ"
+      >
+        <Icon name="shield-checkmark-outline" size={18} color={COLORS.accent} />
+      </Pressable>
+
+      <View style={[styles.sheet, { height: sheetHeight }]}>
+        <View style={styles.grabber} />
+        <View style={styles.sheetHead}>
+          <Txt variant="title" numberOfLines={1}>
+            {currentLabel}
+          </Txt>
+          <Txt variant="meta" color={COLORS.muted} numberOfLines={1} style={{ marginTop: 2 }}>
+            {[step ? step.hint : 'المشوار خلص', shownInfo.points.length > 1 ? formatDistance(shownInfo.distanceM) : null]
+              .filter(Boolean)
+              .join(' • ')}
+          </Txt>
+        </View>
 
       <ScrollView
         ref={scrollRef}
@@ -724,16 +750,76 @@ export default function DriverTrip() {
               </Txt>
             )}
           </Pressable>
+          {customer?.phone ? (
+            <Pressable
+              onPress={() => placeCall(customer.phone, showDialog)}
+              style={({ pressed }) => [styles.secondaryBtn, pressed && { opacity: 0.85 }]}
+              accessibilityRole="button"
+              accessibilityLabel="كلم الراكب"
+            >
+              <Icon name="call" size={16} color={COLORS.ink} />
+              <Txt variant="bodyStrong" color={COLORS.ink}>
+                كلم الراكب
+              </Txt>
+            </Pressable>
+          ) : null}
           <Txt variant="caption" color={COLORS.faint} align="center" style={{ marginTop: SPACE.xs }}>
             {step.hint}
           </Txt>
         </View>
       ) : null}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  mapFill: { borderRadius: 0, borderWidth: 0 },
+  roundBtn: {
+    position: 'absolute',
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: COLORS.card,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  shieldBtn: { borderColor: COLORS.warnBorder },
+  grabber: {
+    alignSelf: 'center',
+    width: 44,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: COLORS.line,
+    marginBottom: SPACE.sm,
+  },
+  sheet: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: COLORS.bg,
+    borderTopWidth: 1,
+    borderColor: COLORS.line,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingTop: SPACE.sm,
+  },
+  sheetHead: { paddingHorizontal: SPACE.lg, paddingBottom: SPACE.xs, alignItems: 'flex-end' },
+  secondaryBtn: {
+    marginTop: SPACE.sm,
+    minHeight: 46,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    backgroundColor: COLORS.raised,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
   errandCard: { padding: SPACE.md, alignItems: 'flex-end', borderColor: COLORS.orange },
   errandAlertCard: { padding: SPACE.md, alignItems: 'flex-end', borderColor: COLORS.orange, borderWidth: 2 },
   supportLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 10 },
