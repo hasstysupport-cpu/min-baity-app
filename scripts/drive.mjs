@@ -3764,7 +3764,7 @@ function firstRunPass() {
 // the live drivers on it at every step. This pass photographs each step on a
 // 390-wide phone, including the two places the promise can break: a phone that
 // refuses location, and the one button that sends.
-function orderFlowPass() {
+function orderFlowPass(tag = 'of') {
   note('--- the order screen, step by step ---');
   const show = (name) => {
     const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
@@ -3794,19 +3794,19 @@ function orderFlowPass() {
   goHome();
   if (!tapText('اطلب', { label: 'order-open', optional: true })) deepLink('ride/new', 'order-flow');
   sleep(4000);
-  show('of01-step1-no-destination');
+  show(`${tag}01-step1-no-destination`);
 
   // pickup, the way he asked for it: name it or point at it
   if (tapText('تغيير', { label: 'order-open-pickup', optional: true })) {
     sleep(2500);
-    show('of02-pickup-sheet');
+    show(`${tag}02-pickup-sheet`);
     if (tapText('موقعي الحالي', { label: 'order-my-location', optional: true })) {
       const denied = denyPrompt();
       note(`order: the location prompt was answered with no: ${denied}`);
       sleep(1800);
       // The frame that matters is the sheet after the refusal: the error line,
       // and the other two ways to set the pickup still on it.
-      const afterDeny = show('of03-pickup-denied');
+      const afterDeny = show(`${tag}03-pickup-denied`);
       note(
         `order: after the refusal the sheet still offers search and map: ${afterDeny.some((t) => t.includes('اكتب مكان الاستلام'))}/${afterDeny.some((t) => t.includes('دوس على الخريطة'))}`,
       );
@@ -3823,13 +3823,13 @@ function orderFlowPass() {
         hideKeyboard();
         sleep(1200);
       }
-      show('of04-pickup-search');
+      show(`${tag}04-pickup-search`);
       const pick = uiNodes().find((n) => (n.text || '').includes('فوه'));
       if (pick) {
         adb(['shell', 'input', 'tap', String(pick.x), String(pick.y)]);
         sleep(2500);
       }
-      show('of05-pickup-set');
+      show(`${tag}05-pickup-set`);
     }
   } else note('order: the pickup row had no way in');
 
@@ -3840,7 +3840,7 @@ function orderFlowPass() {
       sleep(2000);
       adb(['shell', 'input', 'tap', '195', '300']);
       sleep(2500);
-      show('of06-pickup-from-map');
+      show(`${tag}06-pickup-from-map`);
     }
   }
 
@@ -3852,10 +3852,10 @@ function orderFlowPass() {
       sleep(3000);
     }
   }
-  show('of07-step1-ready');
+  show(`${tag}07-step1-ready`);
   if (tapText('التالي: الخدمة', { label: 'order-to-service', optional: true })) {
     sleep(3000);
-    show('of08-step2-service');
+    show(`${tag}08-step2-service`);
   }
   if (tapText('التالي: السعر', { label: 'order-to-price', optional: true })) {
     sleep(3000);
@@ -3868,17 +3868,31 @@ function orderFlowPass() {
       hideKeyboard();
       sleep(800);
     }
-    show('of09-step3-price');
+    show(`${tag}09-step3-price`);
   }
   if (tapText('راجع طلبك', { label: 'order-to-review', optional: true })) {
     sleep(3000);
-    show('of10-step4-review');
+    show(`${tag}10-step4-review`);
   }
   const sent = tapText('اطلب توك توك', { label: 'order-send', optional: true });
   sleep(6000);
-  const after = show('of11-sent');
+  const after = show(`${tag}11-sent`);
   note(`order: the send button was tapped: ${sent}; the ride screen is up: ${after.some((t) => t.includes('بندور'))}`);
   note('--- order flow done ---');
+}
+
+// The same order pass on the phone most riders hold: the permission refusal,
+// the pickup set three ways, the four steps and the send, all at 320x568.
+function orderFlowSmallPass() {
+  note('--- the whole order flow on a 320x568 phone ---');
+  adb(['shell', 'wm', 'size', '320x568'], { allowFail: true });
+  sleep(3000);
+  try {
+    orderFlowPass('sf');
+  } finally {
+    adb(['shell', 'wm', 'size', 'reset'], { allowFail: true });
+    sleep(1500);
+  }
 }
 
 // The same four steps on the phone most riders hold.
@@ -6200,6 +6214,8 @@ function main() {
       orderFlowPass();
     } else if (STAGE === 'ordersmall') {
       orderSmallPass();
+    } else if (STAGE === 'orderflowsmall') {
+      orderFlowSmallPass();
     } else if (STAGE === 'firsttime') {
       firstTimePass();
     } else if (STAGE === 'ratings') {
