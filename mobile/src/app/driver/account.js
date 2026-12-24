@@ -229,22 +229,12 @@ export default function DriverAccount() {
     );
   }
 
-  return (
-    <View style={styles.root}>
-      <View style={[styles.header, { paddingTop: insets.top + SPACE.sm }]}>
-        <Pressable onPress={() => router.back()} hitSlop={12}>
-          <Icon name="chevron-forward" size={22} color={COLORS.ink} />
-        </Pressable>
-        <Txt size={19} weight="bold" style={{ flex: 1, textAlign: 'right' }}>
-          حساب السواق
-        </Txt>
-      </View>
-
-      <ScrollView contentContainerStyle={{ padding: SPACE.lg, paddingBottom: SPACE.xxl + insets.bottom, gap: SPACE.md }}>
-        {error ? <ErrorNote message={error} onRetry={load} /> : null}
-
-        {/* 1. the two pictures the customer sees the moment he accepts */}
-        {provider?.id ? (
+  // Which card comes first follows what he needs: a driver still waiting on the
+  // admin needs to know where he stands before he looks at his own pictures, and
+  // an approved driver opening the app wants the two pictures and the way into
+  // his shift. Same two cards, the order his state asks for.
+  const photosCard = (
+    provider?.id ? (
           <View style={styles.card} testID="driver-public-photos">
             <Txt size={13} weight="semi">
               صورك والتوك توك
@@ -285,10 +275,11 @@ export default function DriverAccount() {
               ))}
             </View>
           </View>
-        ) : null}
+        ) : null
+  );
 
-        {/* 1. his state with the admin */}
-        <View style={[styles.stateCard, { borderColor: state.tone }]}>
+  const stateCard = (
+    <View style={[styles.stateCard, { borderColor: state.tone }]}>
           <View style={styles.stateTop}>
             <View style={[styles.stateIcon, { backgroundColor: COLORS.raised }]}>
               <Icon name={state.icon} size={20} color={state.tone} />
@@ -352,7 +343,24 @@ export default function DriverAccount() {
             </Pressable>
           ) : null}
         </View>
+  );
 
+  return (
+    <View style={styles.root}>
+      <View style={[styles.header, { paddingTop: insets.top + SPACE.sm }]}>
+        <Pressable onPress={() => router.back()} hitSlop={12}>
+          <Icon name="chevron-forward" size={22} color={COLORS.ink} />
+        </Pressable>
+        <Txt size={19} weight="bold" style={{ flex: 1, textAlign: 'right' }}>
+          حساب السواق
+        </Txt>
+      </View>
+
+      <ScrollView contentContainerStyle={{ padding: SPACE.lg, paddingBottom: SPACE.xxl + insets.bottom, gap: SPACE.md }}>
+        {error ? <ErrorNote message={error} onRetry={load} /> : null}
+
+        {provider.status === 'approved' ? photosCard : stateCard}
+        {provider.status === 'approved' ? stateCard : photosCard}
         {/* What the rider reads about him, and the one door back into the flow
             when something on it is wrong. The four rows are the same four
             answers he gave at sign-up, in the same order. */}
