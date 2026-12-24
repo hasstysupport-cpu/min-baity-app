@@ -6511,6 +6511,17 @@ function signupFlowPass({ small = false } = {}) {
   // the review, the terms, and the send
   if (waitForText('كل حاجة جاهزة', 12000)) {
     show(`${tag}9-review`);
+    // On a 320 phone the terms row sits below the fold and the button is pinned,
+    // so the walk scrolls the sheet before it looks for the checkbox. Tapping
+    // the button first only earns «لازم توافق على الشروط».
+    if (!target('أوافق على شروط')) {
+      const size = adb(['shell', 'wm', 'size'], { allowFail: true }).match(/(\d+)x(\d+)/);
+      const w = size ? Number(size[1]) : 390;
+      const h = size ? Number(size[2]) : 844;
+      adb(['shell', 'input', 'swipe', String(Math.round(w / 2)), String(Math.round(h * 0.75)), String(Math.round(w / 2)), String(Math.round(h * 0.3)), '300']);
+      sleep(1200);
+      note('scrolled the review to reach the terms');
+    }
     tapNode('أوافق على شروط');
     sleep(600);
     tapNode('ابعت بياناتك');
