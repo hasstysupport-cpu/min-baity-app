@@ -6418,47 +6418,87 @@ function signupFlowPass({ small = false } = {}) {
     tapNode('التالي: بياناتك');
   }
 
-  // 3. name and plate
-  if (!waitForText('اسمك ونمرتك', 12000)) note('the details step did not open');
-  typeInto(2, '4821%sد%sف');
-  show(`${tag}5-details`);
-  tapNode('التالي: نوع');
+  // 3. name and plate. adb's input text cannot send Arabic letters, so the
+  // plate is typed as its four digits and the note says so: the letters of a
+  // real plate are typed by a person on the phone's own keyboard.
+  if (waitForText('اسمك ونمرتك', 12000)) {
+    const fields = uiNodes().filter((node) => node.cls.includes('EditText'));
+    const plateField = fields[2];
+    if (plateField) {
+      adb(['shell', 'input', 'tap', String(plateField.x), String(plateField.y)]);
+      sleep(600);
+      adb(['shell', 'input', 'text', '4821']);
+      sleep(600);
+      hideKeyboard();
+      note('typed the plate digits 4821 (adb cannot send the Arabic letters)');
+    } else {
+      note(`no plate field on the details step (found ${fields.length})`);
+    }
+    show(`${tag}5-details`);
+    tapNode('التالي: نوع');
+  } else {
+    note('the details step did not open');
+    show(`${tag}5-details-missing`);
+  }
 
   // 4. the vehicle type
-  if (!waitForText('عربيتك إيه؟', 12000)) note('the type step did not open');
-  tapText('توك توك عربية', { label: 'choose-car' });
-  show(`${tag}6-type`);
-  tapNode('التالي: بطاقتك');
+  if (waitForText('عربيتك إيه؟', 12000)) {
+    tapNode('توك توك عربية');
+    show(`${tag}6-type`);
+    tapNode('التالي: بطاقتك');
+  } else {
+    note('the type step did not open');
+  }
 
   // 5. his ID card and his number
-  if (!waitForText('بطاقتك', 12000)) note('the id step did not open');
-  pushPhoto(`${tag}-id-green.png`, [30, 150, 80]);
-  if (tapText('اختار من المعرض', { label: 'pick-id' })) pickFirstPhoto();
-  typeInto(0, '29901011234567');
-  show(`${tag}7-id`);
-  tapNode('التالي: ورق العربية');
+  if (waitForText('بطاقتك', 12000)) {
+    pushPhoto(`${tag}-id-green.png`, [30, 150, 80]);
+    if (tapText('اختار من المعرض', { label: 'pick-id' })) pickFirstPhoto();
+    const idFields = uiNodes().filter((node) => node.cls.includes('EditText'));
+    if (idFields[0]) {
+      adb(['shell', 'input', 'tap', String(idFields[0].x), String(idFields[0].y)]);
+      sleep(600);
+      adb(['shell', 'input', 'text', '29901011234567']);
+      sleep(600);
+      hideKeyboard();
+      note('typed the synthetic national number');
+    } else {
+      note('no national number field on the id step');
+    }
+    show(`${tag}7-id`);
+    tapNode('التالي: ورق العربية');
+  } else {
+    note('the id step did not open');
+  }
 
   // 6. the papers
-  if (!waitForText('ورق العربية', 12000)) note('the papers step did not open');
-  pushPhoto(`${tag}-papers-yellow.png`, [220, 180, 40]);
-  if (tapText('اختار من المعرض', { label: 'pick-papers' })) pickFirstPhoto();
-  show(`${tag}8-papers`);
-  tapNode('التالي: راجع');
+  if (waitForText('ورق العربية', 12000)) {
+    pushPhoto(`${tag}-papers-yellow.png`, [220, 180, 40]);
+    if (tapText('اختار من المعرض', { label: 'pick-papers' })) pickFirstPhoto();
+    show(`${tag}8-papers`);
+    tapNode('التالي: راجع');
+  } else {
+    note('the papers step did not open');
+  }
 
   // the review, the terms, and the send
-  if (!waitForText('كل حاجة جاهزة', 12000)) note('the review did not open');
-  show(`${tag}9-review`);
-  tapText('أوافق على شروط', { label: 'terms' });
-  sleep(600);
-  tapNode('ابعت بياناتك');
-  const pending = waitForText('مستني التفعيل', 30000);
-  note(
-    pending
-      ? 'the send landed and the account is waiting for the admin'
-      : 'the pending state never showed after the send',
-  );
-  sleep(1500);
-  show(`${tag}10-pending`);
+  if (waitForText('كل حاجة جاهزة', 12000)) {
+    show(`${tag}9-review`);
+    tapNode('أوافق على شروط');
+    sleep(600);
+    tapNode('ابعت بياناتك');
+    const pending = waitForText('مستني التفعيل', 30000);
+    note(
+      pending
+        ? 'the send landed and the account is waiting for the admin'
+        : 'the pending state never showed after the send',
+    );
+    sleep(1500);
+    show(`${tag}10-pending`);
+  } else {
+    note('the review did not open, so nothing was sent');
+    show(`${tag}9-review-missing`);
+  }
 
   // his profile as an approved driver, then what the rider sees of him
   freshLogin(NEG_DRIVER_A, 'flash123', 'the approved driver');
