@@ -6525,6 +6525,15 @@ function signupFlowPass({ small = false } = {}) {
     tapNode('أوافق على شروط');
     sleep(600);
     tapNode('ابعت بياناتك');
+    // On a small phone the terms tap lands before the row is really on screen.
+    // The app answers with «لازم توافق على الشروط» and scrolls the row into
+    // view, so the walk takes that answer as its cue and ticks it there.
+    if (target('لازم توافق على الشروط')) {
+      note('the send asked for the terms and the app brought them into view');
+      tapNode('أوافق على شروط');
+      sleep(600);
+      tapNode('ابعت بياناتك');
+    }
     const pending = waitForText('مستني التفعيل', 30000);
     note(
       pending
