@@ -124,6 +124,9 @@ export default function DriverRegister() {
   });
   const [plateSeen, setPlateSeen] = useState(false);
   const [terms, setTerms] = useState(false);
+  // Set when he jumped back from the review to change one answer: the button
+  // then returns him to the review instead of walking the rest of the flow.
+  const [backToReview, setBackToReview] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -237,11 +240,21 @@ export default function DriverRegister() {
       return;
     }
     setError('');
+    if (backToReview) {
+      setBackToReview(false);
+      setStep(REVIEW);
+      return;
+    }
     setStep((value) => Math.min(value + 1, REVIEW));
   };
 
   const back = () => {
     setError('');
+    if (backToReview) {
+      setBackToReview(false);
+      setStep(REVIEW);
+      return;
+    }
     if (step > 0) setStep((value) => value - 1);
     else router.back();
   };
@@ -318,7 +331,7 @@ export default function DriverRegister() {
 
   const title = atReview ? 'كل حاجة جاهزة' : current.title;
   const sub = atReview ? 'شوف الصور والبيانات مرة، وبعدها ابعتهم للتأكيد.' : current.sub;
-  const cta = atReview ? 'ابعت بياناتك للتأكيد' : current.cta;
+  const cta = atReview ? 'ابعت بياناتك للتأكيد' : backToReview ? 'رجوع للمراجعة' : current.cta;
   const note = atReview
     ? 'الإدارة بتراجع الصور والنمرة، وبتوصلك رسالة أول ما تتفعّل.'
     : current.note;
@@ -350,10 +363,18 @@ export default function DriverRegister() {
         {atReview ? (
           <>
             <View style={styles.photoGrid}>
-              {REVIEW_PHOTOS.map((item) => {
+              {REVIEW_PHOTOS.map((item, index) => {
                 const slot = photos[item.key];
                 return (
-                  <View key={item.key} style={styles.photoTile}>
+                  <Pressable
+                    key={item.key}
+                    style={styles.photoTile}
+                    onPress={() => {
+                      setBackToReview(true);
+                      setStep(index);
+                    }}
+                    testID={`edit-photo-${item.key}`}
+                  >
                     {slot.uri ? (
                       <Image source={{ uri: slot.uri }} style={styles.photoTileImg} resizeMode="cover" />
                     ) : (
@@ -367,7 +388,7 @@ export default function DriverRegister() {
                     <Txt size={10.5} color={COLORS.muted} style={styles.photoTileLabel}>
                       {item.label}
                     </Txt>
-                  </View>
+                  </Pressable>
                 );
               })}
             </View>
@@ -379,7 +400,14 @@ export default function DriverRegister() {
                 { label: 'نوع العربية', value: VEHICLE_CHOICES.find((c) => c.id === vehicle)?.label || '', to: 3 },
               ].map((row, index) => (
                 <View key={row.label} style={[styles.row, index > 0 && styles.rowLine]}>
-                  <Pressable onPress={() => setStep(row.to)} hitSlop={10} testID={`edit-${row.label}`}>
+                  <Pressable
+                    onPress={() => {
+                      setBackToReview(true);
+                      setStep(row.to);
+                    }}
+                    hitSlop={10}
+                    testID={`edit-${row.label}`}
+                  >
                     <Txt size={13} weight="semi" color={COLORS.orange}>
                       عدّل
                     </Txt>
