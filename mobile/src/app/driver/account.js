@@ -24,7 +24,7 @@ import {
   signedDriverPhoto,
 } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { COLORS, RADIUS, SPACE } from '../../lib/constants';
+import { COLORS, RADIUS, SPACE, vehicleLabel } from '../../lib/constants';
 import { DEMO_DOCS_NOTE, DEMO_MODE, DEMO_PHOTO_NOTE } from '../../lib/demo';
 import { useDialog } from '../../components/DialogProvider';
 import { formatDate, formatTime, money } from '../../lib/format';
@@ -34,13 +34,8 @@ const DOC_LABEL = { id_card: 'بطاقتك', selfie: 'صورة السيلفي', 
 // when missing, so the screen says what is still owed.
 const REQUIRED_DOCS = ['id_card', 'selfie', 'vehicle', 'papers'];
 
-// The vehicle is stored by id; the screen speaks Arabic.
-const VEHICLE_LABEL = {
-  tuktuk: 'توك توك',
-  car: 'عربية',
-  motorcycle: 'موتوسيكل',
-  bicycle: 'عجلة',
-};
+// The vehicle is stored by id and named by the one list the sign-up reads, so
+// the choice he made at sign-up is spelled the same way on his own screen.
 
 // How his history reads: a finished ride, one he is on, one that fell through.
 const RIDE_STATE = {
@@ -327,7 +322,7 @@ export default function DriverAccount() {
           ) : null}
           <View style={styles.stateMeta}>
             <Txt size={11} color={COLORS.faint}>
-              {VEHICLE_LABEL[provider.vehicle_type] || provider.vehicle_type || '—'} · {provider.plate || 'من غير نمرة'}
+              {vehicleLabel(provider.vehicle_type)} · {provider.plate || 'من غير نمرة'}
             </Txt>
             {provider.submitted_at ? (
               <Txt size={11} color={COLORS.faint}>
@@ -371,7 +366,7 @@ export default function DriverAccount() {
           {[
             { label: 'الاسم', value: provider.full_name || provider.name || '—' },
             { label: 'نمرة التوك توك', value: provider.plate || 'من غير نمرة' },
-            { label: 'نوع العربية', value: VEHICLE_LABEL[provider.vehicle_type] || provider.vehicle_type || '—' },
+            { label: 'نوع العربية', value: vehicleLabel(provider.vehicle_type) },
             { label: 'الرقم اللي الراكب بيشوفه', value: provider.phone || '—', ltr: true },
           ].map((row, index) => (
             <View key={row.label} style={[styles.dataRow, index > 0 && styles.dataRowLine]}>
