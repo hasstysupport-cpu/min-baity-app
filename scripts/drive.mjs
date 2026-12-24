@@ -6378,7 +6378,7 @@ function signupFlowPass({ small = false } = {}) {
   pushPhoto(`${tag}-face-blue.png`, [40, 90, 200]);
   if (tapText('اختار من المعرض', { label: 'pick-selfie' })) pickFirstPhoto();
   show(`${tag}2-face-taken`);
-  tapText('التالي: صورة التوك توك', { label: 'next-selfie' });
+  tapText('التالي: صورة التوك', { label: 'next-selfie' });
 
   // 2. the tuk-tuk, and his own word that the plate can be read
   if (!waitForText('صورة التوك توك', 12000)) note('the tuk-tuk step did not open');
@@ -6393,7 +6393,7 @@ function signupFlowPass({ small = false } = {}) {
   if (!waitForText('اسمك ونمرتك', 12000)) note('the details step did not open');
   typeInto(2, '4821%sد%sف');
   show(`${tag}5-details`);
-  tapText('التالي: نوع العربية', { label: 'next-details' });
+  tapText('التالي: نوع', { label: 'next-details' });
 
   // 4. the vehicle type
   if (!waitForText('عربيتك إيه؟', 12000)) note('the type step did not open');
@@ -6414,14 +6414,14 @@ function signupFlowPass({ small = false } = {}) {
   pushPhoto(`${tag}-papers-yellow.png`, [220, 180, 40]);
   if (tapText('اختار من المعرض', { label: 'pick-papers' })) pickFirstPhoto();
   show(`${tag}8-papers`);
-  tapText('التالي: راجع بياناتك', { label: 'next-papers' });
+  tapText('التالي: راجع', { label: 'next-papers' });
 
   // the review, the terms, and the send
   if (!waitForText('كل حاجة جاهزة', 12000)) note('the review did not open');
   show(`${tag}9-review`);
   tapText('أوافق على شروط', { label: 'terms' });
   sleep(600);
-  tapText('ابعت بياناتك للتأكيد', { label: 'submit' });
+  tapText('ابعت بياناتك', { label: 'submit' });
   const pending = waitForText('مستني التفعيل', 30000);
   note(
     pending
