@@ -133,7 +133,14 @@ export default function DriverRegister() {
   // Editing: his row and his four pictures are already there, so the flow opens
   // filled in and only what he changes is uploaded again.
   useEffect(() => {
-    if (!editing || !user?.id) return;
+    if (!editing) return;
+    // A spinner with no way off it is a dead end: if there is no session yet,
+    // say so and let him leave instead of waiting on a screen that never fills.
+    if (!user?.id) {
+      setError('محتاجين تسجل دخول علشان تعدّل بياناتك');
+      setLoading(false);
+      return;
+    }
     let alive = true;
     (async () => {
       try {
@@ -323,8 +330,16 @@ export default function DriverRegister() {
 
   if (loading) {
     return (
-      <View style={[styles.root, { alignItems: 'center', justifyContent: 'center' }]}>
-        <ActivityIndicator color={COLORS.orange} />
+      <View style={styles.root}>
+        <View style={[styles.header, { paddingTop: insets.top + SPACE.sm }]}>
+          <Pressable onPress={() => router.back()} hitSlop={12} accessibilityLabel="رجوع">
+            <Icon name="chevron-forward" size={22} color={COLORS.ink} />
+          </Pressable>
+        </View>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: SPACE.md }}>
+          <ActivityIndicator color={COLORS.orange} />
+          {error ? <ErrorNote message={error} /> : null}
+        </View>
       </View>
     );
   }
