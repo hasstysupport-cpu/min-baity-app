@@ -53,7 +53,7 @@ const RIDE_STATE = {
 };
 
 const STATE = {
-  pending: { title: 'طلبك تحت المراجعة', hint: 'أول ما الإدارة تعتمده هتقدر تفتح وضع السواق وتستلم مشاوير', tone: COLORS.warn, icon: 'time-outline' },
+  pending: { title: 'مستني التفعيل', hint: 'هتوصلك رسالة، وبعدها تفتح الاستقبال وتستلم طلبات', tone: COLORS.warn, icon: 'time-outline' },
   approved: { title: 'حسابك متفعّل', hint: 'تقدر تفتح وضع السواق وتستلم مشاوير دلوقتي', tone: COLORS.ok, icon: 'shield-checkmark' },
   rejected: { title: 'محتاجين صور أو بيانات تانية', hint: 'شوف تحت الصورة اللي اترجعت وارفعها تاني', tone: COLORS.danger, icon: 'warning-outline' },
 };
@@ -243,6 +243,50 @@ export default function DriverAccount() {
       <ScrollView contentContainerStyle={{ padding: SPACE.lg, paddingBottom: SPACE.xxl + insets.bottom, gap: SPACE.md }}>
         {error ? <ErrorNote message={error} onRetry={load} /> : null}
 
+        {/* 1. the two pictures the customer sees the moment he accepts */}
+        {provider?.id ? (
+          <View style={styles.card} testID="driver-public-photos">
+            <Txt size={13} weight="semi">
+              صورك والتوك توك
+            </Txt>
+            <Txt size={11} color={COLORS.muted} style={{ marginTop: 2, lineHeight: 18 }}>
+              دي اللي الراكب بيشوفها أول ما تقبل مشوارك، مع اسمك ونمرتك ورقمك
+            </Txt>
+            <View style={styles.publicRow}>
+              {[
+                { kind: 'photo', label: 'صورتك', uri: publicPhotos.photo, icon: 'person-outline' },
+                { kind: 'tuktuk', label: 'صورة التوك توك', uri: publicPhotos.tuktuk, icon: 'car-sport-outline' },
+              ].map((item) => (
+                <View key={item.kind} style={styles.publicTile} testID={`public-${item.kind}`}>
+                  {item.uri ? (
+                    <Image source={{ uri: item.uri }} style={styles.publicImg} />
+                  ) : (
+                    <View style={[styles.publicImg, styles.publicEmpty]}>
+                      <Icon name={item.icon} size={22} color={COLORS.faint} />
+                    </View>
+                  )}
+                  <Txt size={11} color={COLORS.muted} style={{ marginTop: 6 }}>
+                    {item.label}
+                  </Txt>
+                  <Pressable
+                    onPress={() => changePublicPhoto(item.kind)}
+                    style={styles.publicBtn}
+                    testID={`change-${item.kind}`}
+                  >
+                    {busyKind === item.kind ? (
+                      <ActivityIndicator size="small" color={COLORS.orange} />
+                    ) : (
+                      <Txt size={11} weight="semi" color={COLORS.orange}>
+                        {item.uri ? 'تغيير' : 'ارفع صورة'}
+                      </Txt>
+                    )}
+                  </Pressable>
+                </View>
+              ))}
+            </View>
+          </View>
+        ) : null}
+
         {/* 1. his state with the admin */}
         <View style={[styles.stateCard, { borderColor: state.tone }]}>
           <View style={styles.stateTop}>
@@ -309,6 +353,62 @@ export default function DriverAccount() {
           ) : null}
         </View>
 
+        {/* What the rider reads about him, and the one door back into the flow
+            when something on it is wrong. The four rows are the same four
+            answers he gave at sign-up, in the same order. */}
+        <View style={styles.card} testID="driver-profile-data">
+          <Txt size={13} weight="semi">
+            بياناتك
+          </Txt>
+          {[
+            { label: 'الاسم', value: provider.full_name || provider.name || '—' },
+            { label: 'نمرة التوك توك', value: provider.plate || 'من غير نمرة' },
+            { label: 'نوع العربية', value: VEHICLE_LABEL[provider.vehicle_type] || provider.vehicle_type || '—' },
+            { label: 'الرقم اللي الراكب بيشوفه', value: provider.phone || '—', ltr: true },
+          ].map((row, index) => (
+            <View key={row.label} style={[styles.dataRow, index > 0 && styles.dataRowLine]}>
+              <Pressable
+                onPress={() => router.push('/driver/register?edit=1')}
+                hitSlop={10}
+                testID={`edit-${index}`}
+              >
+                <Txt size={13} weight="semi" color={COLORS.orange}>
+                  عدّل
+                </Txt>
+              </Pressable>
+              <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                <Txt size={11} color={COLORS.muted}>
+                  {row.label}
+                </Txt>
+                <Txt
+                  size={15}
+                  weight="semi"
+                  style={{ marginTop: 2, writingDirection: row.ltr ? 'ltr' : 'rtl' }}
+                >
+                  {row.value}
+                </Txt>
+              </View>
+            </View>
+          ))}
+          {/* The state card above already says whether he is live, so this card
+              carries only the answers themselves and one way back in while he
+              is still waiting. */}
+          {provider.status !== 'approved' ? (
+            <Pressable
+              onPress={() => router.push('/driver/register?edit=1')}
+              style={[styles.primary, { marginTop: SPACE.md, backgroundColor: COLORS.raised, borderWidth: 1, borderColor: COLORS.line }]}
+              testID="edit-my-data"
+            >
+              <Txt size={14} weight="bold" color={COLORS.ink}>
+                عدّل بياناتك
+              </Txt>
+            </Pressable>
+          ) : null}
+          <Txt size={10.5} color={COLORS.faint} style={{ marginTop: SPACE.sm, lineHeight: 16 }}>
+            تغيير صورتك أو نمرتك بيرجعها للمراجعة تاني.
+          </Txt>
+        </View>
+
         {/* 2. the money, which is why he opens the app */}
         <View style={styles.card}>
           <Txt size={13} weight="semi" style={{ marginBottom: SPACE.sm }}>
@@ -334,50 +434,6 @@ export default function DriverAccount() {
             </View>
           </View>
         </View>
-
-        {/* 2b. the two pictures the customer sees when the ride is accepted */}
-        {provider?.id ? (
-          <View style={styles.card} testID="driver-public-photos">
-            <Txt size={13} weight="semi">
-              الصور اللي الراكب بيشوفها
-            </Txt>
-            <Txt size={11} color={COLORS.muted} style={{ marginTop: 2, lineHeight: 18 }}>
-              أول ما تقبل مشوار، الراكب بيشوف صورتك وصورة التوك توك مع اسمك ورقمك
-            </Txt>
-            <View style={styles.publicRow}>
-              {[
-                { kind: 'photo', label: 'صورتك', uri: publicPhotos.photo, icon: 'person-outline' },
-                { kind: 'tuktuk', label: 'صورة التوك توك', uri: publicPhotos.tuktuk, icon: 'car-sport-outline' },
-              ].map((item) => (
-                <View key={item.kind} style={styles.publicTile} testID={`public-${item.kind}`}>
-                  {item.uri ? (
-                    <Image source={{ uri: item.uri }} style={styles.publicImg} />
-                  ) : (
-                    <View style={[styles.publicImg, styles.publicEmpty]}>
-                      <Icon name={item.icon} size={22} color={COLORS.faint} />
-                    </View>
-                  )}
-                  <Txt size={11} color={COLORS.muted} style={{ marginTop: 6 }}>
-                    {item.label}
-                  </Txt>
-                  <Pressable
-                    onPress={() => changePublicPhoto(item.kind)}
-                    style={styles.publicBtn}
-                    testID={`change-${item.kind}`}
-                  >
-                    {busyKind === item.kind ? (
-                      <ActivityIndicator size="small" color={COLORS.orange} />
-                    ) : (
-                      <Txt size={11} weight="semi" color={COLORS.orange}>
-                        {item.uri ? 'تغيير' : 'ارفع صورة'}
-                      </Txt>
-                    )}
-                  </Pressable>
-                </View>
-              ))}
-            </View>
-          </View>
-        ) : null}
 
         {/* 3. the documents, each with its own state.
             The four papers the office asks for are always listed, each on its
@@ -554,6 +610,9 @@ const styles = StyleSheet.create({
     padding: SPACE.md,
   },
   cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: SPACE.sm },
+  dataRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: SPACE.md },
+  dataRowLine: { borderTopWidth: 1, borderTopColor: COLORS.line },
+  dataOk: { flexDirection: 'row', alignItems: 'center', marginTop: SPACE.sm },
   stateCard: {
     backgroundColor: COLORS.card,
     borderWidth: 1,

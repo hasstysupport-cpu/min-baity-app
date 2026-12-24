@@ -1,6 +1,14 @@
 name: android
 on:
   workflow_dispatch:
+    inputs:
+      # The trial build for testers is the default. '0' builds the same commit
+      # with the trial switches off, which is the only way a walk can prove a
+      # photo upload: the trial build never stores one.
+      demo_mode:
+        description: "1 = trial build (no uploads, no real calls), 0 = real build"
+        required: false
+        default: "1"
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -15,7 +23,7 @@ jobs:
       # the person who sent them, and place real phone calls from seeded numbers
       # (one of them 123, Egypt's police emergency line). A real build drops this
       # line and both work.
-      EXPO_PUBLIC_DEMO_MODE: '1'
+      EXPO_PUBLIC_DEMO_MODE: ${{ inputs.demo_mode || '1' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

@@ -1010,7 +1010,12 @@ export default function RideScreen() {
           ) : null}
 
           {ride.driver_id ? (
-            <View style={[styles.card, styles.vehicleCard]}>
+            <View style={[styles.card, styles.vehicleCard]} testID="coming-vehicle">
+              {/* The picture he took at sign-up, labelled with what it is: the
+                  rider is looking for this exact vehicle at the kerb. */}
+              <Txt variant="caption" color={COLORS.muted} style={styles.vehicleLabel}>
+                العربية اللي جاية
+              </Txt>
               <Image
                 source={
                   ride.providers?.vehiclePhotoUrl
@@ -1369,6 +1374,7 @@ const styles = StyleSheet.create({
   },
   captainPhoto: { width: 46, height: 46, borderRadius: RADIUS.pill, backgroundColor: COLORS.surfaceRaised },
   vehicleCard: { padding: SPACE.sm, alignItems: 'flex-end' },
+  vehicleLabel: { alignSelf: 'flex-end', marginBottom: SPACE.xs },
   vehiclePhoto: { width: '100%', height: 132, borderRadius: RADIUS.md, backgroundColor: COLORS.surfaceRaised },
   root: { flex: 1, backgroundColor: COLORS.bg },
   center: { alignItems: 'center', justifyContent: 'center' },

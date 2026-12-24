@@ -844,6 +844,83 @@ export async function submitDriverApplication({
   return providerId;
 }
 
+// His own application, changed from his profile: the plate, the type, his name,
+// or a picture he decided to replace. Only what he actually changed is uploaded
+// again, so an edit costs one picture at most, and the account goes back to the
+// admin queue because whatever he changed is something the admin approved.
+export async function updateDriverApplication({
+  userId,
+  providerId,
+  fullName,
+  phone,
+  vehicle,
+  plate,
+  idNumber,
+  selfieUri,
+  vehicleUri,
+  idCardUri,
+  papersUri,
+}) {
+  if (!userId) throw new Error('لازم تسجل دخول الأول');
+  if (!providerId) throw new Error('لسه مفيش ملف سواق، ابعت الطلب الأول');
+  const now = new Date().toISOString();
+
+  const slots = [
+    { kind: 'selfie', uri: selfieUri, column: 'p_selfie_path' },
+    { kind: 'vehicle', uri: vehicleUri, column: 'p_vehicle_photo_path' },
+    { kind: 'id_card', uri: idCardUri, column: 'p_id_card_path' },
+    { kind: 'papers', uri: papersUri, column: 'p_vehicle_papers_path' },
+  ];
+
+  const params = {
+    p_provider_id: providerId,
+    p_id_number: String(idNumber || '').trim() || null,
+    p_selfie_path: null,
+    p_vehicle_photo_path: null,
+    p_id_card_path: null,
+    p_vehicle_papers_path: null,
+  };
+
+  for (const slot of slots) {
+    if (!slot.uri) continue;
+    const path = await uploadIdentityPhoto(userId, slot.uri, slot.kind.replace('_', '-'));
+    const { error: docError } = await supabase
+      .from('driver_documents')
+      .update({ path, status: 'pending', reject_reason: null, uploaded_at: now, reviewed_at: null })
+      .eq('provider_id', providerId)
+      .eq('kind', slot.kind);
+    if (docError) throw new Error(docError.message);
+    params[slot.column] = path;
+  }
+
+  // The two the customer looks at are the same shots in the public bucket. They
+  // are not part of the admin's call: that one only takes the four papers.
+  const publicPhotoPath = selfieUri ? await uploadPublicPhoto(userId, selfieUri, 'photo') : null;
+  const publicVehiclePath = vehicleUri ? await uploadPublicPhoto(userId, vehicleUri, 'tuktuk') : null;
+
+  const { error: submitError } = await supabase.rpc('driver_submit_documents', params);
+  if (submitError) throw new Error(submitError.message);
+
+  const row = {
+    name: fullName,
+    full_name: fullName,
+    phone: phone || null,
+    vehicle_type: vehicle,
+    plate: plate || null,
+    status: 'pending',
+    reject_reason: null,
+    submitted_at: now,
+    is_open: false,
+  };
+  if (publicPhotoPath) row.photo_path = publicPhotoPath;
+  if (publicVehiclePath) row.vehicle_photo_path = publicVehiclePath;
+
+  const { error: providerError } = await supabase.from('providers').update(row).eq('id', providerId);
+  if (providerError) throw new Error(providerError.message);
+
+  return true;
+}
+
 // One picture replaced, on its own: the other two stay exactly as they were.
 export async function reuploadDriverDocument({ userId, providerId, kind, uri }) {
   const now = new Date().toISOString();
