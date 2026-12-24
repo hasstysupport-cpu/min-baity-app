@@ -763,6 +763,7 @@ function pushPhoto(file, colour) {
       '-d', `file:///sdcard/Pictures/${file}`],
     { allowFail: true },
   );
+  sleep(2500);
   note(`pushed ${file} to the gallery`);
 }
 
@@ -6376,7 +6377,7 @@ function signupFlowPass({ small = false } = {}) {
 
   // 1. his face
   pushPhoto(`${tag}-face-blue.png`, [40, 90, 200]);
-  if (tapText('اختار من المعرض', { label: 'pick-selfie' })) pickFirstPhoto();
+  pickWithRetry('اختار من المعرض');
   show(`${tag}2-face-taken`);
   tapText('التالي: صورة التوك', { label: 'next-selfie' });
 
@@ -6395,6 +6396,29 @@ function signupFlowPass({ small = false } = {}) {
     sleep(1800);
     return true;
   };
+  // The system photo picker sometimes opens with its own gate on a fresh
+  // emulator ("This app can only access the photos you select") and no tiles at
+  // all, which on the 320 walk is where the flow stopped. Close it, ask the
+  // scanner again, and reopen: three tries before the walk says it failed.
+  const pickWithRetry = (label) => {
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+      if (!tapText(label, { label: `open-picker-${attempt}` })) return false;
+      sleep(2600);
+      if (pickFirstPhoto()) return true;
+      note(`the picker showed nothing to pick (attempt ${attempt})`);
+      tapExact('Cancel', { label: 'picker-cancel', optional: true });
+      tapText('إلغاء', { label: 'picker-cancel-ar', optional: true });
+      sleep(1500);
+      adb(
+        ['shell', 'am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE',
+          '-d', 'file:///sdcard/Pictures'],
+        { allowFail: true },
+      );
+      sleep(2500);
+    }
+    return false;
+  };
+
   const confirmPlate = () => {
     const chip = target('أنا متأكد النمرة باينة');
     if (!chip) {
@@ -6408,7 +6432,7 @@ function signupFlowPass({ small = false } = {}) {
   if (!waitForText('صورة التوك توك', 12000)) note('the tuk-tuk step did not open');
   show(`${tag}3-tuktuk-empty`);
   pushPhoto(`${tag}-tuktuk-red.png`, [190, 40, 40]);
-  if (tapText('اختار من المعرض', { label: 'pick-vehicle' })) pickFirstPhoto();
+  pickWithRetry('اختار من المعرض');
   confirmPlate();
   show(`${tag}4-tuktuk-confirmed`);
   tapNode('التالي: بياناتك');
@@ -6453,7 +6477,7 @@ function signupFlowPass({ small = false } = {}) {
   // 5. his ID card and his number
   if (waitForText('بطاقتك', 12000)) {
     pushPhoto(`${tag}-id-green.png`, [30, 150, 80]);
-    if (tapText('اختار من المعرض', { label: 'pick-id' })) pickFirstPhoto();
+    pickWithRetry('اختار من المعرض');
     const idFields = uiNodes().filter((node) => node.cls.includes('EditText'));
     if (idFields[0]) {
       adb(['shell', 'input', 'tap', String(idFields[0].x), String(idFields[0].y)]);
@@ -6474,7 +6498,7 @@ function signupFlowPass({ small = false } = {}) {
   // 6. the papers
   if (waitForText('ورق العربية', 12000)) {
     pushPhoto(`${tag}-papers-yellow.png`, [220, 180, 40]);
-    if (tapText('اختار من المعرض', { label: 'pick-papers' })) pickFirstPhoto();
+    pickWithRetry('اختار من المعرض');
     show(`${tag}8-papers`);
     tapNode('التالي: راجع');
   } else {
