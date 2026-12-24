@@ -180,16 +180,28 @@ export default function DriverRegister() {
       );
       return;
     }
-    const result =
-      from === 'camera'
-        ? await ImagePicker.launchCameraAsync({
-            mediaTypes: ImagePicker.MediaTypeOptions.Images,
-            quality: 0.6,
-          })
-        : await ImagePicker.launchImageLibraryAsync({
-            mediaTypes: ImagePicker.MediaTypeOptions.Images,
-            quality: 0.6,
-          });
+    let result;
+    try {
+      result =
+        from === 'camera'
+          ? await ImagePicker.launchCameraAsync({
+              mediaTypes: ImagePicker.MediaTypeOptions.Images,
+              quality: 0.6,
+            })
+          : await ImagePicker.launchImageLibraryAsync({
+              mediaTypes: ImagePicker.MediaTypeOptions.Images,
+              quality: 0.6,
+            });
+    } catch {
+      // A phone with no camera, or one the system refuses to hand over: say so
+      // on the screen instead of leaving him on a button that does nothing.
+      setError(
+        from === 'camera'
+          ? 'الكاميرا مش متاحة على الجهاز ده، اختار صورة من المعرض'
+          : 'مش عارفين نفتح المعرض، جرّب تاني',
+      );
+      return;
+    }
     if (result.canceled || !result.assets?.[0]?.uri) return;
     const uri = result.assets[0].uri;
     setPhotos((rows) => ({ ...rows, [key]: { uri, saved: false } }));
