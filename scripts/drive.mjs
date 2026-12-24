@@ -6327,6 +6327,171 @@ function fixturePass() {
   note(`driver raster map after a device fix with course 180: ${overlayLine() || 'no overlay line'}`);
 }
 
+// The driver's own sign-up: six questions, one per screen, then the review and
+// the send. The account is made fresh through the API each run so the flow
+// always starts empty and never inherits an application from an earlier walk.
+function createDriverAccount(phone, fullName) {
+  const out = rest('/auth/v1/signup', {
+    method: 'POST',
+    body: { email: `${phone}@minbaity.app`, password: 'flash123', data: { phone, full_name: fullName } },
+  });
+  const ok = out && (out.access_token || out.user || out.id);
+  note(
+    ok
+      ? `created the driver account ${phone}`
+      : `could not create ${phone}: ${typeof out === 'object' ? JSON.stringify(out).slice(0, 140) : out}`,
+  );
+  return ok;
+}
+
+function signupFlowPass({ small = false } = {}) {
+  const tag = small ? 'sus' : 'su';
+  note(`--- driver sign-up${small ? ' on a 320 phone' : ''}: six screens, the review, the send ---`);
+  const show = (name) => {
+    const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
+    shot(name);
+    note(`${name}: ${texts.slice(0, 12).join(' | ') || 'no text nodes'}`);
+    if (!alive()) note(`${name}: APP PROCESS GONE`);
+    return texts;
+  };
+
+  if (small) {
+    adb(['shell', 'wm', 'size', '320x568']);
+    sleep(1500);
+    note('screen set to 320x568');
+  }
+
+  const phone = `010${String(Date.now()).slice(-8)}`;
+  const name = 'فتحي محمود علي';
+  createDriverAccount(phone, name);
+  freshLogin(phone, 'flash123', `the new driver ${phone}`);
+  deepLink('driver/register', 'signup-start');
+  if (!waitForText('صورة لوشك', 20000)) {
+    note('the first sign-up screen never appeared');
+    show(`${tag}0-missing`);
+    if (small) adb(['shell', 'wm', 'size', 'reset'], { allowFail: true });
+    return;
+  }
+  show(`${tag}1-face-empty`);
+
+  // 1. his face
+  pushPhoto(`${tag}-face-blue.png`, [40, 90, 200]);
+  if (tapText('اختار من المعرض', { label: 'pick-selfie' })) pickFirstPhoto();
+  show(`${tag}2-face-taken`);
+  tapText('التالي: صورة التوك توك', { label: 'next-selfie' });
+
+  // 2. the tuk-tuk, and his own word that the plate can be read
+  if (!waitForText('صورة التوك توك', 12000)) note('the tuk-tuk step did not open');
+  show(`${tag}3-tuktuk-empty`);
+  pushPhoto(`${tag}-tuktuk-red.png`, [190, 40, 40]);
+  if (tapText('اختار من المعرض', { label: 'pick-vehicle' })) pickFirstPhoto();
+  tapText('أنا متأكد النمرة باينة', { label: 'plate-seen' });
+  show(`${tag}4-tuktuk-confirmed`);
+  tapText('التالي: بياناتك', { label: 'next-vehicle' });
+
+  // 3. name and plate
+  if (!waitForText('اسمك ونمرتك', 12000)) note('the details step did not open');
+  typeInto(2, '4821%sد%sف');
+  show(`${tag}5-details`);
+  tapText('التالي: نوع العربية', { label: 'next-details' });
+
+  // 4. the vehicle type
+  if (!waitForText('عربيتك إيه؟', 12000)) note('the type step did not open');
+  tapText('توك توك عربية', { label: 'choose-car' });
+  show(`${tag}6-type`);
+  tapText('التالي: بطاقتك', { label: 'next-type' });
+
+  // 5. his ID card and his number
+  if (!waitForText('بطاقتك', 12000)) note('the id step did not open');
+  pushPhoto(`${tag}-id-green.png`, [30, 150, 80]);
+  if (tapText('اختار من المعرض', { label: 'pick-id' })) pickFirstPhoto();
+  typeInto(0, '29901011234567');
+  show(`${tag}7-id`);
+  tapText('التالي: ورق العربية', { label: 'next-id' });
+
+  // 6. the papers
+  if (!waitForText('ورق العربية', 12000)) note('the papers step did not open');
+  pushPhoto(`${tag}-papers-yellow.png`, [220, 180, 40]);
+  if (tapText('اختار من المعرض', { label: 'pick-papers' })) pickFirstPhoto();
+  show(`${tag}8-papers`);
+  tapText('التالي: راجع بياناتك', { label: 'next-papers' });
+
+  // the review, the terms, and the send
+  if (!waitForText('كل حاجة جاهزة', 12000)) note('the review did not open');
+  show(`${tag}9-review`);
+  tapText('أوافق على شروط', { label: 'terms' });
+  sleep(600);
+  tapText('ابعت بياناتك للتأكيد', { label: 'submit' });
+  const pending = waitForText('مستني التفعيل', 30000);
+  note(
+    pending
+      ? 'the send landed and the account is waiting for the admin'
+      : 'the pending state never showed after the send',
+  );
+  sleep(1500);
+  show(`${tag}10-pending`);
+
+  // his profile as an approved driver, then what the rider sees of him
+  freshLogin(NEG_DRIVER_A, 'flash123', 'the approved driver');
+  deepLink('driver/account', 'approved-account');
+  sleep(3500);
+  show(`${tag}11-profile`);
+  if (!small) riderSeesDriverPass(`${tag}12`, show);
+
+  if (small) {
+    adb(['shell', 'wm', 'size', 'reset'], { allowFail: true });
+    note('screen size reset');
+  }
+}
+
+// What the rider sees once he accepts: the same photo, name, plate and number
+// the driver gave at sign-up. The ride is one already on his account, put back
+// to accepted with the driver already on it, so no request is ever broadcast to
+// a driver who might be real.
+function riderSeesDriverPass(tag, show) {
+  note('--- what the rider sees of him after he accepts ---');
+  if (!SB_URL || !SB_KEY) {
+    note('no Supabase credentials in this job');
+    return;
+  }
+  const rider = apiSignIn(NEG_CUSTOMER);
+  const driver = apiSignIn(NEG_DRIVER_A);
+  if (!rider || !driver) {
+    note('could not sign in through the API');
+    return;
+  }
+  const providers = rest(`/rest/v1/providers?select=id&phone=eq.${NEG_DRIVER_A}`, { token: rider.token });
+  const providerId = Array.isArray(providers) && providers[0] ? providers[0].id : null;
+  if (!providerId) {
+    note('no provider row for the driver');
+    return;
+  }
+  const rides = rest(
+    `/rest/v1/rides?select=id,status&customer_id=eq.${rider.userId}&driver_id=eq.${providerId}&order=created_at.desc&limit=1`,
+    { token: rider.token },
+  );
+  const rideId = Array.isArray(rides) && rides[0] ? rides[0].id : null;
+  if (!rideId) {
+    note('no ride between this rider and this driver to show');
+    return;
+  }
+  const patched = rest(`/rest/v1/rides?id=eq.${rideId}`, {
+    method: 'PATCH',
+    token: driver.token,
+    body: { status: 'accepted' },
+    prefer: 'return=representation',
+  });
+  note(
+    Array.isArray(patched) && patched[0]
+      ? `ride ${rideId} put back to accepted, driver already on it`
+      : `could not put ride ${rideId} back to accepted: ${JSON.stringify(patched).slice(0, 140)}`,
+  );
+  freshLogin(NEG_CUSTOMER, 'flash123', 'the rider');
+  deepLink(`ride/${rideId}`, 'rider-sees-driver');
+  sleep(4000);
+  show(tag);
+}
+
 function main() {
   const apk = execFileSync(
     'bash',
@@ -6411,6 +6576,10 @@ function main() {
       negotiatePass();
     } else if (STAGE === 'driveraccept') {
       driverAcceptPass();
+    } else if (STAGE === 'signupflow') {
+      signupFlowPass();
+    } else if (STAGE === 'signupflowsmall') {
+      signupFlowPass({ small: true });
     } else if (STAGE === 'drivercards') {
       driverCardsPass();
     } else if (STAGE === 'drivercardssmall') {
