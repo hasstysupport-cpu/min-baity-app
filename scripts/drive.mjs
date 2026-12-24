@@ -6492,6 +6492,53 @@ function riderSeesDriverPass(tag, show) {
   show(tag);
 }
 
+
+// His own application reopened from the profile: every answer already filled in
+// and every picture already on file. Nothing is sent here, because the send is
+// what would put an approved driver back in the queue, and this walk must leave
+// the accounts exactly as it found them.
+function editFlowPass() {
+  note('--- editing his application: filled in, pictures on file, nothing sent ---');
+  const show = (name) => {
+    const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
+    shot(name);
+    note(`${name}: ${texts.slice(0, 12).join(' | ') || 'no text nodes'}`);
+    if (!alive()) note(`${name}: APP PROCESS GONE`);
+    return texts;
+  };
+  freshLogin(NEG_DRIVER_A, 'flash123', 'the approved driver');
+  deepLink('driver/account', 'account-before-edit');
+  sleep(3000);
+  show('ed1-account');
+  deepLink('driver/register?edit=1', 'edit-flow');
+  if (!waitForText('صورة لوشك', 20000)) {
+    note('the edit flow never opened');
+    show('ed0-missing');
+    return;
+  }
+  show('ed2-face-on-file');
+  tapText('التالي: صورة التوك', { label: 'next-selfie' });
+  if (!waitForText('صورة التوك توك', 12000)) note('the tuk-tuk step did not open in edit');
+  show('ed3-tuktuk-on-file');
+  tapText('التالي: بياناتك', { label: 'next-vehicle' });
+  if (!waitForText('اسمك ونمرتك', 12000)) note('the details step did not open in edit');
+  show('ed4-details-filled');
+  tapText('التالي: نوع', { label: 'next-details' });
+  if (!waitForText('عربيتك إيه؟', 12000)) note('the type step did not open in edit');
+  show('ed5-type-filled');
+  tapText('التالي: بطاقتك', { label: 'next-type' });
+  if (!waitForText('بطاقتك', 12000)) note('the id step did not open in edit');
+  show('ed6-id-on-file');
+  tapText('التالي: ورق', { label: 'next-id' });
+  if (!waitForText('ورق العربية', 12000)) note('the papers step did not open in edit');
+  show('ed7-papers-on-file');
+  tapText('التالي: راجع', { label: 'next-papers' });
+  if (!waitForText('كل حاجة جاهزة', 12000)) note('the review did not open in edit');
+  show('ed8-review');
+  note('the edit flow stops here on purpose: sending would put an approved driver back in the queue');
+  back();
+}
+
 function main() {
   const apk = execFileSync(
     'bash',
@@ -6576,6 +6623,8 @@ function main() {
       negotiatePass();
     } else if (STAGE === 'driveraccept') {
       driverAcceptPass();
+    } else if (STAGE === 'editflow') {
+      editFlowPass();
     } else if (STAGE === 'signupflow') {
       signupFlowPass();
     } else if (STAGE === 'signupflowsmall') {
