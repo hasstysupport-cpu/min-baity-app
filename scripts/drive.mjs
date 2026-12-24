@@ -6380,26 +6380,55 @@ function signupFlowPass({ small = false } = {}) {
   show(`${tag}2-face-taken`);
   tapText('التالي: صورة التوك', { label: 'next-selfie' });
 
-  // 2. the tuk-tuk, and his own word that the plate can be read
+  // 2. the tuk-tuk, and his own word that the plate can be read.
+  // The confirm chip changes a tick and a colour and no words, so a tap that
+  // "changed nothing" is the normal case: tap it once and let the step's own
+  // validation say whether it took. Tapping on a screen-change check tapped it
+  // twice and turned the answer off again.
+  const tapNode = (label) => {
+    const node = target(label);
+    if (!node) {
+      note(`not found on screen: ${label}`);
+      return false;
+    }
+    adb(['shell', 'input', 'tap', String(node.x), String(node.y)]);
+    sleep(1800);
+    return true;
+  };
+  const confirmPlate = () => {
+    const chip = target('أنا متأكد النمرة باينة');
+    if (!chip) {
+      note('the plate confirm chip is not on the screen');
+      return false;
+    }
+    adb(['shell', 'input', 'tap', String(chip.x), String(chip.y)]);
+    sleep(800);
+    return true;
+  };
   if (!waitForText('صورة التوك توك', 12000)) note('the tuk-tuk step did not open');
   show(`${tag}3-tuktuk-empty`);
   pushPhoto(`${tag}-tuktuk-red.png`, [190, 40, 40]);
   if (tapText('اختار من المعرض', { label: 'pick-vehicle' })) pickFirstPhoto();
-  tapText('أنا متأكد النمرة باينة', { label: 'plate-seen' });
+  confirmPlate();
   show(`${tag}4-tuktuk-confirmed`);
-  tapText('التالي: بياناتك', { label: 'next-vehicle' });
+  tapNode('التالي: بياناتك');
+  if (target('أكد إن النمرة باينة')) {
+    note('the confirm did not take, tapping it once more');
+    confirmPlate();
+    tapNode('التالي: بياناتك');
+  }
 
   // 3. name and plate
   if (!waitForText('اسمك ونمرتك', 12000)) note('the details step did not open');
   typeInto(2, '4821%sد%sف');
   show(`${tag}5-details`);
-  tapText('التالي: نوع', { label: 'next-details' });
+  tapNode('التالي: نوع');
 
   // 4. the vehicle type
   if (!waitForText('عربيتك إيه؟', 12000)) note('the type step did not open');
   tapText('توك توك عربية', { label: 'choose-car' });
   show(`${tag}6-type`);
-  tapText('التالي: بطاقتك', { label: 'next-type' });
+  tapNode('التالي: بطاقتك');
 
   // 5. his ID card and his number
   if (!waitForText('بطاقتك', 12000)) note('the id step did not open');
@@ -6407,21 +6436,21 @@ function signupFlowPass({ small = false } = {}) {
   if (tapText('اختار من المعرض', { label: 'pick-id' })) pickFirstPhoto();
   typeInto(0, '29901011234567');
   show(`${tag}7-id`);
-  tapText('التالي: ورق العربية', { label: 'next-id' });
+  tapNode('التالي: ورق العربية');
 
   // 6. the papers
   if (!waitForText('ورق العربية', 12000)) note('the papers step did not open');
   pushPhoto(`${tag}-papers-yellow.png`, [220, 180, 40]);
   if (tapText('اختار من المعرض', { label: 'pick-papers' })) pickFirstPhoto();
   show(`${tag}8-papers`);
-  tapText('التالي: راجع', { label: 'next-papers' });
+  tapNode('التالي: راجع');
 
   // the review, the terms, and the send
   if (!waitForText('كل حاجة جاهزة', 12000)) note('the review did not open');
   show(`${tag}9-review`);
   tapText('أوافق على شروط', { label: 'terms' });
   sleep(600);
-  tapText('ابعت بياناتك', { label: 'submit' });
+  tapNode('ابعت بياناتك');
   const pending = waitForText('مستني التفعيل', 30000);
   note(
     pending
