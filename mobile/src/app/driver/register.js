@@ -225,7 +225,12 @@ export default function DriverRegister() {
       if (!photos[current.key].uri && !photos[current.key].saved) {
         return current.key === 'vehicle' ? 'صوّر التوك توك الأول' : `ارفع ${current.title}`;
       }
-      if (current.key === 'vehicle' && !plateSeen) return 'أكد إن النمرة باينة في الصورة';
+      // Only a picture he just took needs his word about the plate. A picture
+      // already on file was confirmed when he sent it, and asking again on every
+      // edit is a question with the same answer as last time.
+      if (current.key === 'vehicle' && !plateSeen && !photos.vehicle.saved) {
+        return 'أكد إن النمرة باينة في الصورة';
+      }
       if (current.key === 'idCard' && !editing && !/^\d{14}$/.test(idNumber.trim())) return 'الرقم القومي ١٤ رقم';
       if (current.key === 'idCard' && editing && idNumber.trim() && !/^\d{14}$/.test(idNumber.trim())) {
         return 'الرقم القومي ١٤ رقم';
