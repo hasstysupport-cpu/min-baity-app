@@ -6386,7 +6386,10 @@ function signupFlowPass({ small = false } = {}) {
   // "changed nothing" is the normal case: tap it once and let the step's own
   // validation say whether it took. Tapping on a screen-change check tapped it
   // twice and turned the answer off again.
-  const tapNode = (label) => {
+  // Declared as functions, not consts, so the steps above can call them: a
+  // const is in its dead zone until the line that defines it runs, and the walk
+  // died on exactly that with the first picture.
+  function tapNode(label) {
     const node = target(label);
     if (!node) {
       note(`not found on screen: ${label}`);
@@ -6395,12 +6398,12 @@ function signupFlowPass({ small = false } = {}) {
     adb(['shell', 'input', 'tap', String(node.x), String(node.y)]);
     sleep(1800);
     return true;
-  };
+  }
   // The system photo picker sometimes opens with its own gate on a fresh
   // emulator ("This app can only access the photos you select") and no tiles at
   // all, which on the 320 walk is where the flow stopped. Close it, ask the
   // scanner again, and reopen: three tries before the walk says it failed.
-  const pickWithRetry = (label) => {
+  function pickWithRetry(label) {
     for (let attempt = 1; attempt <= 3; attempt += 1) {
       if (!tapText(label, { label: `open-picker-${attempt}` })) return false;
       sleep(2600);
@@ -6417,9 +6420,9 @@ function signupFlowPass({ small = false } = {}) {
       sleep(2500);
     }
     return false;
-  };
+  }
 
-  const confirmPlate = () => {
+  function confirmPlate() {
     const chip = target('أنا متأكد النمرة باينة');
     if (!chip) {
       note('the plate confirm chip is not on the screen');
@@ -6428,7 +6431,7 @@ function signupFlowPass({ small = false } = {}) {
     adb(['shell', 'input', 'tap', String(chip.x), String(chip.y)]);
     sleep(800);
     return true;
-  };
+  }
   if (!waitForText('صورة التوك توك', 12000)) note('the tuk-tuk step did not open');
   show(`${tag}3-tuktuk-empty`);
   pushPhoto(`${tag}-tuktuk-red.png`, [190, 40, 40]);
