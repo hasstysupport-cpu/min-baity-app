@@ -13,7 +13,7 @@
 
 import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -129,6 +129,7 @@ export default function DriverRegister() {
   const [backToReview, setBackToReview] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const sheetRef = useRef(null);
 
   // Editing: his row and his four pictures are already there, so the flow opens
   // filled in and only what he changes is uploaded again.
@@ -284,7 +285,14 @@ export default function DriverRegister() {
       if (!photos.papers.uri) return setError('ارفع صورة أوراق التوك توك');
       if (!/^\d{14}$/.test(idNumber.trim())) return setError('الرقم القومي ١٤ رقم');
     }
-    if (!terms) return setError('لازم توافق على الشروط');
+    if (!terms) {
+      setError('لازم توافق على الشروط');
+      // On a 320 phone the terms sit below the fold and the send button is
+      // pinned, so a man can tap send and see only a red line. Bring the line he
+      // has to tick into view instead of leaving him to find it.
+      sheetRef.current?.scrollToEnd({ animated: true });
+      return;
+    }
 
     // The trial build cannot store a driver's papers or pictures anywhere, and
     // cannot take them back once stored. The flow still walks end to end, and
@@ -376,6 +384,7 @@ export default function DriverRegister() {
       </View>
 
       <ScrollView
+        ref={sheetRef}
         contentContainerStyle={{ padding: SPACE.lg, gap: SPACE.md }}
         keyboardShouldPersistTaps="handled"
         testID={`signup-step-${atReview ? 'review' : current.key}`}
