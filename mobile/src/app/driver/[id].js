@@ -15,6 +15,7 @@ import { COLORS, RADIUS, SPACE, vehicleLabel } from '../../lib/constants';
 import { useDialog } from '../../components/DialogProvider';
 import { placeCall } from '../../lib/demo';
 import { isTopDriver } from '../../lib/badges';
+import { displayPlate } from '../../lib/plate';
 
 function Stars({ value, size = 16 }) {
   return (
@@ -99,7 +100,7 @@ export default function DriverPage() {
               <Txt variant="subheading">{driver.name || 'سواق'}</Txt>
               <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 2 }}>
                 {vehicleLabel(driver.vehicle_type)}
-                {driver.plate ? ` · نمرة ${driver.plate}` : ''}
+                {driver.plate ? ` · نمرة ${displayPlate(driver.plate)}` : ''}
               </Txt>
               <View style={{ marginTop: SPACE.xs, flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
                 <Stars value={driver.rating || 0} />
@@ -166,7 +167,7 @@ export default function DriverPage() {
               />
               <Txt variant="caption" color={COLORS.muted} style={{ marginTop: SPACE.xs }}>
                 {vehicleLabel(driver.vehicle_type)}
-                {driver.plate ? ` · نمرة ${driver.plate}` : ''}
+                {driver.plate ? ` · نمرة ${displayPlate(driver.plate)}` : ''}
               </Txt>
             </View>
           ) : null}

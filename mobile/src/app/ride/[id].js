@@ -54,6 +54,7 @@ import { DEMO_LINE } from '../../lib/legal';
 import { haversineKm } from '../../lib/format';
 import { realtimeChannel, supabase } from '../../lib/supabase';
 import { fetchRoute, formatDistance, formatDuration, minutesWord } from '../../lib/route';
+import { displayPlate } from '../lib/plate';
 
 // `short` is what fits under the rail; `label` is the full sentence the status
 // block uses. Five anonymous dashes told the rider nothing about which step he
@@ -801,7 +802,7 @@ export default function RideScreen() {
                               {vehicleLabel(offer.providers?.vehicle_type)}
                               {/* The plate is how he finds the right tuk-tuk at
                                   the curb, and it is already in the row. */}
-                              {offer.providers?.plate ? ` · نمرة ${offer.providers.plate}` : ''}
+                              {offer.providers?.plate ? ` · نمرة ${displayPlate(offer.providers.plate)}` : ''}
                               {offer.eta_min ? ` · ${minutesWord(offer.eta_min)}` : ''}
                               {offer.providers?.rating
                                 ? ` · ${Number(offer.providers.rating).toFixed(1)} نجمة${
@@ -940,7 +941,7 @@ export default function RideScreen() {
                     same way. Ellipsis is the honest fallback there. */}
                 <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 2 }} numberOfLines={1}>
                   {vehicleLabel(ride.providers?.vehicle_type)}
-                  {ride.providers?.plate ? ` · نمرة ${ride.providers.plate}` : ''}
+                  {ride.providers?.plate ? ` · نمرة ${displayPlate(ride.providers.plate)}` : ''}
                 </Txt>
                 <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 2 }} numberOfLines={1}>
                   {ride.providers?.rating
@@ -1029,7 +1030,7 @@ export default function RideScreen() {
               />
               <Txt variant="caption" color={COLORS.muted} style={{ marginTop: SPACE.xs }}>
                 {vehicleLabel(ride.providers?.vehicle_type)}
-                {ride.providers?.plate ? ` · نمرة ${ride.providers.plate}` : ''}
+                {ride.providers?.plate ? ` · نمرة ${displayPlate(ride.providers.plate)}` : ''}
               </Txt>
             </View>
           ) : null}

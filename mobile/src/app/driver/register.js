@@ -29,6 +29,7 @@ import { DEMO_DOCS_NOTE, DEMO_MODE } from '../../lib/demo';
 import { useDialog } from '../../components/DialogProvider';
 import { useAuth } from '../../lib/auth';
 import { COLORS, EGYPT_PHONE, RADIUS, SPACE, VEHICLE_TYPES } from '../../lib/constants';
+import { displayPlate, normalizePlate, plateIsUsable } from '../../lib/plate';
 
 // His two vehicles, named in his words, from the one list both screens read.
 const VEHICLE_CHOICES = VEHICLE_TYPES;
@@ -240,7 +241,7 @@ export default function DriverRegister() {
     }
     if (current?.key === 'details') {
       if (fullName.trim().length < 5) return 'اكتب اسمك بالكامل زي البطاقة';
-      if (plate.trim().length < 3) return 'اكتب نمرة التوك توك';
+      if (!plateIsUsable(plate)) return 'اكتب نمرة التوك توك';
       return '';
     }
     return '';
@@ -277,7 +278,7 @@ export default function DriverRegister() {
     if (!user?.id) return setError('لازم تسجل دخول الأول');
     if (fullName.trim().length < 5) return setError('اكتب اسمك بالكامل زي البطاقة');
     if (!EGYPT_PHONE.test(phone.trim())) return setError('رقم الموبايل لازم يبدأ ب 01 ويكون 11 رقم');
-    if (plate.trim().length < 3) return setError('اكتب نمرة التوك توك');
+    if (!plateIsUsable(plate)) return setError('اكتب نمرة التوك توك');
     if (!editing) {
       if (!photos.selfie.uri) return setError('ارفع صورتك');
       if (!photos.vehicle.uri) return setError('ارفع صورة التوك توك');
@@ -311,7 +312,7 @@ export default function DriverRegister() {
           fullName: fullName.trim(),
           phone: phone.trim(),
           vehicle,
-          plate: plate.trim(),
+          plate: displayPlate(plate),
           idNumber: idNumber.trim(),
           selfieUri: photos.selfie.saved ? null : photos.selfie.uri,
           vehicleUri: photos.vehicle.saved ? null : photos.vehicle.uri,
@@ -324,7 +325,7 @@ export default function DriverRegister() {
           fullName: fullName.trim(),
           phone: phone.trim(),
           vehicle,
-          plate: plate.trim(),
+          plate: displayPlate(plate),
           idNumber: idNumber.trim(),
           idCardUri: photos.idCard.uri,
           selfieUri: photos.selfie.uri,
@@ -425,7 +426,7 @@ export default function DriverRegister() {
             <View style={styles.card}>
               {[
                 { label: 'الاسم', value: fullName, to: 2 },
-                { label: 'نمرة التوك توك', value: plate, to: 2 },
+                { label: 'نمرة التوك توك', value: displayPlate(plate), to: 2 },
                 { label: 'نوع العربية', value: VEHICLE_CHOICES.find((c) => c.id === vehicle)?.label || '', to: 3 },
               ].map((row, index) => (
                 <View key={row.label} style={[styles.row, index > 0 && styles.rowLine]}>
@@ -641,8 +642,8 @@ function StepBody({
           </Txt>
           <TextInput
             value={plate}
-            onChangeText={setPlate}
-            placeholder="مثال: ٤٨٢١ د ف"
+            onChangeText={(text) => setPlate(normalizePlate(text))}
+            placeholder="مثال: 4821 د ف"
             placeholderTextColor={COLORS.faint}
             style={styles.input}
             testID="plate"

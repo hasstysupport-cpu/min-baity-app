@@ -28,6 +28,7 @@ import { COLORS, RADIUS, SPACE, vehicleLabel } from '../../lib/constants';
 import { DEMO_DOCS_NOTE, DEMO_MODE, DEMO_PHOTO_NOTE } from '../../lib/demo';
 import { useDialog } from '../../components/DialogProvider';
 import { formatDate, formatTime, money } from '../../lib/format';
+import { displayPlate } from '../../lib/plate';
 
 const DOC_LABEL = { id_card: 'بطاقتك', selfie: 'صورة السيلفي', vehicle: 'صورة العربية', papers: 'أوراق العربية' };
 // The four the office asks for, in the order he should send them. Listed even
@@ -322,7 +323,7 @@ export default function DriverAccount() {
           ) : null}
           <View style={styles.stateMeta}>
             <Txt size={11} color={COLORS.faint}>
-              {vehicleLabel(provider.vehicle_type)} · {provider.plate || 'من غير نمرة'}
+              {vehicleLabel(provider.vehicle_type)} · {displayPlate(provider.plate) || 'من غير نمرة'}
             </Txt>
             {provider.submitted_at ? (
               <Txt size={11} color={COLORS.faint}>
@@ -365,7 +366,7 @@ export default function DriverAccount() {
           </Txt>
           {[
             { label: 'الاسم', value: provider.full_name || provider.name || '—' },
-            { label: 'نمرة التوك توك', value: provider.plate || 'من غير نمرة' },
+            { label: 'نمرة التوك توك', value: displayPlate(provider.plate) || 'من غير نمرة' },
             { label: 'نوع العربية', value: vehicleLabel(provider.vehicle_type) },
             { label: 'الرقم اللي الراكب بيشوفه', value: provider.phone || '—', ltr: true },
           ].map((row, index) => (

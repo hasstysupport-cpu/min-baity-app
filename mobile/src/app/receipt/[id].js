@@ -18,6 +18,7 @@ import { COLORS, RADIUS, RIDE_STATUS_LABEL, SPACE, vehicleLabel } from '../../li
 import { useDialog } from '../../components/DialogProvider';
 import { placeCall } from '../../lib/demo';
 import { formatDateTime, money, shortId } from '../../lib/format';
+import { displayPlate } from '../lib/plate';
 
 function Row({ label, value, strong }) {
   return (
@@ -70,7 +71,7 @@ export default function ReceiptScreen() {
       `${when}`,
       `من ${ride.pickup_text || 'الاستلام'} إلى ${ride.drop_text || 'الوصول'}`,
       `الأجرة: ${money(fare)} — كاش للسواق`,
-      driver?.name ? `السواق: ${driver.name}${driver.plate ? ` — نمرة ${driver.plate}` : ''}` : '',
+      driver?.name ? `السواق: ${driver.name}${driver.plate ? ` — نمرة ${displayPlate(driver.plate)}` : ''}` : '',
       `رقم المشوار: ${shortId(ride.id)}`,
     ].filter(Boolean);
     try {
@@ -127,7 +128,7 @@ export default function ReceiptScreen() {
           {driver ? (
             <View style={styles.card}>
               <Row label="السواق" value={driver.name || 'سواق'} strong />
-              <Row label="النمرة" value={driver.plate || 'مش مسجلة'} />
+              <Row label="النمرة" value={displayPlate(driver.plate) || 'مش مسجلة'} />
               <Row label="العربية" value={vehicleLabel(driver.vehicle_type)} />
               {driver.phone ? (
                 // A number he can read is half the job; the receipt is where he
