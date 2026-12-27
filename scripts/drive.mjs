@@ -6477,9 +6477,15 @@ function typeArabicInto(field, text) {
     }
     note(`keyboard apk ${readFileSync('/tmp/ADBKeyboard.apk').length} bytes`);
     note(`adb install said: ${adb(['install', '-r', '/tmp/ADBKeyboard.apk'], { allowFail: true }).trim().slice(0, 120)}`);
-    adb(['shell', 'ime', 'enable', 'com.android.adbkeyboard/.AdbIME'], { allowFail: true });
-    adb(['shell', 'ime', 'set', 'com.android.adbkeyboard/.AdbIME'], { allowFail: true });
+    note(`ime list says: ${adb(['shell', 'ime', 'list', '-s'], { allowFail: true }).trim().replace(/\n/g, ' ')}`);
+    note(`ime enable said: ${adb(['shell', 'ime', 'enable', 'com.android.adbkeyboard/.AdbIME'], { allowFail: true }).trim().slice(0, 120)}`);
+    note(`ime set said: ${adb(['shell', 'ime', 'set', 'com.android.adbkeyboard/.AdbIME'], { allowFail: true }).trim().slice(0, 120)}`);
     sleep(2000);
+    if (!adb(['shell', 'settings', 'get', 'secure', 'default_input_method'], { allowFail: true }).includes('adbkeyboard')) {
+      note(`setting the input method directly said: ${adb(['shell', 'settings', 'put', 'secure', 'default_input_method',
+        'com.android.adbkeyboard/.AdbIME'], { allowFail: true }).trim().slice(0, 120)}`);
+      sleep(1500);
+    }
     note(`the input method is now: ${adb(['shell', 'settings', 'get', 'secure', 'default_input_method'], { allowFail: true }).trim()}`);
     adb(['shell', 'input', 'tap', String(field.x), String(field.y)]);
     sleep(600);
