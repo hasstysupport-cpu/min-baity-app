@@ -6651,7 +6651,7 @@ function signupFlowPass({ small = false, camera = false, arabicPlate = false } =
   // the review, the terms, and the send
   if (waitForText('كل حاجة جاهزة', 12000)) {
     show(`${tag}9-review`);
-    if (camera && arabicPlate) {
+    if (arabicPlate) {
       const seen = uiTexts().join(' | ');
       note(`the review carries the plate as "${(seen.match(/4821[^|]*/) || ['not found'])[0].trim()}"`);
       note('stopping at the review: this stage proves the camera and the Arabic plate, nothing is sent');
@@ -6894,6 +6894,8 @@ function main() {
       signupFlowPass({ small: true });
     } else if (STAGE === 'cameraplate') {
       signupFlowPass({ camera: true, arabicPlate: true });
+    } else if (STAGE === 'arabicplate') {
+      signupFlowPass({ arabicPlate: true });
     } else if (STAGE === 'drivercards') {
       driverCardsPass();
     } else if (STAGE === 'drivercardssmall') {
