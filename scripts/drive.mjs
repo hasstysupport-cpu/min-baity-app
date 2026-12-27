@@ -6487,10 +6487,17 @@ function typeArabicInto(field, text) {
       sleep(1500);
     }
     note(`the input method is now: ${adb(['shell', 'settings', 'get', 'secure', 'default_input_method'], { allowFail: true }).trim()}`);
-    adb(['shell', 'input', 'tap', String(field.x), String(field.y)]);
-    sleep(600);
-    adb(['shell', 'am', 'broadcast', '-a', 'ADB_INPUT_TEXT', '--es', 'msg', text], { allowFail: true });
-    sleep(1800);
+    // Switching the input method takes the focus off the field, so the field
+    // is tapped again once the keyboard is in place, and the text is sent twice
+    // with a read in between: the broadcast lands on the focused editor only.
+    for (let attempt = 1; attempt <= 2; attempt += 1) {
+      adb(['shell', 'input', 'tap', String(field.x), String(field.y)]);
+      sleep(1800);
+      const sent = adb(['shell', 'am', 'broadcast', '-a', 'ADB_INPUT_TEXT', '--es', 'msg', text], { allowFail: true });
+      note(`broadcast ${attempt} said: ${String(sent).trim().split('\n').slice(-1)[0].slice(0, 100)}`);
+      sleep(2000);
+      if (/[\u0600-\u06FF]/.test(plateValue())) return 'a keyboard over adb';
+    }
     if (/[\u0600-\u06FF]/.test(plateValue())) return 'a keyboard over adb';
   } catch (caught) {
     note(`the keyboard path failed: ${caught.message}`);
