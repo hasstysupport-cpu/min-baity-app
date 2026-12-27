@@ -6345,7 +6345,111 @@ function createDriverAccount(phone, fullName) {
   return ok;
 }
 
-function signupFlowPass({ small = false } = {}) {
+
+// ---- the two paths the user was told were untested -------------------------
+// 1. The in-app camera. The emulator has to be started with a virtual-scene
+// camera for this to mean anything; the workflow passes -camera-back.
+// 2. Arabic letters in the plate field. adb's `input text` drops anything
+// outside ASCII, so the text arrives by the clipboard if this build has the
+// command, and otherwise through a keyboard that takes text over adb.
+
+function uiTexts() {
+  return uiNodes().map((n) => `${n.text || ''} ${n.desc || ''}`.trim()).filter(Boolean);
+}
+
+function windowFocus() {
+  const out = adb(['shell', 'dumpsys', 'window'], { allowFail: true });
+  const line = out.split('\n').find((row) => row.includes('mCurrentFocus'));
+  return line ? line.trim().slice(-80) : '';
+}
+
+function screenSize() {
+  const out = adb(['shell', 'wm', 'size'], { allowFail: true });
+  const m = out.match(/(\d+)x(\d+)/);
+  return m ? { w: Number(m[1]), h: Number(m[2]) } : { w: 390, h: 844 };
+}
+
+function tapNamed(re, what) {
+  const hit = uiNodes().find((n) => re.test(`${n.desc || ''} ${n.res || ''}`));
+  if (!hit) {
+    note(`${what}: nothing named ${re} on the screen`);
+    return false;
+  }
+  adb(['shell', 'input', 'tap', String(hit.x), String(hit.y)]);
+  note(`${what}: tapped "${(hit.desc || hit.res || '').slice(0, 40)}"`);
+  sleep(1500);
+  return true;
+}
+
+function takePhotoWithCamera() {
+  if (!tapText('افتح الكاميرا', { label: 'open-camera' })) return 'the camera button was not on the screen';
+  sleep(3500);
+  for (const label of ['أثناء استخدام التطبيق', 'While using the app', 'السماح', 'Allow', 'OK']) {
+    tapExact(label, { label: `camera-permission-${label}`, optional: true });
+  }
+  sleep(4500);
+  note(`camera: the focused window is ${windowFocus() || 'unknown'}`);
+  let named = tapNamed(/shutter|capture|take.?photo/i, 'camera');
+  if (!named) {
+    const { w, h } = screenSize();
+    adb(['shell', 'input', 'tap', String(Math.round(w / 2)), String(Math.round(h - 150))]);
+    note('camera: no named shutter, tapped the bottom middle');
+    sleep(4000);
+    named = true;
+  }
+  sleep(4500);
+  let accepted = false;
+  for (const label of ['Done', 'تم', 'OK', 'حفظ']) {
+    if (tapExact(label, { label: `camera-accept-${label}`, optional: true })) { accepted = true; break; }
+  }
+  if (!accepted) {
+    const { w, h } = screenSize();
+    adb(['shell', 'input', 'tap', String(w - 60), String(Math.round(h * 0.08))]);
+    note('camera: no named accept button, tapped the top corner');
+    sleep(4000);
+  }
+  sleep(3000);
+  const texts = uiTexts().join(' | ');
+  if (/غيّر الصورة/.test(texts)) return 'photo landed in slot 1';
+  if (/لسه مفيش صورة/.test(texts)) return 'the screen still says there is no photo';
+  return `no clear answer from the screen: ${texts.slice(0, 160)}`;
+}
+
+function plateFieldText() {
+  const field = uiNodes().filter((node) => node.cls.includes('EditText'))[2];
+  return field ? (field.text || '') : '';
+}
+
+function typeArabicInto(field, text) {
+  if (!field) return 'no plate field';
+  adb(['shell', 'input', 'tap', String(field.x), String(field.y)]);
+  sleep(800);
+  // 1. the clipboard, when the build carries the command
+  const clip = adb(['shell', 'cmd', 'clipboard', 'set-text', text], { allowFail: true }).trim();
+  note(`clipboard set-text said: ${clip || 'nothing'}`);
+  adb(['shell', 'input', 'keyevent', '279'], { allowFail: true });
+  sleep(1500);
+  if (/[\u0600-\u06FF]/.test(plateFieldText())) return 'clipboard';
+  // 2. a keyboard that takes text over adb
+  try {
+    execFileSync('curl', ['-sSL', '-o', '/tmp/ADBKeyboard.apk',
+      'https://github.com/senzhk/ADBKeyBoard/raw/master/ADBKeyboard.apk'], { timeout: 120000 });
+    adb(['install', '-r', '/tmp/ADBKeyboard.apk'], { allowFail: true });
+    adb(['shell', 'ime', 'enable', 'com.android.adbkeyboard/.AdbIME'], { allowFail: true });
+    adb(['shell', 'ime', 'set', 'com.android.adbkeyboard/.AdbIME'], { allowFail: true });
+    sleep(1500);
+    adb(['shell', 'input', 'tap', String(field.x), String(field.y)]);
+    sleep(600);
+    adb(['shell', 'am', 'broadcast', '-a', 'ADB_INPUT_TEXT', '--es', 'msg', text], { allowFail: true });
+    sleep(1800);
+    if (/[\u0600-\u06FF]/.test(plateFieldText())) return 'a keyboard over adb';
+  } catch (caught) {
+    note(`the keyboard path failed: ${caught.message}`);
+  }
+  return 'nothing';
+}
+
+function signupFlowPass({ small = false, camera = false, arabicPlate = false } = {}) {
   const tag = small ? 'sus' : 'su';
   note(`--- driver sign-up${small ? ' on a 320 phone' : ''}: six screens, the review, the send ---`);
   const show = (name) => {
@@ -6376,9 +6480,15 @@ function signupFlowPass({ small = false } = {}) {
   show(`${tag}1-face-empty`);
 
   // 1. his face
-  pushPhoto(`${tag}-face-blue.png`, [40, 90, 200]);
-  pickWithRetry('اختار من المعرض');
-  show(`${tag}2-face-taken`);
+  if (camera) {
+    const answer = takePhotoWithCamera();
+    note(`camera path: ${answer}`);
+    show(`${tag}2-face-taken`);
+  } else {
+    pushPhoto(`${tag}-face-blue.png`, [40, 90, 200]);
+    pickWithRetry('اختار من المعرض');
+    show(`${tag}2-face-taken`);
+  }
   tapText('التالي: صورة التوك', { label: 'next-selfie' });
 
   // 2. the tuk-tuk, and his own word that the plate can be read.
@@ -6451,7 +6561,11 @@ function signupFlowPass({ small = false } = {}) {
   if (waitForText('اسمك ونمرتك', 12000)) {
     const fields = uiNodes().filter((node) => node.cls.includes('EditText'));
     const plateField = fields[2];
-    if (plateField) {
+    if (plateField && arabicPlate) {
+      const how = typeArabicInto(plateField, '4821 د ف');
+      hideKeyboard();
+      note(`Arabic plate arrived by ${how}; the field now reads "${plateFieldText()}"`);
+    } else if (plateField) {
       adb(['shell', 'input', 'tap', String(plateField.x), String(plateField.y)]);
       sleep(600);
       adb(['shell', 'input', 'text', '4821']);
@@ -6511,6 +6625,13 @@ function signupFlowPass({ small = false } = {}) {
   // the review, the terms, and the send
   if (waitForText('كل حاجة جاهزة', 12000)) {
     show(`${tag}9-review`);
+    if (camera && arabicPlate) {
+      const seen = uiTexts().join(' | ');
+      note(`the review carries the plate as "${(seen.match(/4821[^|]*/) || ['not found'])[0].trim()}"`);
+      note('stopping at the review: this stage proves the camera and the Arabic plate, nothing is sent');
+      if (small) adb(['shell', 'wm', 'size', 'reset'], { allowFail: true });
+      return;
+    }
     // On a 320 phone the terms row sits below the fold and the button is pinned,
     // so the walk scrolls the sheet before it looks for the checkbox. Tapping
     // the button first only earns «لازم توافق على الشروط».
@@ -6745,6 +6866,8 @@ function main() {
       signupFlowPass();
     } else if (STAGE === 'signupflowsmall') {
       signupFlowPass({ small: true });
+    } else if (STAGE === 'cameraplate') {
+      signupFlowPass({ camera: true, arabicPlate: true });
     } else if (STAGE === 'drivercards') {
       driverCardsPass();
     } else if (STAGE === 'drivercardssmall') {

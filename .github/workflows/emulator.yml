@@ -23,6 +23,10 @@ on:
         description: 'sweep walks every screen once; fixture-only runs the old walk'
         required: false
         default: sweep
+      camera:
+        description: 'emulator back camera: none, or virtualscene to walk the in-app camera'
+        required: false
+        default: none
 jobs:
   run:
     if: ${{ github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/qa/') }}
@@ -64,7 +68,7 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back ${{ inputs.camera }}
           script: node scripts/drive.mjs
       - uses: actions/upload-artifact@v4
         if: always()
