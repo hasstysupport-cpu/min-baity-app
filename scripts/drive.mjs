@@ -6381,6 +6381,10 @@ function tapNamed(re, what) {
   return true;
 }
 
+function backInApp() {
+  return windowFocus().includes(PKG);
+}
+
 function takePhotoWithCamera() {
   if (!tapText('افتح الكاميرا', { label: 'open-camera' })) return 'the camera button was not on the screen';
   sleep(3500);
@@ -6389,30 +6393,52 @@ function takePhotoWithCamera() {
   }
   sleep(4500);
   note(`camera: the focused window is ${windowFocus() || 'unknown'}`);
-  let named = tapNamed(/shutter|capture|take.?photo/i, 'camera');
-  if (!named) {
-    const { w, h } = screenSize();
+
+  // The shutter, by name if the camera app names it, otherwise the bottom middle.
+  const { w, h } = screenSize();
+  if (!tapNamed(/shutter|capture|take.?photo/i, 'camera')) {
     adb(['shell', 'input', 'tap', String(Math.round(w / 2)), String(Math.round(h - 150))]);
     note('camera: no named shutter, tapped the bottom middle');
-    sleep(4000);
-    named = true;
   }
-  sleep(4500);
+  sleep(5000);
+
+  // Camera2 answers a capture with a review that carries an accept control in
+  // its top corner. Its name differs by build, so the walk logs every node the
+  // camera is showing and then tries the corner until the app is in front again.
+  if (!backInApp()) {
+    const nodes = uiNodes().map((n) => `${(n.cls || '').split('.').pop()}:${n.desc || n.text || n.res || ''}`.trim());
+    note(`camera review nodes: ${nodes.slice(0, 24).join(' | ') || 'none'}`);
+  }
   let accepted = false;
-  for (const label of ['Done', 'تم', 'OK', 'حفظ']) {
-    if (tapExact(label, { label: `camera-accept-${label}`, optional: true })) { accepted = true; break; }
+  for (const label of ['Done', 'تم', 'OK', 'حفظ', 'Keep', '✓']) {
+    if (tapExact(label, { label: `camera-accept-${label}`, optional: true })) {
+      sleep(2500);
+      if (backInApp()) { accepted = true; break; }
+    }
   }
   if (!accepted) {
-    const { w, h } = screenSize();
-    adb(['shell', 'input', 'tap', String(w - 60), String(Math.round(h * 0.08))]);
-    note('camera: no named accept button, tapped the top corner');
-    sleep(4000);
+    for (const [x, y] of [[w - 45, 60], [w - 60, 95], [w - 45, 130], [w - 80, 60]]) {
+      adb(['shell', 'input', 'tap', String(x), String(y)]);
+      sleep(2500);
+      if (backInApp()) { accepted = true; note(`camera: the accept control was at ${x},${y}`); break; }
+    }
   }
-  sleep(3000);
+  if (!accepted) {
+    // Last try: a second shutter press, in case the first one only focused.
+    adb(['shell', 'input', 'tap', String(Math.round(w / 2)), String(Math.round(h - 150))]);
+    sleep(4000);
+    for (const [x, y] of [[w - 45, 60], [w - 60, 95]]) {
+      adb(['shell', 'input', 'tap', String(x), String(y)]);
+      sleep(2500);
+      if (backInApp()) { accepted = true; note(`camera: second capture accepted at ${x},${y}`); break; }
+    }
+  }
+  if (!accepted) return `the camera never came back to the app; it is still on ${windowFocus() || 'an unknown window'}`;
+  sleep(2500);
   const texts = uiTexts().join(' | ');
   if (/غيّر الصورة/.test(texts)) return 'photo landed in slot 1';
   if (/لسه مفيش صورة/.test(texts)) return 'the screen still says there is no photo';
-  return `no clear answer from the screen: ${texts.slice(0, 160)}`;
+  return `back in the app but the screen says: ${texts.slice(0, 160)}`;
 }
 
 function plateFieldText() {
