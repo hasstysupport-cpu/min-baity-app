@@ -6446,6 +6446,16 @@ function plateFieldText() {
   return field ? (field.text || '') : '';
 }
 
+// An empty EditText reports its placeholder as its text, and the placeholder is
+// Arabic itself («مثال: ٤٨٢١ د ف»). Reading that as typed text is how the first
+// Arabic run looked like a pass when the field was still empty.
+function plateValue() {
+  const text = plateFieldText().trim();
+  if (!text) return '';
+  if (/^مثال:/.test(text)) return '';
+  return text;
+}
+
 function typeArabicInto(field, text) {
   if (!field) return 'no plate field';
   adb(['shell', 'input', 'tap', String(field.x), String(field.y)]);
@@ -6455,20 +6465,27 @@ function typeArabicInto(field, text) {
   note(`clipboard set-text said: ${clip || 'nothing'}`);
   adb(['shell', 'input', 'keyevent', '279'], { allowFail: true });
   sleep(1500);
-  if (/[\u0600-\u06FF]/.test(plateFieldText())) return 'clipboard';
+  if (/[\u0600-\u06FF]/.test(plateValue())) return 'clipboard';
   // 2. a keyboard that takes text over adb
   try {
-    execFileSync('curl', ['-sSL', '-o', '/tmp/ADBKeyboard.apk',
-      'https://github.com/senzhk/ADBKeyBoard/raw/master/ADBKeyboard.apk'], { timeout: 120000 });
-    adb(['install', '-r', '/tmp/ADBKeyboard.apk'], { allowFail: true });
+    for (const url of ['https://raw.githubusercontent.com/senzhk/ADBKeyBoard/master/ADBKeyboard.apk',
+      'https://github.com/senzhk/ADBKeyBoard/raw/master/ADBKeyboard.apk']) {
+      try {
+        execFileSync('curl', ['-sSL', '-o', '/tmp/ADBKeyboard.apk', url], { timeout: 120000 });
+        if (readFileSync('/tmp/ADBKeyboard.apk').length > 10000) break;
+      } catch (caught) { note(`the keyboard download from ${url} failed: ${caught.message}`); }
+    }
+    note(`keyboard apk ${readFileSync('/tmp/ADBKeyboard.apk').length} bytes`);
+    note(`adb install said: ${adb(['install', '-r', '/tmp/ADBKeyboard.apk'], { allowFail: true }).trim().slice(0, 120)}`);
     adb(['shell', 'ime', 'enable', 'com.android.adbkeyboard/.AdbIME'], { allowFail: true });
     adb(['shell', 'ime', 'set', 'com.android.adbkeyboard/.AdbIME'], { allowFail: true });
-    sleep(1500);
+    sleep(2000);
+    note(`the input method is now: ${adb(['shell', 'settings', 'get', 'secure', 'default_input_method'], { allowFail: true }).trim()}`);
     adb(['shell', 'input', 'tap', String(field.x), String(field.y)]);
     sleep(600);
     adb(['shell', 'am', 'broadcast', '-a', 'ADB_INPUT_TEXT', '--es', 'msg', text], { allowFail: true });
     sleep(1800);
-    if (/[\u0600-\u06FF]/.test(plateFieldText())) return 'a keyboard over adb';
+    if (/[\u0600-\u06FF]/.test(plateValue())) return 'a keyboard over adb';
   } catch (caught) {
     note(`the keyboard path failed: ${caught.message}`);
   }
@@ -6590,7 +6607,7 @@ function signupFlowPass({ small = false, camera = false, arabicPlate = false } =
     if (plateField && arabicPlate) {
       const how = typeArabicInto(plateField, '4821 د ف');
       hideKeyboard();
-      note(`Arabic plate arrived by ${how}; the field now reads "${plateFieldText()}"`);
+      note(`Arabic plate arrived by ${how}; the field now reads "${plateValue()}"`);
     } else if (plateField) {
       adb(['shell', 'input', 'tap', String(plateField.x), String(plateField.y)]);
       sleep(600);
