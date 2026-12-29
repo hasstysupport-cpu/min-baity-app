@@ -335,12 +335,11 @@ function fillField(index, value) {
 }
 
 // `adb shell input text` drops anything that is not ASCII, so an Arabic name
-// typed that way lands empty and the form refuses it. Put it on the clipboard
-// and paste it instead; fall back to `input text` when the clipboard command is
-// missing on the image.
+// typed that way lands empty and the form refuses it. Put the name on the
+// clipboard and paste it with the field's own paste menu (or KEYCODE_PASTE when
+// the menu does not open). The placeholder counts as text in the dump, so the
+// only honest check is whether the field changed.
 function setClipboard(value) {
-  // The command prints nothing when it works and something like "Unknown
-  // command" when the image has no clipboard service, so the text is the test.
   try {
     const out = execFileSync('adb', ['shell', 'cmd', 'clipboard', 'set-text', value],
       { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
@@ -351,29 +350,41 @@ function setClipboard(value) {
   }
 }
 
+function fieldText(index) {
+  const field = uiNodes().filter((node) => node.cls.includes('EditText'))[index];
+  return field ? (field.text || '') : '';
+}
+
 function pasteText(index, value) {
-  const fields = uiNodes().filter((node) => node.cls.includes('EditText'));
-  const field = fields[index];
+  const field = uiNodes().filter((node) => node.cls.includes('EditText'))[index];
   if (!field) {
-    note(`pasteText: no input at index ${index} (found ${fields.length})`);
+    note(`pasteText: no input at index ${index}`);
     return false;
   }
+  const before = field.text || '';
   adb(['shell', 'input', 'tap', String(field.x), String(field.y)]);
-  sleep(600);
-  const set = setClipboard(String(value));
-  if (!set) {
-    note('pasteText: clipboard command unavailable, falling back to input text');
-    adb(['shell', 'input', 'text', String(value).replace(/ /g, '%s')], { allowFail: true });
-    sleep(600);
-    return true;
-  }
-  sleep(400);
-  adb(['shell', 'input', 'keyevent', '279'], { allowFail: true }); // KEYCODE_PASTE
   sleep(700);
-  const after = uiNodes().filter((node) => node.cls.includes('EditText'))[index];
-  const shown = after && (after.text || after.desc || '');
-  note(`pasted into field ${index}: ${shown ? 'has text' : 'still empty'}`);
-  return true;
+  if (!setClipboard(String(value))) {
+    note('pasteText: no clipboard on this image, cannot type Arabic');
+    return false;
+  }
+  sleep(500);
+  // Long press opens the field's paste menu.
+  adb(['shell', 'input', 'swipe', String(field.x), String(field.y), String(field.x), String(field.y), '900']);
+  sleep(1600);
+  let pasted = false;
+  for (const label of ['لصق', 'Paste', 'paste']) {
+    if (tapText(label, { label: `paste-menu-${label}`, optional: true })) { pasted = true; break; }
+  }
+  if (!pasted) {
+    adb(['shell', 'input', 'keyevent', '279'], { allowFail: true }); // KEYCODE_PASTE
+  }
+  sleep(900);
+  hideKeyboard();
+  const after = fieldText(index);
+  const ok = after && after !== before;
+  note(`pasted into field ${index}: ${ok ? 'ok' : 'still the placeholder'}`);
+  return !!ok;
 }
 
 function back() {
@@ -7218,7 +7229,8 @@ function shopCourierPass({ small = false } = {}) {
   if (tapText('افتح حساب المحل', { label: 'open-shop-signup', optional: true })) {
     sleep(2500);
     note(`shop signup: ${show('shop-signup').slice(0, 8).join(' | ')}`);
-    pasteText(0, 'مطعم البركة');
+    const named = pasteText(0, 'مطعم البركة');
+    if (!named) note('shop name not typed: the harness cannot put Arabic into the field');
     fillField(1, '01000000000');
     hideKeyboard();
     sleep(600);
