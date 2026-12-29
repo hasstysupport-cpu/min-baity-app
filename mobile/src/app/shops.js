@@ -5,12 +5,12 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, T
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import Icon from '../../components/Icon';
-import Photo from '../../components/Photo';
-import { Empty, ErrorNote, Txt } from '../../components/ui';
-import { getProviders } from '../../lib/api';
-import { COLORS, RADIUS, SPACE } from '../../lib/constants';
-import { money } from '../../lib/format';
+import Icon from '../components/Icon';
+import Photo from '../components/Photo';
+import { Empty, ErrorNote, Txt } from '../components/ui';
+import { getProviders } from '../lib/api';
+import { COLORS, RADIUS, SPACE } from '../lib/constants';
+import { money } from '../lib/format';
 
 export default function Shops() {
   const router = useRouter();
