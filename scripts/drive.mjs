@@ -411,6 +411,18 @@ function deepLink(path, label) {
   if (!alive()) crashDump(`deeplink-${label}`);
 }
 
+// A warm app does not always take a new path from an intent: /store/<id> landed
+// on the driver home that was already in front. Starting cold gives the intent
+// the app's first route, which is what a customer tapping a link gets.
+function coldDeepLink(path, label) {
+  note(`cold deep link -> ${path}`);
+  adb(['shell', 'am', 'force-stop', PKG], { allowFail: true });
+  sleep(1200);
+  adb(['shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', `${SCHEME}://${path}`]);
+  sleep(6000);
+  if (!alive()) crashDump(`cold-deeplink-${label}`);
+}
+
 // قافل دلوقتي is the status line, not the control: the red افتح الاستقبال button
 // is what takes the driver online, and it leaves the screen when he is on.
 function isOnline() {
@@ -7294,7 +7306,10 @@ function shopCourierPass({ small = false } = {}) {
   note(`approved shops a customer can see: ${JSON.stringify(approved).slice(0, 200)}`);
   if (myShop?.id) {
     deepLink(`store/${myShop.id}`, 'store');
-    sleep(4000);
+    sleep(3000);
+    if (!target(myShop.name || 'zzz')) {
+      coldDeepLink(`store/${myShop.id}`, 'store');
+    }
     note(`store page: ${show('store-page').slice(0, 16).join(' | ')}`);
   } else {
     note('no shop row to open for the customer');
