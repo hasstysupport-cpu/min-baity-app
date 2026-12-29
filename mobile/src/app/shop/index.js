@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 
 import Icon from '../../components/Icon';
 import { Empty, ErrorNote, StatusPill, Txt } from '../../components/ui';
@@ -157,6 +158,7 @@ function OrderCard({ order }) {
 export default function ShopOrders() {
   const { user } = useAuth();
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const [provider, setProvider] = useState(null);
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -207,9 +209,19 @@ export default function ShopOrders() {
 
   if (loading) return <View style={styles.center}><ActivityIndicator color={COLORS.orange} /></View>;
   if (!provider) {
+    // A dead end is still a screen he has to get out of: keep the back chevron.
     return (
-      <View style={styles.center}>
-        <Empty title="مفيش محل على الحساب ده" hint="الحساب ده مش مربوط بمحل. افتح حساب المحل الأول." />
+      <View style={styles.screen}>
+        <View style={[styles.header, { paddingTop: insets.top + SPACE.sm }]}>
+          <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} hitSlop={12}>
+            <Icon name="chevron-forward" size={22} color={COLORS.ink} />
+          </Pressable>
+          <Txt variant="heading">المحل</Txt>
+          <View style={{ width: 22 }} />
+        </View>
+        <View style={styles.center}>
+          <Empty title="مفيش محل على الحساب ده" hint="الحساب ده مش مربوط بمحل. افتح حساب المحل الأول." />
+        </View>
       </View>
     );
   }
@@ -285,6 +297,13 @@ export default function ShopOrders() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.bg },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: SPACE.lg,
+    paddingBottom: SPACE.sm,
+  },
   center: { flex: 1, backgroundColor: COLORS.bg, alignItems: 'center', justifyContent: 'center' },
   top: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 },
   card: {
