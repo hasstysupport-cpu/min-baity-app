@@ -418,7 +418,9 @@ function coldDeepLink(path, label) {
   note(`cold deep link -> ${path}`);
   adb(['shell', 'am', 'force-stop', PKG], { allowFail: true });
   sleep(1200);
-  adb(['shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', `${SCHEME}://${path}`]);
+  // expo-router reads the first segment after `://` as the host, so a route with
+  // more than one segment needs the empty host form: minbaity:///store/<id>.
+  adb(['shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', `${SCHEME}:///${path}`]);
   sleep(6000);
   if (!alive()) crashDump(`cold-deeplink-${label}`);
 }
@@ -7305,10 +7307,11 @@ function shopCourierPass({ small = false } = {}) {
   const approved = rest('/rest/v1/providers?select=id,name&type=eq.restaurant&status=eq.approved&limit=5', { token: (owner || rider).token });
   note(`approved shops a customer can see: ${JSON.stringify(approved).slice(0, 200)}`);
   if (myShop?.id) {
-    deepLink(`store/${myShop.id}`, 'store');
-    sleep(3000);
+    coldDeepLink(`store/${myShop.id}`, 'store');
     if (!target(myShop.name || 'zzz')) {
-      coldDeepLink(`store/${myShop.id}`, 'store');
+      note('store link did not land, trying the two-slash form');
+      deepLink(`store/${myShop.id}`, 'store');
+      sleep(3000);
     }
     note(`store page: ${show('store-page').slice(0, 16).join(' | ')}`);
   } else {
