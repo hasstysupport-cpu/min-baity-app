@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Icon from '../../components/Icon';
 import { Empty, ErrorNote, StatusPill, Txt } from '../../components/ui';
-import { getMyProvider, getProviderOrders, setOrderStatus } from '../../lib/api';
+import { getMyShopProvider, getProviderOrders, setOrderStatus } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { COLORS, FONTS, RADIUS, SPACE } from '../../lib/constants';
 import { formatDateTime, money } from '../../lib/format';
@@ -167,7 +167,7 @@ export default function ShopOrders() {
     if (!user?.id) return;
     setError('');
     try {
-      const shop = await getMyProvider(user.id);
+      const shop = await getMyShopProvider(user.id);
       setProvider(shop);
       if (shop?.id) setOrders((await getProviderOrders(shop.id)) || []);
     } catch (e) {

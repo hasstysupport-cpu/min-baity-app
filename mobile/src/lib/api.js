@@ -634,6 +634,22 @@ export function addReview({ customerId, providerId, rating, comment }) {
 
 // --- provider mode ---------------------------------------------------------
 
+// The owner's shop row. A driver account also owns a provider row, and the
+// shop screen used to pick that one up and draw the driver's own name as if it
+// were a shop. Only a shop's own kind counts here.
+export function getMyShopProvider(ownerId) {
+  return run(
+    supabase
+      .from('providers')
+      .select('id, name, type, status, rating, rating_count, is_open, bio, phone, area_id, category_id, cover_url, delivery_fee, min_order, base_price')
+      .eq('owner_id', ownerId)
+      .eq('type', 'restaurant')
+      .order('created_at')
+      .limit(1)
+      .maybeSingle(),
+  );
+}
+
 export function getMyProvider(ownerId) {
   return run(
     supabase
