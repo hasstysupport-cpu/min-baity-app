@@ -6335,8 +6335,8 @@ function builtPass({ small = false } = {}) {
 
     // 2. the stop, from the rider's ride screen
     if (rideId) {
-      deepLink(`ride/${rideId}`, 'rider-stop');
-      sleep(10000);
+      coldDeepLink(`ride/${rideId}`, 'rider-stop');
+      sleep(6000);
       scrollTo('محتاج حاجة في السكة؟');
       sleep(1200);
       show('04-rider-stop-card');
@@ -7301,13 +7301,17 @@ function shopCourierPass({ small = false, withPhoto = false } = {}) {
         }
         sleep(2500);
         note(`picker: ${show('photo-picker').slice(0, 12).join(' | ')}`);
-        const cells = uiNodes().filter((n) => n.area > 12000 && n.x > 0 && n.y > 0);
-        const cell = cells.sort((a, b) => b.area - a.area)[0];
-        if (cell) {
-          adb(['shell', 'input', 'tap', String(cell.x), String(cell.y)]);
-          sleep(3500);
+        // The picker lists the picture by its date ("Photo taken on ..."); that
+        // node is the cell to tap. Tapping a label or a tab lands on "No albums".
+        const photo = uiNodes().find((n) => /photo taken|صورة|image/i.test(`${n.text} ${n.desc}`));
+        if (photo) {
+          adb(['shell', 'input', 'tap', String(photo.x), String(photo.y)]);
+          sleep(4000);
         } else {
-          note('picker: no picture cell found to tap');
+          const cells = uiNodes().filter((n) => n.area > 12000 && n.x > 0 && n.y > 0);
+          const cell = cells.sort((a, b) => b.area - a.area)[0];
+          if (cell) { adb(['shell', 'input', 'tap', String(cell.x), String(cell.y)]); sleep(4000); }
+          else note('picker: no picture cell found to tap');
         }
         note(`after pick: ${show('item-photo-picked').slice(0, 12).join(' | ')}`);
       } else {
