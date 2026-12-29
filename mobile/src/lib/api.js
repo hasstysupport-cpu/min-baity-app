@@ -225,7 +225,7 @@ export async function getRide(id) {
   const row = await run(
     supabase
       .from('rides')
-      .select('id, status, vehicle, customer_id, pickup_lat, pickup_lng, pickup_text, drop_lat, drop_lng, drop_text, offered_price, final_price, driver_id, created_at, driver_pinged_at, customer_pinged_at, errand_text, errand_fee, errand_status, stop_text, stop_status, stop_extra_minutes, stop_extra_km, stop_price, providers(name, owner_id, vehicle_type, plate, phone, photo_path, vehicle_photo_path, rating, rating_count)')
+      .select('*,providers(name, owner_id, vehicle_type, plate, phone, photo_path, vehicle_photo_path, rating, rating_count)')
       .eq('id', id)
       .maybeSingle(),
   );
@@ -260,7 +260,7 @@ export function getRideMessages(rideId) {
   return run(
     supabase
       .from('ride_messages')
-      .select('id, ride_id, sender_id, sender_role, body, created_at, offer_price, offer_state')
+      .select('*')
       .eq('ride_id', rideId)
       .order('created_at'),
   );
@@ -488,7 +488,7 @@ export async function getDriverTrips(driverId, limit = 4) {
     const rows = await run(
       supabase
         .from('rides')
-        .select('id, pickup_text, drop_text, offered_price, final_price, created_at, started_at, finished_at')
+        .select('*')
         .eq('driver_id', driverId)
         .eq('status', 'completed')
         .order('created_at', { ascending: false })
@@ -1168,7 +1168,7 @@ export function getDriverActiveRide(providerId) {
       // The errand columns are here because the driver home has to show an
       // errand the customer adds mid-trip. Without them the home could not see
       // one at all, and the request sat there until he opened the trip.
-      .select('id, status, vehicle, pickup_lat, pickup_lng, pickup_text, drop_lat, drop_lng, drop_text, offered_price, final_price, customer_id, created_at, errand_text, errand_fee, errand_status, stop_text, stop_status, stop_extra_minutes, stop_extra_km, stop_price')
+      .select('*')
       .eq('driver_id', providerId)
       .in('status', ['accepted', 'arriving', 'started'])
       .order('created_at', { ascending: false })
@@ -1204,7 +1204,7 @@ export function suggestRidePrice(rideId, price) {
 }
 
 // The other half: a driver names his own number, or replaces an earlier one.
-export async function sendRideOffer(rideId, driverId, price, etaMin = 5) {
+export async function sendDriverOffer(rideId, driverId, price, etaMin = 5) {
   const row = { ride_id: rideId, driver_id: driverId, price: Number(price), eta_min: etaMin };
 
   // The demo driver can have written an offer on this driver's row before he

@@ -32,7 +32,7 @@ import {
   getRide,
   getRideCustomerContact,
   sendRideMessage,
-  sendRideOffer,
+  sendDriverOffer,
 } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth';
 import { COLORS, FUWWAH, RADIUS, SPACE } from '../../../lib/constants';
@@ -177,7 +177,7 @@ export default function DriverRequestScreen() {
     setBusy(true);
     setError('');
     try {
-      await sendRideOffer(ride.id, provider.id, value);
+      await sendDriverOffer(ride.id, provider.id, value);
       // His own line in his own thread. Without it the rider opened a chat with
       // a driver who had named a price and found an empty page, and the only
       // words in the conversation belonged to the demo driver.

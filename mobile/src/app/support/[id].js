@@ -50,7 +50,7 @@ export default function SupportThread() {
     try {
       const [mine, thread] = await Promise.all([
         getMySupportReports(30).catch(() => []),
-        getSupportThread(id),
+        getSupportThread(id).catch(() => []),
       ]);
       setReport((mine || []).find((row) => row.id === id) || null);
       setReplies(thread || []);

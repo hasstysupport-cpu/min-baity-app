@@ -29,7 +29,7 @@ import {
   acceptRideAsDriver,
   getDriverLocation,
   getMyOffers,
-  sendRideOffer,
+  sendDriverOffer,
   getDriverActiveRide,
   getDriverCompletedToday,
   getMyDriverProvider,
@@ -348,7 +348,7 @@ export default function DriverHome() {
     setBusyId(ride.id);
     setError('');
     try {
-      await sendRideOffer(ride.id, provider.id, value);
+      await sendDriverOffer(ride.id, provider.id, value);
       await load();
     } catch (caught) {
       setError(caught.message);
