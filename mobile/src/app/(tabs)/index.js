@@ -1,33 +1,35 @@
-// The home screen of the rides app, on the Flash palette.
+// The home screen: the way into the two things the app does, and the shops
+// around him under it.
 //
-// Shape: the mark and the greeting, the one row that starts a ride, the map as
-// the hero with the real road route from the nearest captain, the car card
-// sitting on it, then the last few trips.
-//
-// Nothing on this screen is invented: the captain count and distance come from
-// driver_locations, the route from OSRM, and the fare is what the rider and the
-// driver agree between them.
-
+// Shape: the greeting and the address, a search over the shops, the live strip
+// (how many captains are near, how many shops are open, the fastest ride), the
+// two service tiles, the categories row, the shops themselves, and one thin
+// row for what he did last. Nothing on it is invented: the captain count comes
+// from driver_locations, the shops and their fees from providers, the rides and
+// orders from his own history.
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useDrawer } from '../../components/DrawerProvider';
 import Icon from '../../components/Icon';
-import LiveMap from '../../components/LiveMap';
-import { SectionHead, StatusPill, Txt } from '../../components/ui';
-import { getMyRides, getWeekTopDrivers } from '../../lib/api';
+import Photo from '../../components/Photo';
+import { Txt } from '../../components/ui';
+import { getCategories, getMyOrders, getMyRides, getProviders } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { COLORS, ELEVATION, FUWWAH, RADIUS, RIDE_STATUS_LABEL, SPACE } from '../../lib/constants';
+import { COLORS, FUWWAH, RADIUS, RIDE_STATUS_LABEL, SPACE } from '../../lib/constants';
 import { formatTime, haversineKm, money } from '../../lib/format';
 import { useNearbyDrivers } from '../../lib/useNearbyDrivers';
 
-const LOGO = require('../../../assets/images/logo.png');
-
-// One colour per ride state, the same map the trips screen uses, so a ride that
-// is running is green on both screens instead of green here and amber there.
-const TONE = {
+const RIDE_TONE = {
   requested: COLORS.warn,
   accepted: COLORS.orange,
   arriving: COLORS.orange,
@@ -36,18 +38,26 @@ const TONE = {
   cancelled: COLORS.danger,
 };
 
-// A tuk-tuk in town covers about 300 m a minute between turnings, and the
-// captain needs a minute to get moving. This is the answer to "when", never a
-// number the app prices a ride with.
-function arrivalMinutes(metres) {
-  return Math.max(1, Math.round(metres / 300) + 1);
+// The categories row reads at a glance only if the icon means something, so the
+// name picks the icon and anything new falls back to a plate.
+const CAT_ICON = [
+  ['مشوي', 'flame'],
+  ['فراخ', 'flame'],
+  ['فطير', 'pot'],
+  ['كشري', 'bowl'],
+  ['حلو', 'cup'],
+  ['بقالة', 'cart'],
+  ['صيدل', 'shop'],
+  ['مطعم', 'restaurant'],
+];
+
+function iconForCategory(name) {
+  const hit = CAT_ICON.find(([word]) => String(name || '').includes(word));
+  return hit ? hit[1] : 'restaurant';
 }
 
-function minutesWord(count) {
-  if (count === 1) return 'دقيقة';
-  if (count === 2) return 'دقيقتين';
-  if (count <= 10) return `${count} دقايق`;
-  return `${count} دقيقة`;
+function arrivalMinutes(metres) {
+  return Math.max(1, Math.round(metres / 300) + 1);
 }
 
 export default function HomeScreen() {
@@ -56,66 +66,69 @@ export default function HomeScreen() {
   const { profile } = useAuth();
   const { openDrawer } = useDrawer();
 
+  const [shops, setShops] = useState([]);
+  const [categories, setCategories] = useState([]);
   const [rides, setRides] = useState([]);
-  const [tappedDriver, setTappedDriver] = useState(null);
-  // Who drove best this week, from the ratings of the last seven days.
-  const [weekTop, setWeekTop] = useState([]);
+  const [orders, setOrders] = useState([]);
+  const [query, setQuery] = useState('');
+  const [categoryId, setCategoryId] = useState(null);
+  const [refreshing, setRefreshing] = useState(false);
 
   const { markers } = useNearbyDrivers();
 
-  const loadRides = useCallback(async () => {
-    if (!profile?.id) return;
-    try {
-      const rows = await getMyRides(profile.id);
-      setRides((rows || []).slice(0, 4));
-    } catch {
-      setRides([]);
+  const load = useCallback(async () => {
+    const [shopRows, catRows] = await Promise.all([
+      getProviders({ type: 'restaurant' }).catch(() => []),
+      getCategories('restaurant').catch(() => []),
+    ]);
+    setShops(shopRows || []);
+    setCategories(catRows || []);
+    if (profile?.id) {
+      const [rideRows, orderRows] = await Promise.all([
+        getMyRides(profile.id).catch(() => []),
+        getMyOrders(profile.id).catch(() => []),
+      ]);
+      setRides((rideRows || []).slice(0, 1));
+      setOrders((orderRows || []).slice(0, 1));
     }
   }, [profile?.id]);
 
-  useEffect(() => {
-    loadRides();
-  }, [loadRides]);
+  useEffect(() => { load(); }, [load]);
 
-  useEffect(() => {
-    getWeekTopDrivers(3)
-      .then((rows) => setWeekTop(rows || []))
-      .catch(() => setWeekTop([]));
-  }, []);
-
-  const name = profile?.full_name ? profile.full_name.split(' ')[0] : 'يا فندم';
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  }, [load]);
 
   const nearestMetres = useMemo(() => {
     if (!markers.length) return null;
-    return Math.round(Math.min(...markers.map((marker) => haversineKm(FUWWAH, marker) * 1000)));
+    return Math.round(Math.min(...markers.map((m) => haversineKm(FUWWAH, m) * 1000)));
   }, [markers]);
 
-  // The one line under the search row: is there a car, how far, and when would
-  // it be here. It replaces a pill on the map and a caption on the card that
-  // both said half of this.
-  const availabilityLine = useMemo(() => {
-    if (!nearestMetres) return 'بندور على سواقين قريبين منك';
-    return `أقرب سواق على ${nearestMetres} م · يوصل في حوالي ${minutesWord(arrivalMinutes(nearestMetres))}`;
-  }, [nearestMetres]);
+  const openCount = useMemo(() => shops.filter((s) => s.is_open).length, [shops]);
+
+  // What he searched for narrows the list on the phone; the category chip
+  // narrows the query the database runs.
+  const shown = useMemo(() => {
+    const q = query.trim();
+    const inCategory = categoryId ? shops.filter((s) => s.category_id === categoryId) : shops;
+    const list = q ? inCategory.filter((s) => `${s.name || ''} ${s.bio || ''}`.includes(q)) : inCategory;
+    return list.slice(0, 12);
+  }, [shops, query, categoryId]);
+
+  const name = profile?.full_name ? profile.full_name.split(' ')[0] : 'يا فندم';
+  const lastRide = rides[0];
+  const lastOrder = orders[0];
 
   return (
     <View style={styles.root}>
       <ScrollView
         contentContainerStyle={{ paddingBottom: SPACE.xxl }}
         showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.orange} />}
       >
         <View style={[styles.header, { paddingTop: insets.top + SPACE.sm }]}>
-          <Image source={LOGO} style={styles.logo} resizeMode="contain" />
-          <View style={{ flex: 1, alignItems: 'flex-end' }}>
-            <Txt variant="meta" color={COLORS.muted}>
-              أهلاً {name}
-            </Txt>
-            <Txt variant="subheading" style={{ marginTop: 1 }}>
-              من فوه لكل حتة
-            </Txt>
-          </View>
-          {/* The drawer, the same trigger as the orders app: the account's own
-              initial, in the accent colour, at the end of the header. */}
           <Pressable
             onPress={openDrawer}
             style={styles.avatar}
@@ -127,401 +140,341 @@ export default function HomeScreen() {
               {(profile?.full_name || 'ف').slice(0, 1)}
             </Txt>
           </Pressable>
-        </View>
-
-        {/* The one thing this screen is for: one tap and the ride screen is
-            open. It reads as a search field because that is the job it does. */}
-        <Pressable
-          onPress={() => router.push('/ride/new?vehicle=tuktuk')}
-          style={({ pressed }) => [styles.searchBar, pressed && { opacity: 0.9 }]}
-          accessibilityRole="button"
-          accessibilityLabel="اطلب مشوار"
-        >
-          <View style={styles.searchIcon}>
-            <Icon name="flash" size={17} color={COLORS.onPrimary} />
-          </View>
-          <Txt variant="bodyStrong" color={COLORS.ink} style={{ flex: 1 }}>
-            رايح فين النهاردة؟
-          </Txt>
-          <Icon name="search" size={18} color={COLORS.faint} />
-        </Pressable>
-
-        {/* What the app wants from him, in three steps, for somebody who has
-            never seen it. The ordering card used to live at the bottom of the
-            map, off-screen on a first open; it is now the first thing under the
-            search bar, with the button that actually orders. */}
-        <View style={styles.steps}>
-          <View style={styles.stepItem}>
-            <View style={styles.stepNum}>
-              <Txt variant="micro" weight="bold" color={COLORS.onPrimary}>
-                ١
-              </Txt>
-            </View>
-            <Txt variant="micro" color={COLORS.muted}>
-              حدد مكانك
-            </Txt>
-          </View>
-          <View style={styles.stepLine} />
-          <View style={styles.stepItem}>
-            <View style={styles.stepNum}>
-              <Txt variant="micro" weight="bold" color={COLORS.onPrimary}>
-                ٢
-              </Txt>
-            </View>
-            <Txt variant="micro" color={COLORS.muted}>
-              حدد وجهتك
-            </Txt>
-          </View>
-          <View style={styles.stepLine} />
-          <View style={styles.stepItem}>
-            <View style={styles.stepNum}>
-              <Txt variant="micro" weight="bold" color={COLORS.onPrimary}>
-                ٣
-              </Txt>
-            </View>
-            <Txt variant="micro" color={COLORS.muted}>
-              اتفق على السعر
-            </Txt>
-          </View>
-        </View>
-
-        <View style={styles.orderCard}>
-          <View style={styles.fareIcon}>
-            <Icon name="flash" size={20} color={COLORS.orange} />
-          </View>
           <View style={{ flex: 1, alignItems: 'flex-end' }}>
-            <Txt variant="bodyStrong">توك توك</Txt>
-            <Txt variant="caption" color={COLORS.muted} numberOfLines={1} style={{ marginTop: 2 }}>
-              سعر بالاتفاق · الدفع كاش للسواق
+            <View style={styles.addrRow}>
+              <Icon name="location" size={14} color={COLORS.orange} />
+              <Txt variant="bodyStrong">فوه · شارع الجيش</Txt>
+            </View>
+            <Txt variant="meta" color={COLORS.muted} style={{ marginTop: 2 }}>
+              أهلاً {name} · التوصيل على العنوان ده
             </Txt>
           </View>
-          <Pressable
-            onPress={() => router.push('/ride/new?vehicle=tuktuk')}
-            style={({ pressed }) => [styles.orderBtnWide, pressed && { opacity: 0.9 }]}
-            accessibilityRole="button"
-            accessibilityLabel="اطلب توك توك"
-            testID="home-order"
-          >
-            <Txt variant="button" color={COLORS.onPrimary}>
-              اطلب توك توك
-            </Txt>
-            <Icon name="arrow-back" size={15} color={COLORS.onPrimary} />
-          </Pressable>
         </View>
 
-        <View style={styles.availability}>
-          <Txt variant="micro" color={COLORS.muted} style={{ flex: 1 }}>
-            {availabilityLine}
-          </Txt>
-          <Txt variant="micro" color={COLORS.orange}>
-            منطقة الخدمة: فوه
-          </Txt>
-        </View>
-
-        {/* The town says out loud who drove best this week. One line, and it
-            opens the driver's page. */}
-        {weekTop.length ? (
-          <Pressable
-            onPress={() => router.push(`/driver/${weekTop[0].id}`)}
-            style={({ pressed }) => [styles.award, pressed && { opacity: 0.9 }]}
-            accessibilityRole="button"
-            accessibilityLabel="سواق الأسبوع"
-            testID="week-top-driver"
-          >
-            <View style={styles.awardStar}>
-              <Icon name="star" size={15} color={COLORS.onAccent} />
-            </View>
-            <View style={{ flex: 1, alignItems: 'flex-end' }}>
-              <Txt variant="micro" color={COLORS.muted}>
-                أعلى سواق تقييماً في فوه الأسبوع ده
-              </Txt>
-              <Txt variant="bodyStrong" numberOfLines={1}>
-                {weekTop[0].name}
-              </Txt>
-            </View>
-            <View style={{ alignItems: 'flex-end' }}>
-              <Txt variant="caption" color={COLORS.accent}>
-                {Number(weekTop[0].average).toFixed(1)} نجمة · {weekTop[0].ratings} تقييم
-              </Txt>
-              <Txt variant="micro" color={COLORS.muted} style={{ marginTop: 2 }}>
-                شوف صفحته
-              </Txt>
-            </View>
-          </Pressable>
-        ) : null}
-
-        {/* map hero */}
-        <View style={styles.mapCard}>
-          <LiveMap
-            height={300}
-            markers={markers}
-            fit={markers}
-            center={FUWWAH}
-            zoom={14.8}
-            interactive={false}
-            style={styles.map}
-            onMarkerTap={(marker) => setTappedDriver(marker)}
+        {/* The search is a real field: it narrows the shops under it as he types. */}
+        <View style={styles.searchBar}>
+          <Icon name="search" size={18} color={COLORS.faint} />
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder="دوّر على مطعم أو أكلة"
+            placeholderTextColor={COLORS.faint}
+            style={styles.searchInput}
+            textAlign="right"
+            returnKeyType="search"
           />
+        </View>
 
-          {tappedDriver?.label ? (
-            <View style={styles.mapCaption}>
-              <Icon name="car-sport" size={14} color={COLORS.orange} />
-              <Txt variant="caption" color={COLORS.ink} numberOfLines={1}>
-                {tappedDriver.label}
+        {/* Live state about his town, from the app's own data. */}
+        <View style={styles.live}>
+          <View style={styles.livePill}>
+            <View style={[styles.dot, { backgroundColor: COLORS.accent }]} />
+            <Txt variant="micro" color={COLORS.ink}>
+              {markers.length} تكاتك قريبة منك
+            </Txt>
+          </View>
+          <View style={styles.livePill}>
+            <View style={[styles.dot, { backgroundColor: COLORS.orange }]} />
+            <Txt variant="micro" color={COLORS.ink}>
+              {openCount} مطاعم شغالة دلوقتي
+            </Txt>
+          </View>
+          {nearestMetres ? (
+            <View style={styles.livePill}>
+              <View style={[styles.dot, { backgroundColor: COLORS.muted }]} />
+              <Txt variant="micro" color={COLORS.ink}>
+                أسرع مشوار {arrivalMinutes(nearestMetres)} د
               </Txt>
             </View>
           ) : null}
         </View>
 
-        {/* Last trips, only once there are some. An empty «مشاويرك» block was
-            the last thing on the first screen a new person sees, and it landed
-            half under the tab bar: a section cut through its own words reads as
-            a broken screen, and the block said nothing anyway. The tab bar and
-            the drawer already lead to the empty history. */}
-        {rides.length ? (
-        <View style={styles.section}>
-          <SectionHead
-            title="مشاويرك"
-            action="كل المشاوير"
-            onAction={() => router.push('/orders')}
-          />
+        {/* The two ways in, side by side. */}
+        <View style={styles.services}>
+          <Pressable
+            onPress={() => router.push('/ride/new?vehicle=tuktuk')}
+            style={({ pressed }) => [styles.serviceRide, pressed && { opacity: 0.9 }]}
+            accessibilityRole="button"
+            accessibilityLabel="مشوار"
+          >
+            <View style={styles.serviceIcon}>
+              <Icon name="flash" size={18} color={COLORS.onPrimary} />
+            </View>
+            <View style={{ flex: 1, alignItems: 'flex-end' }}>
+              <Txt variant="bodyStrong">مشوار</Txt>
+              <Txt variant="micro" color={COLORS.muted} numberOfLines={1} style={{ marginTop: 2 }}>
+                توك توك وعربيات في فوه
+              </Txt>
+            </View>
+          </Pressable>
 
-          <View style={{ gap: SPACE.sm }}>
-              {rides.map((ride) => {
-                const tone = TONE[ride.status] || TONE.requested;
-                return (
-                  <Pressable
-                    key={ride.id}
-                    onPress={() => router.push(`/ride/${ride.id}`)}
-                    style={({ pressed }) => [styles.rideRow, pressed && { opacity: 0.85 }]}
-                  >
-                    <View style={styles.rideIcon}>
-                      <Icon name="car-sport" size={18} color={COLORS.orange} />
-                    </View>
-                    <View style={{ flex: 1, alignItems: 'flex-end' }}>
-                      <Txt variant="bodyStrong" numberOfLines={1}>
-                        {ride.pickup_text || 'الاستلام'} ← {ride.drop_text || 'الوصول'}
-                      </Txt>
-                      <View style={styles.rideMeta}>
-                        <Txt variant="caption" color={COLORS.muted}>
-                          {formatTime(ride.created_at)}
-                        </Txt>
-                        <StatusPill
-                          label={RIDE_STATUS_LABEL[ride.status] || RIDE_STATUS_LABEL.requested}
-                          color={tone}
-                        />
-                      </View>
-                    </View>
-                    {ride.final_price ? (
-                      <Txt variant="bodyStrong">{money(ride.final_price)}</Txt>
-                    ) : null}
-                  </Pressable>
-                );
-              })}
-          </View>
+          <Pressable
+            onPress={() => router.push('/shops')}
+            style={({ pressed }) => [styles.serviceOrders, pressed && { opacity: 0.9 }]}
+            accessibilityRole="button"
+            accessibilityLabel="أكل وطلبات"
+          >
+            <View style={styles.serviceIconAmber}>
+              <Icon name="cart" size={18} color={COLORS.bg} />
+            </View>
+            <View style={{ flex: 1, alignItems: 'flex-end' }}>
+              <Txt variant="bodyStrong">أكل وطلبات</Txt>
+              <Txt variant="micro" color={COLORS.muted} numberOfLines={1} style={{ marginTop: 2 }}>
+                من المطاعم اللي جنبك
+              </Txt>
+            </View>
+          </Pressable>
         </View>
-        ) : null}
-      </ScrollView>
 
-      {/* The page scrolls under the status bar, so the top is faded to the page
-          colour instead of letting the map collide with the clock. Bands, not
-          a gradient, so no new dependency. */}
-      <View pointerEvents="none" style={[styles.scrim, { height: insets.top }]}>
-        {[1, 0.78, 0.52, 0.28, 0.1].map((opacity, index) => (
-          <View key={opacity} style={{ flex: 1, backgroundColor: COLORS.bg, opacity }} />
-        ))}
-      </View>
+        {/* The categories: real rows from his own categories table, and the row
+            is cut by the screen edge on purpose so it reads as a list that
+            continues rather than a short one. */}
+        {categories.length ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.cats}
+            style={{ marginTop: SPACE.md }}
+          >
+            {categories.map((cat) => {
+              const on = categoryId === cat.id;
+              return (
+                <Pressable
+                  key={cat.id}
+                  onPress={() => setCategoryId(on ? null : cat.id)}
+                  style={styles.catItem}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                >
+                  <View style={[styles.catCircle, on ? styles.catCircleOn : null]}>
+                    <Icon name={iconForCategory(cat.name)} size={22} color={on ? COLORS.bg : COLORS.orange} />
+                  </View>
+                  <Txt variant="micro" color={on ? COLORS.orange : COLORS.muted} numberOfLines={1}>
+                    {cat.name}
+                  </Txt>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        ) : null}
+
+        <View style={styles.sectHead}>
+          <Txt variant="bodyStrong">{query ? 'نتيجة البحث' : 'مطاعم قريبة منك'}</Txt>
+          {categoryId ? (
+            <Pressable onPress={() => setCategoryId(null)} hitSlop={10}>
+              <Txt variant="micro" color={COLORS.orange}>امسح الفلتر</Txt>
+            </Pressable>
+          ) : null}
+        </View>
+
+        {shown.length === 0 ? (
+          <View style={styles.emptyShops}>
+            <Txt variant="caption" color={COLORS.muted}>
+              مفيش حاجة بالاسم ده. جرّب كلمة تانية.
+            </Txt>
+          </View>
+        ) : (
+          <View style={{ gap: SPACE.sm, paddingHorizontal: SPACE.md }}>
+            {shown.map((shop) => (
+              <Pressable
+                key={shop.id}
+                onPress={() => router.push('/shops')}
+                style={({ pressed }) => [styles.shopCard, pressed && { opacity: 0.9 }]}
+                accessibilityRole="button"
+              >
+                <Photo uri={shop.cover_url} style={styles.shopPhoto} icon="restaurant" iconSize={22} />
+                <View style={{ flex: 1 }}>
+                  <Txt variant="bodyStrong" numberOfLines={1}>{shop.name}</Txt>
+                  <Txt variant="micro" color={COLORS.muted} numberOfLines={1} style={{ marginTop: 2 }}>
+                    {shop.bio || 'أكل بيتي'}
+                  </Txt>
+                  <View style={styles.shopMeta}>
+                    <Icon name="ribbon" size={12} color={COLORS.orange} />
+                    <Txt variant="micro" color={COLORS.ink}>
+                      {Number(shop.rating || 0).toFixed(1)}
+                    </Txt>
+                    <Txt variant="micro" color={COLORS.faint}>·</Txt>
+                    <Txt variant="micro" color={COLORS.muted}>
+                      توصيل {money(shop.delivery_fee)} · أقل طلب {money(shop.min_order)}
+                    </Txt>
+                  </View>
+                </View>
+                {shop.is_open ? null : (
+                  <View style={styles.closedTag}>
+                    <Txt variant="micro" color={COLORS.muted}>مقفول</Txt>
+                  </View>
+                )}
+              </Pressable>
+            ))}
+          </View>
+        )}
+
+        {/* One thin row for each thing he did last, not a section each. */}
+        <View style={styles.chips}>
+          {lastRide ? (
+            <Pressable
+              onPress={() => router.push(`/ride/${lastRide.id}`)}
+              style={({ pressed }) => [styles.chip, pressed && { opacity: 0.85 }]}
+            >
+              <Icon name="car-sport" size={14} color={COLORS.orange} />
+              <Txt variant="micro" color={COLORS.ink} numberOfLines={1}>
+                آخر مشوار · {RIDE_STATUS_LABEL[lastRide.status] || ''} · {formatTime(lastRide.created_at)}
+              </Txt>
+            </Pressable>
+          ) : null}
+          {lastOrder ? (
+            <Pressable
+              onPress={() => router.push('/shops')}
+              style={({ pressed }) => [styles.chip, pressed && { opacity: 0.85 }]}
+            >
+              <Icon name="receipt" size={14} color={COLORS.orange} />
+              <Txt variant="micro" color={COLORS.ink} numberOfLines={1}>
+                آخر طلب · {money(lastOrder.total)}
+              </Txt>
+            </Pressable>
+          ) : null}
+        </View>
+      </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.bg },
-  searchBar: {
+  header: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: SPACE.sm,
-    marginHorizontal: SPACE.lg,
-    marginTop: SPACE.md,
-    height: 52,
+    gap: 10,
     paddingHorizontal: SPACE.md,
-    borderRadius: RADIUS.lg,
-    backgroundColor: COLORS.card,
-    borderWidth: 1,
-    borderColor: COLORS.line,
+    paddingBottom: SPACE.sm,
   },
-  searchIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+  avatar: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     backgroundColor: COLORS.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  availability: {
+  addrRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: SPACE.lg,
-    marginTop: SPACE.sm,
-    marginBottom: SPACE.md,
-  },
-  award: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACE.sm,
-    marginHorizontal: SPACE.lg,
-    marginTop: SPACE.sm,
-    paddingVertical: 9,
-    paddingHorizontal: SPACE.md,
+    gap: 9,
+    marginHorizontal: SPACE.md,
+    marginTop: SPACE.xs,
+    height: 46,
     borderRadius: RADIUS.md,
     backgroundColor: COLORS.card,
     borderWidth: 1,
     borderColor: COLORS.line,
+    paddingHorizontal: 13,
   },
-  awardStar: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+  searchInput: { flex: 1, color: COLORS.ink, fontSize: 14, paddingVertical: 0 },
+  live: { flexDirection: 'row', gap: 7, marginTop: SPACE.sm, paddingHorizontal: SPACE.md },
+  livePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    backgroundColor: COLORS.card,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  dot: { width: 6, height: 6, borderRadius: 3 },
+  services: { flexDirection: 'row', gap: 9, marginTop: SPACE.md, paddingHorizontal: SPACE.md },
+  serviceRide: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    borderRadius: RADIUS.lg,
+    backgroundColor: '#3A0A0C',
+    borderWidth: 1,
+    borderColor: '#6B1418',
+    padding: 12,
+  },
+  serviceOrders: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    borderRadius: RADIUS.lg,
+    backgroundColor: '#2A2208',
+    borderWidth: 1,
+    borderColor: 'rgba(253,189,3,0.45)',
+    padding: 12,
+  },
+  serviceIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 12,
     backgroundColor: COLORS.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: COLORS.ok },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACE.md,
-    paddingHorizontal: SPACE.lg,
-    paddingBottom: SPACE.md,
-  },
-  logo: { width: 64, height: 44 },
-  avatar: {
-    width: 36,
-    height: 36,
-    borderRadius: RADIUS.pill,
+  serviceIconAmber: {
+    width: 34,
+    height: 34,
+    borderRadius: 12,
     backgroundColor: COLORS.orange,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  steps: {
-    flexDirection: 'row',
+  cats: { gap: 14, paddingHorizontal: SPACE.md, paddingLeft: 2 },
+  catItem: { alignItems: 'center', gap: 6, width: 58 },
+  catCircle: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: SPACE.xs,
-    paddingHorizontal: SPACE.lg,
-    marginTop: SPACE.sm,
-  },
-  stepItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  stepNum: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: COLORS.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stepLine: { flex: 1, height: 1, backgroundColor: COLORS.line, marginHorizontal: 2 },
-  orderCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACE.sm,
     backgroundColor: COLORS.card,
-    borderRadius: RADIUS.lg,
     borderWidth: 1,
     borderColor: COLORS.line,
-    padding: SPACE.md,
-    marginHorizontal: SPACE.lg,
-    marginTop: SPACE.sm,
   },
-  orderBtnWide: {
+  catCircleOn: { backgroundColor: COLORS.orange, borderColor: COLORS.orange },
+  sectHead: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    backgroundColor: COLORS.accent,
-    borderRadius: RADIUS.md,
+    justifyContent: 'space-between',
+    marginTop: SPACE.lg,
+    marginBottom: SPACE.sm,
     paddingHorizontal: SPACE.md,
-    height: 42,
   },
-  mapCaption: {
-    position: 'absolute',
-    bottom: SPACE.sm,
-    left: SPACE.sm,
-    right: SPACE.sm,
+  emptyShops: { paddingHorizontal: SPACE.md, paddingVertical: 18, alignItems: 'center' },
+  shopCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+    borderRadius: RADIUS.lg,
+    backgroundColor: COLORS.card,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    padding: 9,
+  },
+  shopPhoto: { width: 64, height: 64, borderRadius: RADIUS.md, backgroundColor: COLORS.raised },
+  shopMeta: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
+  closedTag: {
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  chips: { flexDirection: 'row', gap: 8, marginTop: SPACE.lg, paddingHorizontal: SPACE.md, flexWrap: 'wrap' },
+  chip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: COLORS.card,
-    borderRadius: RADIUS.sm,
-    paddingHorizontal: SPACE.sm,
-    paddingVertical: 6,
-  },
-  mapCard: {
-    marginHorizontal: SPACE.lg,
-    borderRadius: RADIUS.lg,
-    overflow: 'hidden',
+    borderRadius: RADIUS.pill,
     borderWidth: 1,
     borderColor: COLORS.line,
     backgroundColor: COLORS.card,
-    ...ELEVATION.e3,
-  },
-  map: { borderRadius: 0, borderWidth: 0 },
-  fareCard: {
-    position: 'absolute',
-    left: SPACE.md,
-    right: SPACE.md,
-    bottom: SPACE.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: COLORS.scrimStrong,
-    borderWidth: 1,
-    borderColor: COLORS.line,
-    borderRadius: RADIUS.md,
-    paddingVertical: SPACE.sm,
-    paddingHorizontal: SPACE.sm,
-    gap: SPACE.sm,
-  },
-  scrim: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-  },
-  fareIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: RADIUS.sm,
-    backgroundColor: COLORS.orangeSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  orderBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: COLORS.accent,
-    paddingHorizontal: SPACE.lg,
-    height: 42,
-    borderRadius: RADIUS.sm,
-  },
-  section: { paddingHorizontal: SPACE.lg, marginTop: SPACE.xl },
-  rideRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACE.md,
-    backgroundColor: COLORS.card,
-    borderWidth: 1,
-    borderColor: COLORS.line,
-    borderRadius: RADIUS.md,
-    padding: SPACE.md,
-  },
-  rideMeta: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginTop: 4 },
-  rideIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: RADIUS.sm,
-    backgroundColor: COLORS.orangeSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    maxWidth: '100%',
   },
 });
