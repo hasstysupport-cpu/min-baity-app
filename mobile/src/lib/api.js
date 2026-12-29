@@ -733,6 +733,96 @@ export function getEarnings(providerId) {
   );
 }
 
+// --- couriers --------------------------------------------------------------
+
+// The courier is his own row, tied to his login. Everything below reads or
+// writes the tables added by 2026-12-30-couriers.sql.
+export function getMyCourier(ownerId) {
+  return run(
+    supabase
+      .from('couriers')
+      .select('id, name, phone, vehicle, is_online, photo_path')
+      .eq('owner_id', ownerId)
+      .maybeSingle(),
+  );
+}
+
+export function createCourier({ ownerId, name, phone, vehicle }) {
+  return run(
+    supabase
+      .from('couriers')
+      .insert({ owner_id: ownerId, name, phone, vehicle })
+      .select()
+      .single(),
+  );
+}
+
+export function setCourierOnline(id, isOnline) {
+  return run(supabase.from('couriers').update({ is_online: isOnline }).eq('id', id).select().maybeSingle());
+}
+
+// What a courier can pick up: ready at the shop and nobody carrying it yet.
+export function getReadyOrders() {
+  return run(
+    supabase
+      .from('orders')
+      .select('id, status, subtotal, delivery_fee, total, address_note, created_at, providers(name, phone)')
+      .is('courier_id', null)
+      .eq('status', 'ready')
+      .order('created_at', { ascending: false })
+      .limit(20),
+  );
+}
+
+// The one he is carrying, if any.
+export function getCourierLiveOrder(courierId) {
+  return run(
+    supabase
+      .from('orders')
+      .select('id, status, subtotal, delivery_fee, total, address_note, created_at, providers(name, phone), order_items(title, qty, price)')
+      .eq('courier_id', courierId)
+      .in('status', ['ready', 'picked_up'])
+      .order('created_at', { ascending: false })
+      .limit(1),
+  );
+}
+
+export function takeOrder(orderId, courierId) {
+  return run(
+    supabase
+      .from('orders')
+      .update({ courier_id: courierId, status: 'picked_up', picked_up_at: new Date().toISOString() })
+      .eq('id', orderId)
+      .select()
+      .maybeSingle(),
+  );
+}
+
+export function deliverOrder(orderId) {
+  return run(
+    supabase
+      .from('orders')
+      .update({ status: 'delivered', delivered_at: new Date().toISOString() })
+      .eq('id', orderId)
+      .select()
+      .maybeSingle(),
+  );
+}
+
+// What he keeps: the delivery fee on every order he closed. The items were
+// never his money, so they are not in this sum.
+export function getCourierEarnings(courierId) {
+  return run(
+    supabase
+      .from('orders')
+      .select('delivery_fee, delivered_at')
+      .eq('courier_id', courierId)
+      .eq('status', 'delivered')
+      .order('delivered_at', { ascending: false })
+      .limit(100),
+  );
+}
+
 // --- storage ---------------------------------------------------------------
 
 export async function uploadImage(userId, uri, folder = 'listings') {
