@@ -225,7 +225,7 @@ export async function getRide(id) {
   const row = await run(
     supabase
       .from('rides')
-      .select('id, status, vehicle, customer_id, pickup_lat, pickup_lng, pickup_text, drop_lat, drop_lng, drop_text, offered_price, final_price, driver_id, created_at, driver_pinged_at, customer_pinged_at, errand_text, errand_fee, errand_status, providers(name, owner_id, vehicle_type, plate, phone, photo_path, vehicle_photo_path, rating, rating_count)')
+      .select('id, status, vehicle, customer_id, pickup_lat, pickup_lng, pickup_text, drop_lat, drop_lng, drop_text, offered_price, final_price, driver_id, created_at, driver_pinged_at, customer_pinged_at, errand_text, errand_fee, errand_status, stop_text, stop_status, stop_extra_minutes, stop_extra_km, stop_price, providers(name, owner_id, vehicle_type, plate, phone, photo_path, vehicle_photo_path, rating, rating_count)')
       .eq('id', id)
       .maybeSingle(),
   );
@@ -412,6 +412,27 @@ export function getWeekTopDrivers(limit = 3) {
 // His last finished trips, for the page a rider opens from the ride. The row is
 // read whole rather than by column list, so a project without the started_at /
 // finished_at migration still answers and the rows simply carry no duration.
+// A stop on the way: the rider names the place, the driver answers, and the
+// price for it is said in the thread rather than typed by the rider.
+export function askRideStop({ rideId, place, extraMinutes, extraKm }) {
+  return run(
+    supabase.rpc('ask_ride_stop', {
+      target_ride: rideId,
+      place,
+      extra_minutes: extraMinutes ?? null,
+      extra_km: extraKm ?? null,
+    }),
+  );
+}
+
+export function answerRideStop({ rideId, accept }) {
+  return run(supabase.rpc('answer_ride_stop', { target_ride: rideId, accept }));
+}
+
+export function answerRideOffer({ messageId, accept }) {
+  return run(supabase.rpc('answer_ride_offer', { message_id: messageId, accept }));
+}
+
 export async function getDriverTrips(driverId, limit = 4) {
   // The function is the way in: it answers for a rider looking at a driver's
   // page without opening the rides table to him. Until the project has taken
@@ -1104,7 +1125,7 @@ export function getDriverActiveRide(providerId) {
       // The errand columns are here because the driver home has to show an
       // errand the customer adds mid-trip. Without them the home could not see
       // one at all, and the request sat there until he opened the trip.
-      .select('id, status, vehicle, pickup_lat, pickup_lng, pickup_text, drop_lat, drop_lng, drop_text, offered_price, final_price, customer_id, created_at, errand_text, errand_fee, errand_status')
+      .select('id, status, vehicle, pickup_lat, pickup_lng, pickup_text, drop_lat, drop_lng, drop_text, offered_price, final_price, customer_id, created_at, errand_text, errand_fee, errand_status, stop_text, stop_status, stop_extra_minutes, stop_extra_km, stop_price')
       .eq('driver_id', providerId)
       .in('status', ['accepted', 'arriving', 'started'])
       .order('created_at', { ascending: false })

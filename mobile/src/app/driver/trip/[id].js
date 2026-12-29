@@ -32,6 +32,7 @@ import { ErrorNote, Txt } from '../../../components/ui';
 import { useDialog } from '../../../components/DialogProvider';
 import {
   answerRideErrand,
+  answerRideStop,
   getMyDriverProvider,
   getRide,
   getLastRideMessageFrom,
@@ -84,6 +85,7 @@ export default function DriverTrip() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [errandBusy, setErrandBusy] = useState(false);
+  const [stopBusy, setStopBusy] = useState(false);
   // An errand the customer adds while the driver is already on his way. It used
   // to reach him only by opening this screen again, so it could sit unseen for
   // the whole trip; now it lands here by itself and raises the phone.
@@ -297,6 +299,22 @@ export default function DriverTrip() {
 
   // The customer asked for something on the way. A yes or a no, and the
   // customer's screen says which.
+  // The stop the customer added while he is already moving. Accepting moves his
+  // route, so the answer is his, and the money is settled between them in the
+  // thread: this card never asks him for a price.
+  const answerStop = async (accept) => {
+    setStopBusy(true);
+    setError('');
+    try {
+      await answerRideStop({ rideId: ride.id, accept });
+      await load();
+    } catch (caught) {
+      setError(caught.message);
+    } finally {
+      setStopBusy(false);
+    }
+  };
+
   const answerErrand = async (accept) => {
     setErrandBusy(true);
     setError('');
@@ -476,6 +494,55 @@ export default function DriverTrip() {
         contentContainerStyle={{ padding: SPACE.lg, paddingBottom: 150, flexGrow: 1 }}
         showsVerticalScrollIndicator={false}
       >
+        {/* the stop the customer added: his route moves, so he is the one who says yes */}
+        {ride?.stop_status === 'asked' ? (
+          <View style={[styles.card, styles.errandAlertCard]} testID="stop-alert">
+            <View style={styles.errandAlertHead}>
+              <Icon name="navigate" size={16} color={COLORS.orange} />
+              <Txt variant="bodyStrong" color={COLORS.orange} style={{ flex: 1, marginRight: 6 }}>
+                الراكب زوّد محطة
+              </Txt>
+            </View>
+            <Txt variant="body" color={COLORS.ink} style={{ marginTop: SPACE.xs }}>
+              {ride.stop_text}
+            </Txt>
+            {ride.stop_extra_minutes || ride.stop_extra_km ? (
+              <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 2 }}>
+                الطريق هيطول {ride.stop_extra_minutes ? `${ride.stop_extra_minutes} دقيقة` : ''}
+                {ride.stop_extra_minutes && ride.stop_extra_km ? ' · ' : ''}
+                {ride.stop_extra_km ? `${ride.stop_extra_km} كم` : ''}
+              </Txt>
+            ) : null}
+            <Txt variant="caption" color={COLORS.accent} style={{ marginTop: 2 }}>
+              السعر بتتفق عليه مع الراكب في الشات
+            </Txt>
+            <View style={styles.errandButtons}>
+              <Pressable
+                onPress={() => answerStop(true)}
+                disabled={stopBusy}
+                style={({ pressed }) => [styles.errandYes, (stopBusy || pressed) && { opacity: 0.85 }]}
+                accessibilityRole="button"
+                testID="stop-accept"
+              >
+                <Txt variant="button" color={COLORS.onPrimary}>
+                  {stopBusy ? '...' : 'أوافق وأعدّي عليها'}
+                </Txt>
+              </Pressable>
+              <Pressable
+                onPress={() => answerStop(false)}
+                disabled={stopBusy}
+                style={({ pressed }) => [styles.errandNo, (stopBusy || pressed) && { opacity: 0.85 }]}
+                accessibilityRole="button"
+                testID="stop-decline"
+              >
+                <Txt variant="button" color={COLORS.ink}>
+                  مش هقدر أعدّي عليها
+                </Txt>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
+
         {/* the errand that just landed, at the top where he cannot miss it */}
         {errandAlert ? (
           <View style={[styles.card, styles.errandAlertCard]} testID="errand-alert">

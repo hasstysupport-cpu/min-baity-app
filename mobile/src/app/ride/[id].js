@@ -43,6 +43,7 @@ import {
   pingRide,
   getMyRatingForRide,
   setRideErrand,
+  askRideStop,
   rateRide,
   suggestRidePrice,
 } from '../../lib/api';
@@ -111,6 +112,8 @@ export default function RideScreen() {
   const [ratingBusy, setRatingBusy] = useState(false);
   const [errandDraft, setErrandDraft] = useState('');
   const [errandFee, setErrandFee] = useState('5');
+  const [stopDraft, setStopDraft] = useState('');
+  const [stopBusy, setStopBusy] = useState(false);
   const [errandBusy, setErrandBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -611,13 +614,31 @@ export default function RideScreen() {
     setErrandBusy(true);
     setError('');
     try {
-      await setRideErrand({ rideId: ride.id, text, fee: Number(errandFee) || 0 });
+      // No fee from the rider: the price is the driver's to say in the thread.
+      await setRideErrand({ rideId: ride.id, text, fee: 0 });
       setErrandDraft('');
       await load();
     } catch (caught) {
       setError(caught.message);
     } finally {
       setErrandBusy(false);
+    }
+  };
+
+  // The stop: a place to pass by. No price here; that is said in the thread.
+  const saveStop = async () => {
+    const place = stopDraft.trim();
+    if (!place) return setError('اكتب اسم المكان');
+    setStopBusy(true);
+    setError('');
+    try {
+      await askRideStop({ rideId: ride.id, place });
+      setStopDraft('');
+      await load();
+    } catch (caught) {
+      setError(caught.message);
+    } finally {
+      setStopBusy(false);
     }
   };
 
@@ -1073,23 +1094,98 @@ export default function RideScreen() {
             </Pressable>
           ) : null}
 
-          {/* While he is on the way, the customer can ask him to bring something. */}
+          {/* While he is on the way: a stop to pass by, or something small to
+              bring. The money is not typed here; the driver says his price in
+              the thread and the rider answers it there. */}
           {['accepted', 'arriving', 'started'].includes(ride.status) && ride.driver_id ? (
-            <View style={[styles.card, styles.errandCard]}>
+            <View style={[styles.card, styles.errandCard]} testID="on-the-way-extras">
               <Txt variant="bodyStrong">محتاج حاجة في السكة؟</Txt>
               <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 2 }}>
-                اكتبها للسواق وحدد أجرة التوصيل، وتتحسب عليه مش عليك
+                محطة تعدّي عليها، أو حاجة صغيرة تجيلك. السعر بيتفق عليه في الشات.
               </Txt>
+
+              {ride.stop_text ? (
+                <View style={{ marginTop: SPACE.sm, alignItems: 'flex-end' }} testID="stop-asked">
+                  <Txt variant="body" color={COLORS.ink}>
+                    محطة: {ride.stop_text}
+                  </Txt>
+                  <View style={styles.errandStatus} testID="stop-answer-customer">
+                    <Icon
+                      name={
+                        ride.stop_status === 'accepted'
+                          ? 'checkmark-circle'
+                          : ride.stop_status === 'declined'
+                            ? 'close-circle-outline'
+                            : 'time-outline'
+                      }
+                      size={14}
+                      color={
+                        ride.stop_status === 'accepted'
+                          ? COLORS.ok
+                          : ride.stop_status === 'declined'
+                            ? COLORS.danger
+                            : COLORS.muted
+                      }
+                    />
+                    <Txt
+                      variant="caption"
+                      color={
+                        ride.stop_status === 'accepted'
+                          ? COLORS.ok
+                          : ride.stop_status === 'declined'
+                            ? COLORS.danger
+                            : COLORS.muted
+                      }
+                    >
+                      {ride.stop_status === 'accepted'
+                        ? `السواق وافق وهيعدّي عليها${ride.stop_price ? ` · ${ride.stop_price} ج.م` : ''}`
+                        : ride.stop_status === 'declined'
+                          ? 'السواق مش هقدر يعدّي عليها، والمشوار زي ما هو'
+                          : 'مستنيين رد السواق'}
+                    </Txt>
+                  </View>
+                  {ride.stop_status === 'declined' ? (
+                    <Pressable
+                      onPress={() => router.push({ pathname: '/chat/[rideId]', params: { rideId: ride.id, role: 'customer', title: driverName || 'السواق' } })}
+                      style={{ marginTop: SPACE.xs }}
+                      testID="stop-settle-in-chat"
+                    >
+                      <Txt variant="caption" color={COLORS.accent}>اتفق معاه في الشات</Txt>
+                    </Pressable>
+                  ) : null}
+                </View>
+              ) : null}
+
+              {!ride.stop_text && !ride.errand_text ? (
+                <>
+                  <TextInput
+                    value={stopDraft}
+                    onChangeText={setStopDraft}
+                    placeholder="فين المحطة؟ مثال: فرن الحاج سيد"
+                    placeholderTextColor={COLORS.faint}
+                    style={styles.rateInput}
+                    textAlign="right"
+                    testID="stop-place"
+                  />
+                  <Pressable
+                    onPress={saveStop}
+                    disabled={stopBusy}
+                    style={({ pressed }) => [styles.errandBtn, (stopBusy || pressed) && { opacity: 0.85 }]}
+                    accessibilityRole="button"
+                    testID="stop-ask"
+                  >
+                    <Txt variant="button" color={COLORS.onPrimary}>
+                      {stopBusy ? 'بنبعت...' : 'زوّد المحطة'}
+                    </Txt>
+                  </Pressable>
+                </>
+              ) : null}
+
               {ride.errand_text ? (
                 <View style={{ marginTop: SPACE.sm, alignItems: 'flex-end' }} testID="errand-asked">
                   <Txt variant="body" color={COLORS.ink}>
                     {ride.errand_text}
                   </Txt>
-                  <Txt variant="caption" color={COLORS.accent} style={{ marginTop: 2 }}>
-                    أجرة التوصيل {ride.errand_fee} ج.م
-                  </Txt>
-                  {/* The driver's answer. A request nobody read must not look
-                      like a request he agreed to. */}
                   <View style={styles.errandStatus} testID="errand-answer-customer">
                     <Icon
                       name={
@@ -1126,41 +1222,30 @@ export default function RideScreen() {
                     </Txt>
                   </View>
                 </View>
-              ) : (
+              ) : !ride.stop_text ? (
                 <>
                   <TextInput
                     value={errandDraft}
                     onChangeText={setErrandDraft}
                     placeholder="مثال: هات معاك عيش من الفرن"
                     placeholderTextColor={COLORS.faint}
-                    style={styles.rateInput}
+                    style={[styles.rateInput, { marginTop: SPACE.sm }]}
                     textAlign="right"
+                    testID="errand-text"
                   />
-                  <View style={styles.errandFeeRow}>
-                    <Pressable
-                      onPress={saveErrand}
-                      disabled={errandBusy}
-                      style={({ pressed }) => [
-                        styles.errandBtn,
-                        (errandBusy || pressed) && { opacity: 0.85 },
-                      ]}
-                      accessibilityRole="button"
-                    >
-                      <Txt variant="button" color={COLORS.onPrimary}>
-                        {errandBusy ? 'بنبعت...' : 'ابعت للسواق'}
-                      </Txt>
-                    </Pressable>
-                    <TextInput
-                      value={errandFee}
-                      onChangeText={setErrandFee}
-                      keyboardType="numeric"
-                      style={styles.feeInput}
-                      textAlign="center"
-                    />
-                    <Txt variant="caption" color={COLORS.muted}>ج.م توصيل</Txt>
-                  </View>
+                  <Pressable
+                    onPress={saveErrand}
+                    disabled={errandBusy}
+                    style={({ pressed }) => [styles.errandBtn, { marginTop: SPACE.sm }, (errandBusy || pressed) && { opacity: 0.85 }]}
+                    accessibilityRole="button"
+                    testID="errand-send"
+                  >
+                    <Txt variant="button" color={COLORS.onPrimary}>
+                      {errandBusy ? 'بنبعت...' : 'ابعته للسواق'}
+                    </Txt>
+                  </Pressable>
                 </>
-              )}
+              ) : null}
             </View>
           ) : null}
 
