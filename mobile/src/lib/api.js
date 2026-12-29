@@ -409,6 +409,31 @@ export function getWeekTopDrivers(limit = 3) {
   return run(supabase.rpc('week_top_drivers', { lim: limit, days: 7 }));
 }
 
+// His last finished trips, for the page a rider opens from the ride. The row is
+// read whole rather than by column list, so a project without the started_at /
+// finished_at migration still answers and the rows simply carry no duration.
+export async function getDriverTrips(driverId, limit = 4) {
+  // The function is the way in: it answers for a rider looking at a driver's
+  // page without opening the rides table to him. Until the project has taken
+  // the 2026-12-29 migration the function is missing, and the plain read is the
+  // fallback, which the existing policies may or may not allow.
+  try {
+    const rows = await run(supabase.rpc('driver_recent_trips', { driver_id: driverId, lim: limit }));
+    return rows || [];
+  } catch (caught) {
+    const rows = await run(
+      supabase
+        .from('rides')
+        .select('id, pickup_text, drop_text, offered_price, final_price, created_at, started_at, finished_at')
+        .eq('driver_id', driverId)
+        .eq('status', 'completed')
+        .order('created_at', { ascending: false })
+        .limit(limit),
+    ).catch(() => []);
+    return (rows || []).map((row) => ({ ...row, price: row.final_price || row.offered_price }));
+  }
+}
+
 export function getDriverRatings(driverId, limit = 10) {
   return run(
     supabase
@@ -1194,8 +1219,22 @@ export function deleteMyAccount() {
   return run(supabase.rpc('delete_my_account'));
 }
 
-export function setRideStatus(rideId, status) {
-  return run(supabase.from('rides').update({ status }).eq('id', rideId).select().maybeSingle());
+// The trip's own clock, stamped as it moves: when it started, when it ended.
+//
+// The first attempt carries the times. If the project has not taken the
+// 2026-12-29 migration yet, that update is refused for an unknown column, and
+// the second attempt writes the status alone: a driver must always be able to
+// finish a trip, whatever the database has been told about its columns.
+export async function setRideStatus(rideId, status) {
+  const patch = { status };
+  if (status === 'started') patch.started_at = new Date().toISOString();
+  if (status === 'completed') patch.finished_at = new Date().toISOString();
+  try {
+    return await run(supabase.from('rides').update(patch).eq('id', rideId).select().maybeSingle());
+  } catch (caught) {
+    if (!patch.started_at && !patch.finished_at) throw caught;
+    return run(supabase.from('rides').update({ status }).eq('id', rideId).select().maybeSingle());
+  }
 }
 
 export function putDriverLocation(providerId, { lat, lng, heading, online }) {

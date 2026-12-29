@@ -10,12 +10,33 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Button from '../../components/Button';
 import Icon from '../../components/Icon';
 import { ErrorNote, Txt } from '../../components/ui';
-import { driverPhotoUrl, getDriverProfile, getDriverRatings } from '../../lib/api';
+import { driverPhotoUrl, getDriverProfile, getDriverRatings, getDriverTrips, getWeekTopDrivers } from '../../lib/api';
 import { COLORS, RADIUS, SPACE, vehicleLabel } from '../../lib/constants';
 import { useDialog } from '../../components/DialogProvider';
 import { placeCall } from '../../lib/demo';
 import { isTopDriver } from '../../lib/badges';
 import { displayPlate } from '../../lib/plate';
+
+// How long the trip took, when the row carries its own clock. Rows that
+// finished before the timestamps existed say nothing rather than a guess.
+function tripMinutes(trip) {
+  if (!trip.started_at || !trip.finished_at) return '';
+  const ms = new Date(trip.finished_at).getTime() - new Date(trip.started_at).getTime();
+  if (!Number.isFinite(ms) || ms <= 0) return '';
+  const minutes = Math.max(1, Math.round(ms / 60000));
+  return minutes < 11 ? `${minutes} دقايق` : `${minutes} دقيقة`;
+}
+
+function shortDay(value) {
+  const date = value ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime())) return '';
+  const today = new Date();
+  const same = date.toDateString() === today.toDateString();
+  if (same) return 'النهاردة';
+  const yesterday = new Date(today.getTime() - 86400000);
+  if (date.toDateString() === yesterday.toDateString()) return 'امبارح';
+  return `${date.getDate()}/${date.getMonth() + 1}`;
+}
 
 function Stars({ value, size = 16 }) {
   return (
@@ -35,18 +56,24 @@ export default function DriverPage() {
 
   const [driver, setDriver] = useState(null);
   const [ratings, setRatings] = useState([]);
+  const [trips, setTrips] = useState([]);
+  const [weekDriver, setWeekDriver] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     if (!id) return;
     try {
-      const [profile, rows] = await Promise.all([
+      const [profile, rows, finished, week] = await Promise.all([
         getDriverProfile(id),
         getDriverRatings(id).catch(() => []),
+        getDriverTrips(id, 4).catch(() => []),
+        getWeekTopDrivers(3).catch(() => []),
       ]);
       setDriver(profile);
       setRatings(rows || []);
+      setTrips(finished || []);
+      setWeekDriver(Boolean(profile && (week || []).some((row) => row.id === profile.id)));
     } catch (caught) {
       setError(caught.message);
     } finally {
@@ -98,6 +125,11 @@ export default function DriverPage() {
             )}
             <View style={{ flex: 1, alignItems: 'flex-end' }}>
               <Txt variant="subheading">{driver.name || 'سواق'}</Txt>
+              {isTopDriver({ rating: driver.rating, ratingCount: driver.rating_count }) ? (
+                <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 2 }}>
+                  سواق مميز
+                </Txt>
+              ) : null}
               <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 2 }}>
                 {vehicleLabel(driver.vehicle_type)}
                 {driver.plate ? ` · نمرة ${displayPlate(driver.plate)}` : ''}
@@ -112,15 +144,13 @@ export default function DriverPage() {
             </View>
           </View>
 
-          {isTopDriver({ rating: driver.rating, ratingCount: driver.rating_count, trips: driver.trips }) ? (
-            <View style={[styles.card, styles.topBanner]} testID="top-driver-banner">
-              <Icon name="ribbon" size={18} color={COLORS.onAccent} />
+          {weekDriver ? (
+            <View style={styles.weekBanner} testID="week-driver-banner">
+              <Icon name="ribbon" size={18} color={COLORS.accent} />
               <View style={{ flex: 1, alignItems: 'flex-end' }}>
-                <Txt variant="bodyStrong" color={COLORS.onAccent}>
-                  سواق مميز
-                </Txt>
-                <Txt variant="caption" color={COLORS.onAccent} style={{ marginTop: 2 }}>
-                  من أحسن السواقين تقييماً في فوه
+                <Txt variant="bodyStrong" color={COLORS.accent}>سواق الأسبوع</Txt>
+                <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 2 }}>
+                  اختاره الركاب الأسبوع اللي فات
                 </Txt>
               </View>
             </View>
@@ -172,9 +202,41 @@ export default function DriverPage() {
             </View>
           ) : null}
 
-          <Txt variant="subheading" style={{ marginTop: SPACE.lg, marginBottom: SPACE.sm }}>
-            اللي الناس قالته عنه
-          </Txt>
+          {trips.length ? (
+            <>
+              <Txt variant="subheading" style={{ marginTop: SPACE.lg, marginBottom: SPACE.sm }}>
+                آخر مشاويره
+              </Txt>
+              <View style={styles.card}>
+                {trips.map((trip, index) => {
+                  const route = `${trip.pickup_text || 'من غير عنوان'} ← ${trip.drop_text || 'من غير عنوان'}`;
+                  const minutes = tripMinutes(trip);
+                  const price = trip.price || trip.final_price || trip.offered_price;
+                  return (
+                    <View key={trip.id} style={[styles.tripRow, index > 0 && styles.tripRowLine]}>
+                      <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                        <Txt variant="body" style={{ textAlign: 'right' }} numberOfLines={1}>{route}</Txt>
+                        <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 3 }}>
+                          {shortDay(trip.created_at)}
+                          {minutes ? ` · ${minutes}` : ''}
+                          {price ? ` · ${price} ج.م` : ''}
+                        </Txt>
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+            </>
+          ) : null}
+
+          <View style={styles.sectionHead}>
+            <Txt variant="subheading">اللي الركاب قالوه</Txt>
+            {ratings.length ? (
+              <Pressable onPress={() => router.push(`/driver/reviews/${id}`)} hitSlop={10} testID="all-reviews">
+                <Txt variant="caption" color={COLORS.accent}>شوف الكل</Txt>
+              </Pressable>
+            ) : null}
+          </View>
           {ratings.length === 0 ? (
             <View style={[styles.card, { padding: SPACE.md }]}>
               <Txt variant="caption" color={COLORS.muted}>
@@ -228,5 +290,24 @@ const styles = StyleSheet.create({
   },
   vehicle: { width: '100%', height: 160, borderRadius: RADIUS.md },
 
-  topBanner: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, backgroundColor: COLORS.orange, borderColor: COLORS.orange },
+  weekBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.sm,
+    marginTop: SPACE.md,
+    padding: SPACE.md,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1.5,
+    borderColor: COLORS.accent,
+    backgroundColor: COLORS.accentSoft,
+  },
+  tripRow: { padding: SPACE.md },
+  tripRowLine: { borderTopWidth: 1, borderTopColor: COLORS.line },
+  sectionHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: SPACE.lg,
+    marginBottom: SPACE.sm,
+  },
 });
