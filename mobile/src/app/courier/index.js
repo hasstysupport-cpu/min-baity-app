@@ -168,18 +168,7 @@ export default function CourierHome() {
               label="افتح حساب كابتن"
               testID="courier-signup-cta"
               style={{ flex: 0, flexGrow: 0, minHeight: 46, paddingHorizontal: 22, alignSelf: 'center' }}
-              onPress={() => {
-                // The walk proved the press lands and nothing happens; this
-                // line is how the next run tells a dead press from a refused
-                // navigation.
-                console.log('[courier] tap open signup');
-                try {
-                  router.push('/courier/signup');
-                  console.log('[courier] push returned');
-                } catch (e) {
-                  console.log('[courier] push threw', e && e.message);
-                }
-              }}
+              onPress={() => router.push('/courier/signup')}
             />
           }
         />
@@ -192,7 +181,7 @@ export default function CourierHome() {
   return (
     <View style={styles.screen}>
     <ScrollView
-      contentContainerStyle={{ padding: SPACE.md, paddingBottom: insets.bottom + (delivering ? 96 : 28) }}
+      contentContainerStyle={{ padding: SPACE.md, paddingTop: insets.top + SPACE.md, paddingBottom: insets.bottom + (delivering ? 96 : 28) }}
       refreshControl={<RefreshControl refreshing={false} onRefresh={load} tintColor={COLORS.orange} />}
     >
       <View style={styles.top}>

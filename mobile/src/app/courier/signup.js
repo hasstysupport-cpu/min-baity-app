@@ -1,7 +1,7 @@
 // حساب كابتن — the courier signs himself up on his own phone: his name, his
 // number, what he rides. No documents here, no approval queue: he is online the
 // moment he saves.
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -29,10 +29,6 @@ export default function CourierSignup() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    console.log('[courier] signup screen mounted');
-  }, []);
-
   async function save() {
     if (!user?.id) return;
     if (name.trim().length < 2) { setError('اكتب اسمك'); return; }
@@ -51,7 +47,7 @@ export default function CourierSignup() {
   return (
     <ScrollView
       style={styles.screen}
-      contentContainerStyle={{ padding: SPACE.md, paddingBottom: insets.bottom + 28 }}
+      contentContainerStyle={{ padding: SPACE.md, paddingTop: insets.top + SPACE.md, paddingBottom: insets.bottom + 28 }}
       keyboardShouldPersistTaps="handled"
     >
       <Txt size={19} weight="bold">ابقى كابتن</Txt>

@@ -219,7 +219,7 @@ export default function ShopOrders() {
   return (
     <View style={styles.screen}>
     <ScrollView
-      contentContainerStyle={{ padding: SPACE.md, paddingBottom: insets.bottom + (actions ? 112 : 28) }}
+      contentContainerStyle={{ padding: SPACE.md, paddingTop: insets.top + SPACE.md, paddingBottom: insets.bottom + (actions ? 112 : 28) }}
       refreshControl={<RefreshControl refreshing={false} onRefresh={load} tintColor={COLORS.orange} />}
     >
       <View style={styles.top}>
