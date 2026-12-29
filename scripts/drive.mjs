@@ -7026,6 +7026,117 @@ function editFlowPass() {
   back();
 }
 
+// The shop's side and the courier's side, played the way a person plays them:
+// the customer orders from a real shop, the shop accepts it, a courier takes it
+// and closes it. Every step that needs a table the migrations have not created
+// yet is expected to refuse, and the refusal is the finding, not a failure.
+function shopCourierPass({ small = false } = {}) {
+  const p = small ? 'scs' : 'sc';
+  note(`--- shop and courier${small ? ' at 320' : ''} ---`);
+  const show = (name) => {
+    const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
+    shot(`${p}-${name}`);
+    note(`${p}-${name}: ${texts.slice(0, 18).join(' | ') || 'no text nodes'}`);
+    if (!alive()) note(`${p}-${name}: APP PROCESS GONE`);
+    return texts;
+  };
+  const probe = (path, options) => {
+    try {
+      const out = rest(path, options);
+      if (out && typeof out === 'object' && !Array.isArray(out) && (out.message || out.code)) {
+        return `refused: ${String(out.message || out.code).slice(0, 160)}`;
+      }
+      return `ok: ${JSON.stringify(out).slice(0, 200)}`;
+    } catch (caught) {
+      return `threw: ${String(caught.message).slice(0, 140)}`;
+    }
+  };
+  if (small) {
+    adb(['shell', 'wm', 'size', '320x568'], { allowFail: true });
+    sleep(3000);
+  }
+  if (!SB_URL || !SB_KEY) {
+    note('shopcourier: no Supabase credentials in this job, so nothing can be set up');
+    return;
+  }
+  const rider = apiSignIn(NEG_CUSTOMER);
+  if (!rider) { note('shopcourier: the customer sign-in failed'); return; }
+
+  // A real shop to order from. If the project has none, that is the finding.
+  const shops = rest('/rest/v1/providers?select=id,name,owner_id,phone,delivery_fee,min_order,is_open&type=eq.restaurant&limit=5', { token: rider.token });
+  const shop = Array.isArray(shops) ? shops[0] : null;
+  note(`shopcourier: shops ${JSON.stringify(shops).slice(0, 300)}`);
+  if (!shop) {
+    note('shopcourier: the project has no restaurant provider, so the shop side cannot be walked');
+  }
+
+  // The customer's side first: the shop page, a dish, the cart, the order sheet.
+  freshLogin(NEG_CUSTOMER, 'flash123', 'shop customer');
+  if (shop) {
+    deepLink(`store/${shop.id}`, 'store');
+    waitForText(shop.name, 8000);
+    show('store-menu');
+    tapText('+', { label: 'add-dish', optional: true });
+    sleep(1200);
+    show('store-cart');
+    tapText('كمّل الطلب', { label: 'checkout', optional: true });
+    sleep(1500);
+    show('store-sheet');
+    const field = uiNodes().find((n) => /placeholder|عنوان|شارع/i.test(`${n.text || ''} ${n.desc || ''}`));
+    if (field) {
+      adb(['shell', 'input', 'tap', String(field.cx || field.x || 195), String(field.cy || field.y || 400)], { allowFail: true });
+      sleep(900);
+      adb(['shell', 'input', 'text', '12'], { allowFail: true });
+      sleep(700);
+    } else {
+      note('shopcourier: the address field was not found on the order sheet');
+    }
+    show('store-filled');
+    tapText('ابعت الطلب', { label: 'place-order', optional: true });
+    sleep(3000);
+    show('store-sent');
+    note(`shopcourier: orders row ${probe('/rest/v1/orders?select=id,status,total,courier_id&order=created_at.desc&limit=1', { token: rider.token })}`);
+  }
+
+  // The shop's side: the order in front of him, and the money block on it.
+  if (shop && shop.phone) {
+    const owner = apiSignIn(shop.phone);
+    if (owner) {
+      freshLogin(shop.phone, 'flash123', 'shop owner');
+      deepLink('shop', 'shop-orders');
+      sleep(2500);
+      show('shop-orders');
+      tapText('اقبل الطلب', { label: 'accept', optional: true });
+      sleep(2000);
+      show('shop-accepted');
+      note(`shopcourier: couriers table ${probe('/rest/v1/couriers?select=id,name,is_online&limit=1', { token: owner.token })}`);
+    } else {
+      note(`shopcourier: the shop owner ${shop.phone} could not sign in over the API, so the shop side is not walked`);
+    }
+  } else if (shop) {
+    note('shopcourier: the shop has no phone on its provider row, so the owner cannot be signed in');
+  }
+
+  // The courier's side: his own screen, a ready order to take, the door.
+  freshLogin(NEG_DRIVER_A, 'flash123', 'courier');
+  deepLink('courier', 'courier');
+  sleep(2500);
+  show('courier');
+  const texts = show('courier-state');
+  if (texts.some((t) => /مش كابتن/.test(t))) {
+    tapText('افتح حساب كابتن', { label: 'courier-signup', optional: true });
+    sleep(2000);
+    show('courier-signup');
+  } else {
+    tapText('استلم', { label: 'take-order', optional: true });
+    sleep(2500);
+    show('courier-taken');
+    tapText('سلّمت للعميل', { label: 'deliver', optional: true });
+    sleep(2500);
+    show('courier-delivered');
+  }
+}
+
 function main() {
   const apk = execFileSync(
     'bash',
@@ -7204,6 +7315,10 @@ function main() {
       labelsZoomPass();
     } else if (STAGE === 'e2e') {
       e2ePass();
+    } else if (STAGE === 'shopcourier') {
+      shopCourierPass();
+    } else if (STAGE === 'shopcouriersmall') {
+      shopCourierPass({ small: true });
     } else if (STAGE === 'built') {
       builtPass();
     } else if (STAGE === 'builtsmall') {
