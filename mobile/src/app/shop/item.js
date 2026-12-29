@@ -24,7 +24,11 @@ export default function ShopItem() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [form, setForm] = useState({ title: '', price: '', description: '', image_url: '', available: true });
+  // `listings.kind` is NOT NULL in his project and the editor never sent it, so
+  // saving a new dish was refused with a constraint error the shop saw as "the
+  // data is not right". A dish is the only kind this editor makes; an existing
+  // row keeps whatever kind it already has.
+  const [form, setForm] = useState({ title: '', price: '', description: '', image_url: '', available: true, kind: 'dish' });
 
   const load = useCallback(async () => {
     if (!user?.id) return;
@@ -41,6 +45,7 @@ export default function ShopItem() {
             description: row.description || '',
             image_url: row.image_url || '',
             available: row.available !== false,
+            kind: row.kind || 'dish',
           });
         }
       }
@@ -80,6 +85,7 @@ export default function ShopItem() {
         description: form.description.trim(),
         image_url: form.image_url || null,
         available: form.available,
+        kind: form.kind || 'dish',
       };
       if (id) payload.id = id;
       await upsertListing(payload);
