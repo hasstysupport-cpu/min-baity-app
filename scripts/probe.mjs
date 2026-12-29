@@ -3,8 +3,9 @@
 // candidate kind is accepted, the one dish the app needs to have.
 const URL = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
-const EMAIL = '01000000671@minbaity.app';
-const PASSWORD = 'Demo@1234';
+// The walk opens the shop while signed in as this driver account.
+const EMAIL = '01098765432@minbaity.app';
+const PASSWORD = 'flash123';
 
 const post = async (path, body, headers = {}) => {
   const res = await fetch(`${URL}${path}`, {
