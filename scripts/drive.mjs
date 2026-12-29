@@ -7117,7 +7117,7 @@ function editFlowPass() {
 // the customer orders from a real shop, the shop accepts it, a courier takes it
 // and closes it. Every step that needs a table the migrations have not created
 // yet is expected to refuse, and the refusal is the finding, not a failure.
-function shopCourierPass({ small = false } = {}) {
+function shopCourierPass({ small = false, withPhoto = false } = {}) {
   const p = small ? 'scs' : 'sc';
   note(`--- shop and courier${small ? ' at 320' : ''} ---`);
   const show = (name) => {
@@ -7280,7 +7280,7 @@ function shopCourierPass({ small = false } = {}) {
   if (tapText('المنيو', { label: 'open-menu', optional: true })) {
     sleep(3000);
     note(`shop menu: ${show('shop-menu').slice(0, 8).join(' | ')}`);
-    const emptyMenu = show('menu-before').some((line) => /0 صنف/.test(line));
+    const emptyMenu = withPhoto || show('menu-before').some((line) => /0 صنف/.test(line));
     if (!emptyMenu) note('menu already has a dish, not adding another');
     if (emptyMenu && tapText('+ صنف', { label: 'new-item', optional: true })) {
       sleep(2500);
@@ -7535,6 +7535,8 @@ function main() {
       shopCourierPass();
     } else if (STAGE === 'shopcouriersmall') {
       shopCourierPass({ small: true });
+    } else if (STAGE === 'shopphoto') {
+      shopCourierPass({ withPhoto: true });
     } else if (STAGE === 'built') {
       builtPass();
     } else if (STAGE === 'builtsmall') {
