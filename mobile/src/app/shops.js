@@ -73,7 +73,7 @@ export default function Shops() {
           {shown.map((shop) => (
             <Pressable
               key={shop.id}
-              onPress={() => router.push(`/shop/${shop.id}`)}
+              onPress={() => router.push(`/store/${shop.id}`)}
               style={({ pressed }) => [styles.card, pressed && { opacity: 0.9 }]}
               accessibilityRole="button"
             >

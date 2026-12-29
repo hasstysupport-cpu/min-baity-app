@@ -117,6 +117,21 @@ export default function HomeScreen() {
     return list.slice(0, 12);
   }, [shops, query, categoryId]);
 
+  // Three facts, taken from the shops themselves: the cheapest delivery, the
+  // lowest minimum, and how soon a captain could be at his door. Nothing here
+  // is a discount nobody gave.
+  const cheapestDelivery = useMemo(() => {
+    const open = shops.filter((s) => s.is_open && s.delivery_fee != null);
+    if (!open.length) return null;
+    return open.reduce((best, s) => (Number(s.delivery_fee) < Number(best.delivery_fee) ? s : best));
+  }, [shops]);
+
+  const lowestMinimum = useMemo(() => {
+    const open = shops.filter((s) => s.is_open && s.min_order != null);
+    if (!open.length) return null;
+    return open.reduce((best, s) => (Number(s.min_order) < Number(best.min_order) ? s : best));
+  }, [shops]);
+
   const name = profile?.full_name ? profile.full_name.split(' ')[0] : 'يا فندم';
   const lastRide = rides[0];
   const lastOrder = orders[0];
@@ -258,6 +273,60 @@ export default function HomeScreen() {
           </ScrollView>
         ) : null}
 
+        {cheapestDelivery || lowestMinimum || nearestMetres ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.offers}
+            style={{ marginTop: SPACE.md }}
+          >
+            {cheapestDelivery ? (
+              <Pressable
+                onPress={() => router.push(`/store/${cheapestDelivery.id}`)}
+                style={({ pressed }) => [styles.offer, pressed && { opacity: 0.9 }]}
+              >
+                <Txt variant="micro" color={COLORS.muted}>أقل توصيل</Txt>
+                <Txt variant="bodyStrong" numberOfLines={1} style={{ marginTop: 3 }}>
+                  {cheapestDelivery.name}
+                </Txt>
+                <Txt variant="micro" color={COLORS.orange} style={{ marginTop: 2 }}>
+                  توصيل {money(cheapestDelivery.delivery_fee)}
+                </Txt>
+              </Pressable>
+            ) : null}
+            {lowestMinimum ? (
+              <Pressable
+                onPress={() => router.push(`/store/${lowestMinimum.id}`)}
+                style={({ pressed }) => [styles.offer, pressed && { opacity: 0.9 }]}
+              >
+                <Txt variant="micro" color={COLORS.muted}>أقل طلب</Txt>
+                <Txt variant="bodyStrong" numberOfLines={1} style={{ marginTop: 3 }}>
+                  {lowestMinimum.name}
+                </Txt>
+                <Txt variant="micro" color={COLORS.orange} style={{ marginTop: 2 }}>
+                  من {money(lowestMinimum.min_order)}
+                </Txt>
+              </Pressable>
+            ) : null}
+            {nearestMetres ? (
+              <View style={styles.offer}>
+                <Txt variant="micro" color={COLORS.muted}>أسرع مشوار</Txt>
+                <Txt variant="bodyStrong" style={{ marginTop: 3 }}>{arrivalMinutes(nearestMetres)} دقايق</Txt>
+                <Txt variant="micro" color={COLORS.orange} style={{ marginTop: 2 }}>
+                  أقرب سواق {nearestMetres} م
+                </Txt>
+              </View>
+            ) : null}
+            {openCount ? (
+              <View style={styles.offer}>
+                <Txt variant="micro" color={COLORS.muted}>مفتوح دلوقتي</Txt>
+                <Txt variant="bodyStrong" style={{ marginTop: 3 }}>{openCount} مطاعم</Txt>
+                <Txt variant="micro" color={COLORS.orange} style={{ marginTop: 2 }}>بتستقبل طلبات</Txt>
+              </View>
+            ) : null}
+          </ScrollView>
+        ) : null}
+
         <View style={styles.sectHead}>
           <Txt variant="bodyStrong">{query ? 'نتيجة البحث' : 'مطاعم قريبة منك'}</Txt>
           {categoryId ? (
@@ -278,7 +347,7 @@ export default function HomeScreen() {
             {shown.map((shop) => (
               <Pressable
                 key={shop.id}
-                onPress={() => router.push('/shops')}
+                onPress={() => router.push(`/store/${shop.id}`)}
                 style={({ pressed }) => [styles.shopCard, pressed && { opacity: 0.9 }]}
                 accessibilityRole="button"
               >
@@ -463,6 +532,16 @@ const styles = StyleSheet.create({
     borderColor: COLORS.line,
     paddingHorizontal: 8,
     paddingVertical: 4,
+  },
+  offers: { gap: 9, paddingHorizontal: SPACE.md },
+  offer: {
+    minWidth: 132,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    borderColor: 'rgba(253,189,3,0.4)',
+    backgroundColor: '#1A1508',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
   chips: { flexDirection: 'row', gap: 8, marginTop: SPACE.lg, paddingHorizontal: SPACE.md, flexWrap: 'wrap' },
   chip: {
