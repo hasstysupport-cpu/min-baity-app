@@ -7285,6 +7285,35 @@ function shopCourierPass({ small = false } = {}) {
     if (emptyMenu && tapText('+ صنف', { label: 'new-item', optional: true })) {
       sleep(2500);
       note(`new item: ${show('item-form').slice(0, 8).join(' | ')}`);
+
+      // The photo slot, through the phone's own picker. The emulator has no
+      // camera roll, so one picture is made on the device (a screenshot) and
+      // put where the gallery looks. If the picker does not give it up, the
+      // frame says so and the photo is left for his phone.
+      adb(['shell', 'screencap', '-p', '/sdcard/Pictures/flash-probe.png'], { allowFail: true });
+      adb(['shell', 'am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE',
+        '-d', 'file:///sdcard/Pictures/flash-probe.png'], { allowFail: true });
+      sleep(2500);
+      if (tapText('حط صورة', { label: 'pick-photo', optional: true })) {
+        sleep(3500);
+        for (const label of ['السماح', 'Allow', 'While using the app']) {
+          tapText(label, { label: `photo-permission-${label}`, optional: true });
+        }
+        sleep(2500);
+        note(`picker: ${show('photo-picker').slice(0, 12).join(' | ')}`);
+        const cells = uiNodes().filter((n) => n.area > 12000 && n.x > 0 && n.y > 0);
+        const cell = cells.sort((a, b) => b.area - a.area)[0];
+        if (cell) {
+          adb(['shell', 'input', 'tap', String(cell.x), String(cell.y)]);
+          sleep(3500);
+        } else {
+          note('picker: no picture cell found to tap');
+        }
+        note(`after pick: ${show('item-photo-picked').slice(0, 12).join(' | ')}`);
+      } else {
+        note('the photo slot was not on the form');
+      }
+
       fillField(0, 'Falafel');
       fillField(1, '25');
       hideKeyboard();
