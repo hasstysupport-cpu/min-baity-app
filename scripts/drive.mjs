@@ -347,13 +347,20 @@ function ensureArabicIme() {
   try {
     execFileSync('curl', ['-sL', '--max-time', '90', '-o', '/tmp/ADBKeyboard.apk',
       'https://github.com/senzhk/ADBKeyBoard/raw/master/ADBKeyboard.apk'], { stdio: 'ignore' });
-    const out = adb(['shell', 'pm', 'install', '-r', '/data/local/tmp/ADBKeyboard.apk'], { allowFail: true });
-    if (!/Success/i.test(out)) {
-      execFileSync('adb', ['install', '-r', '/tmp/ADBKeyboard.apk'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    let installed = '';
+    try {
+      installed = execFileSync('adb', ['install', '-r', '/tmp/ADBKeyboard.apk'],
+        { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    } catch (error) {
+      installed = `install error: ${String(error.stdout || error.stderr || error.message).slice(0, 160)}`;
     }
-    adb(['shell', 'ime', 'enable', ADB_IME], { allowFail: true });
-    note('ADBKeyBoard installed for Arabic typing');
-    return adb(['shell', 'ime', 'list', '-s'], { allowFail: true }).includes('adbkeyboard');
+    note(`adbkeyboard install: ${String(installed).trim().slice(0, 120)}`);
+    note(`packages: ${adb(['shell', 'pm', 'list', 'packages'], { allowFail: true }).split('\n').filter((l) => /adbkey/i.test(l)).join(',') || 'none'}`);
+    const enabled = adb(['shell', 'ime', 'enable', ADB_IME], { allowFail: true });
+    note(`ime enable: ${String(enabled).trim().slice(0, 120) || 'no output'}`);
+    const list = adb(['shell', 'ime', 'list', '-a', '-s'], { allowFail: true });
+    note(`ime list: ${String(list).trim().slice(0, 200) || 'empty'}`);
+    return /adbkeyboard/i.test(list);
   } catch (error) {
     note(`ADBKeyBoard install failed: ${String(error.stderr || error.message).slice(0, 160)}`);
     return false;
@@ -7234,8 +7241,17 @@ function shopCourierPass({ small = false } = {}) {
   if (tapText('افتح حساب المحل', { label: 'open-shop-signup', optional: true })) {
     sleep(2500);
     note(`shop signup: ${show('shop-signup').slice(0, 8).join(' | ')}`);
-    const named = typeArabic(0, 'مطعم البركة');
-    if (!named) note('shop name not typed: the harness cannot put Arabic into the field');
+    let named = typeArabic(0, 'مطعم البركة');
+    if (!named) {
+      // The harness cannot put Arabic into the field on this image. A Latin name
+      // still proves whether the project lets the app write the row at all,
+      // which is the question here; the row is test data either way.
+      note('Arabic typing failed, trying a Latin name so the insert path is still tested');
+      fillField(0, 'Test Shop');
+      hideKeyboard();
+      sleep(500);
+      named = true;
+    }
     fillField(1, '01000000000');
     hideKeyboard();
     sleep(600);
