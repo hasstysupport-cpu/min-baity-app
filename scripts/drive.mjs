@@ -6321,8 +6321,13 @@ function builtPass({ small = false } = {}) {
     // A rating on the ride, so «شوف الكل» has a review to open. The page's
     // entry is only drawn when the list is not empty, and this driver had a
     // count of 7 with no rows behind it.
-    // 2. the stop, from the rider's ride screen
+    // 2. the stop, from the rider's ride screen. The card is drawn only while
+    //    the ride is on the way (accepted, arriving, started), so the driver
+    //    accepts it first — over REST, so the trip does not have to be played.
     if (rideId) {
+      const acceptSession = apiSignIn(NEG_DRIVER_A);
+      const accepted = rest(`/rest/v1/rides?id=eq.${rideId}`, { method: 'PATCH', token: (acceptSession || rider).token, prefer: 'return=representation', body: { status: 'accepted' } });
+      note(`built: ride accepted ${JSON.stringify(accepted).slice(0, 120)}`);
       // Through the app's own tabs, the way a rider gets there. A deep link to
       // /ride/<id> does not open on this build: the app comes back on the
       // launcher instead of the ride.
@@ -6346,7 +6351,7 @@ function builtPass({ small = false } = {}) {
         adb(['shell', 'input', 'swipe', '195', '700', '195', '260', '400'], { allowFail: true });
         sleep(1800);
         const seen = show(`04-rider-stop-card${i ? `-${i}` : ''}`);
-        if (seen.some((line) => /محتاج حاجة في السكة|فين المحطة|زوّد المحطة/.test(line))) {
+        if (seen.some((line) => /محتاج حاجة في السكة؟|فين المحطة|زوّد المحطة/.test(line))) {
           stopSeen = true;
           break;
         }
