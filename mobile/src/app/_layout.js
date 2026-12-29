@@ -66,7 +66,10 @@ function RootNavigator({ rtlNeedsRestart }) {
       // ride chat was sent straight home by this guard, so «كلّمنا» and the
       // chat button did nothing on his phone. The ride screen stays out: that
       // one belongs to the customer.
-      const sharedWithDrivers = ['support', 'chat', 'profile-edit'];
+      // The courier screen and the shop screen belong here too. A driver who
+      // also delivers was bounced back to the driver home the moment he opened
+      // them, so the courier side could not be reached on his phone at all.
+      const sharedWithDrivers = ['support', 'chat', 'profile-edit', 'courier', 'shop'];
       const onSharedScreen = sharedWithDrivers.includes(segments[0]);
       if (profile.role === 'driver' && !inDriver && !onSharedScreen) router.replace('/driver');
       // An approved driver row counts, not only the role: a customer who was
