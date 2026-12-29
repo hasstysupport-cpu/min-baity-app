@@ -6325,7 +6325,8 @@ function builtPass({ small = false } = {}) {
       // A rating is only accepted on a finished ride, and only from its
       // customer. The ride this pass creates is still requested, so the driver
       // closes it over REST first, then the customer rates it.
-      const done = rest(`/rest/v1/rides?id=eq.${rideId}`, { method: 'PATCH', token: driver.token, prefer: 'return=representation', body: { status: 'completed' } });
+      const driverSession = apiSignIn(NEG_DRIVER_A);
+      const done = rest(`/rest/v1/rides?id=eq.${rideId}`, { method: 'PATCH', token: (driverSession || rider).token, prefer: 'return=representation', body: { status: 'completed' } });
       note(`built: ride completed ${JSON.stringify(done).slice(0, 160)}`);
       const rated = rest('/rest/v1/ride_ratings', { method: 'POST', token: rider.token, prefer: 'return=representation', body: {
         ride_id: rideId, driver_id: provider.id, stars: 5, comment: 'مشوار مريح',
