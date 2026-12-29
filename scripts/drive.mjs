@@ -6322,6 +6322,11 @@ function builtPass({ small = false } = {}) {
     // entry is only drawn when the list is not empty, and this driver had a
     // count of 7 with no rows behind it.
     if (rideId && provider?.id) {
+      // A rating is only accepted on a finished ride, and only from its
+      // customer. The ride this pass creates is still requested, so the driver
+      // closes it over REST first, then the customer rates it.
+      const done = rest(`/rest/v1/rides?id=eq.${rideId}`, { method: 'PATCH', token: driver.token, prefer: 'return=representation', body: { status: 'completed' } });
+      note(`built: ride completed ${JSON.stringify(done).slice(0, 160)}`);
       const rated = rest('/rest/v1/ride_ratings', { method: 'POST', token: rider.token, prefer: 'return=representation', body: {
         ride_id: rideId, driver_id: provider.id, stars: 5, comment: 'مشوار مريح',
       } });
@@ -6352,11 +6357,13 @@ function builtPass({ small = false } = {}) {
       tapText('مشاويري', { label: 'rides-tab', optional: true });
       sleep(3000);
       show('04a-rides-list');
-      const rideCard = uiNodes().find((n) => String(n.text || n.desc || '').includes(String(rideId).slice(0, 8)))
-        || uiNodes().find((n) => n.y > 200 && n.area > 20000);
+      const shortId = String(rideId).slice(0, 8);
+      const rideCard = uiNodes().find((n) => String(n.text || n.desc || '').includes(shortId));
       if (rideCard) {
         adb(['shell', 'input', 'tap', String(rideCard.x), String(rideCard.y)]);
         sleep(5000);
+      } else if (!tapText(shortId, { label: 'open-ride', optional: true })) {
+        note(`built: no row for ride ${shortId} in the list`);
       }
       scrollTo('محتاج حاجة في السكة؟');
       sleep(1200);
