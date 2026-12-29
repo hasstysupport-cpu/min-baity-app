@@ -7141,6 +7141,10 @@ function shopCourierPass({ small = false } = {}) {
   }
   show('courier');
   const texts = show('courier-state');
+  // Keep the raw tree of this screen in the artifact: the walk's own text dump
+  // cannot say whether the button is clickable or what sits on top of it.
+  adb(['shell', 'uiautomator', 'dump', '/sdcard/ui.xml'], { allowFail: true });
+  writeFileSync(`${OUT}/courier-ui.xml`, adb(['shell', 'cat', '/sdcard/ui.xml'], { allowFail: true }));
   if (texts.some((t) => /مش كابتن/.test(t))) {
     tapText('افتح حساب كابتن', { label: 'courier-signup', optional: true });
     sleep(2000);
