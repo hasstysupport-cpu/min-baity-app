@@ -7260,6 +7260,25 @@ function shopCourierPass({ small = false } = {}) {
       note(`shop after submit: ${show('shop-created').slice(0, 10).join(' | ')}`);
     }
   }
+
+  // The shop's own menu, and one item in it. The name is Latin because the
+  // harness cannot put Arabic into a field on this image; the price is real.
+  if (tapText('المنيو', { label: 'open-menu', optional: true })) {
+    sleep(3000);
+    note(`shop menu: ${show('shop-menu').slice(0, 8).join(' | ')}`);
+    if (tapText('+ صنف', { label: 'new-item', optional: true })) {
+      sleep(2500);
+      note(`new item: ${show('item-form').slice(0, 8).join(' | ')}`);
+      fillField(0, 'Falafel');
+      fillField(1, '25');
+      hideKeyboard();
+      sleep(600);
+      if (tapText('احفظ الصنف', { label: 'save-item', optional: true })) {
+        sleep(5000);
+        note(`menu after save: ${show('menu-saved').slice(0, 10).join(' | ')}`);
+      }
+    }
+  }
 }
 
 function main() {
