@@ -1,7 +1,7 @@
 // حساب كابتن — the courier signs himself up on his own phone: his name, his
 // number, what he rides. No documents here, no approval queue: he is online the
 // moment he saves.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -28,6 +28,10 @@ export default function CourierSignup() {
   const [vehicle, setVehicle] = useState('motorcycle');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    console.log('[courier] signup screen mounted');
+  }, []);
 
   async function save() {
     if (!user?.id) return;

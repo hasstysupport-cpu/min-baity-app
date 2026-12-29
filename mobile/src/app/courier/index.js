@@ -168,7 +168,18 @@ export default function CourierHome() {
               label="افتح حساب كابتن"
               testID="courier-signup-cta"
               style={{ flex: 0, flexGrow: 0, minHeight: 46, paddingHorizontal: 22, alignSelf: 'center' }}
-              onPress={() => router.push('/courier/signup')}
+              onPress={() => {
+                // The walk proved the press lands and nothing happens; this
+                // line is how the next run tells a dead press from a refused
+                // navigation.
+                console.log('[courier] tap open signup');
+                try {
+                  router.push('/courier/signup');
+                  console.log('[courier] push returned');
+                } catch (e) {
+                  console.log('[courier] push threw', e && e.message);
+                }
+              }}
             />
           }
         />
