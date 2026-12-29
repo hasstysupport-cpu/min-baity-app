@@ -29,15 +29,17 @@ function orderNo(id) {
   return digits ? String(Number(digits.slice(-4)) || 0) : '—';
 }
 
-function AmberButton({ label, onPress, busy, ghost }) {
+function AmberButton({ label, onPress, busy, ghost, style, testID }) {
   return (
     <Pressable
       onPress={busy ? undefined : onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
+      testID={testID}
       style={({ pressed }) => [
         styles.amberBtn,
         ghost ? styles.ghost : styles.solid,
+        style,
         pressed ? { opacity: 0.82 } : null,
       ]}
     >
@@ -159,7 +161,16 @@ export default function CourierHome() {
         <Empty
           title="انت مش كابتن لسه"
           hint="افتح حساب كابتن الأول، وبعدها الطلبات الجاهزة هتظهر لك هنا."
-          action={<AmberButton label="افتح حساب كابتن" onPress={() => router.push('/courier/signup')} />}
+          action={
+            // A button meant for a row grows to fill a column, and in the empty
+            // state it drew as a full-height amber column. Pin its size here.
+            <AmberButton
+              label="افتح حساب كابتن"
+              testID="courier-signup-cta"
+              style={{ flex: 0, flexGrow: 0, minHeight: 46, paddingHorizontal: 22, alignSelf: 'center' }}
+              onPress={() => router.push('/courier/signup')}
+            />
+          }
         />
       </View>
     );
