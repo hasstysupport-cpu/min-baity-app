@@ -1,8 +1,8 @@
 // المنيو — what the shop sells, in the order the customer sees it. Amber, like
 // everything the shop and the order touch.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Photo from '../../components/Photo';
@@ -35,7 +35,10 @@ export default function ShopMenu() {
     }
   }, [user?.id]);
 
-  useEffect(() => { load(); }, [load]);
+  // The editor saves and comes back here, so the list has to be read again when
+  // the screen is back in front. Without this the shop adds a dish and the menu
+  // still says «0 صنف» until he pulls it down.
+  useFocusEffect(useCallback(() => { load(); }, [load]));
 
   if (loading) return <View style={styles.center}><ActivityIndicator color={COLORS.orange} /></View>;
 
