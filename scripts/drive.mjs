@@ -6318,6 +6318,16 @@ function builtPass({ small = false } = {}) {
       }
     }
 
+    // A rating on the ride, so «شوف الكل» has a review to open. The page's
+    // entry is only drawn when the list is not empty, and this driver had a
+    // count of 7 with no rows behind it.
+    if (rideId && provider?.id) {
+      const rated = rest('/rest/v1/ride_ratings', { method: 'POST', token: rider.token, prefer: 'return=representation', body: {
+        ride_id: rideId, driver_id: provider.id, stars: 5, comment: 'مشوار مريح',
+      } });
+      note(`built: rating insert ${JSON.stringify(rated).slice(0, 200)}`);
+    }
+
     // 1. the driver's page, opened the way a rider opens it
     freshLogin(NEG_CUSTOMER, 'flash123', 'driver page');
     if (provider?.id) {
@@ -6342,7 +6352,8 @@ function builtPass({ small = false } = {}) {
       tapText('مشاويري', { label: 'rides-tab', optional: true });
       sleep(3000);
       show('04a-rides-list');
-      const rideCard = uiNodes().find((n) => n.y > 200 && n.area > 20000);
+      const rideCard = uiNodes().find((n) => String(n.text || n.desc || '').includes(String(rideId).slice(0, 8)))
+        || uiNodes().find((n) => n.y > 200 && n.area > 20000);
       if (rideCard) {
         adb(['shell', 'input', 'tap', String(rideCard.x), String(rideCard.y)]);
         sleep(5000);
