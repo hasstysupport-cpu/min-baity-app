@@ -19,7 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Icon from '../../components/Icon';
 import { ErrorNote, Txt } from '../../components/ui';
-import { getRideMessages, sendRideMessage } from '../../lib/api';
+import { answerRideOffer, getRideMessages, sendRideMessage, sendRideOffer } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { COLORS, FONTS, RADIUS, SPACE } from '../../lib/constants';
 import { realtimeChannel } from '../../lib/supabase';
@@ -43,6 +43,8 @@ export default function RideChat() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [answering, setAnswering] = useState(false);
+  const [offerDraft, setOfferDraft] = useState('');
   // Android here runs edge to edge, which ignores the window's resize-for-
   // keyboard setting, so the keyboard height is measured and the composer is
   // lifted by it. Without this the send button sits under the keyboard and the
@@ -103,6 +105,33 @@ export default function RideChat() {
     };
   }, [load, rideId]);
 
+  const answerOffer = async (messageId, accept) => {
+    setAnswering(true);
+    setError('');
+    try {
+      await answerRideOffer({ messageId, accept });
+      await load();
+    } catch (caught) {
+      setError(caught.message);
+    } finally {
+      setAnswering(false);
+    }
+  };
+
+  const sendOffer = async () => {
+    setSending(true);
+    setError('');
+    try {
+      await sendRideOffer({ rideId, role, price: offerDraft });
+      setOfferDraft('');
+      await load();
+    } catch (caught) {
+      setError(caught.message);
+    } finally {
+      setSending(false);
+    }
+  };
+
   const sendText = async (text) => {
     const body = String(text || '').trim();
     if (!body || sending) return;
@@ -161,6 +190,47 @@ export default function RideChat() {
           ) : (
             messages.map((message) => {
               const mine = message.sender_id === user?.id;
+              // A price is a card, not a line: the rider has to be able to say
+              // yes to it, and the answer has to show on the card afterwards.
+              if (message.offer_price) {
+                const open = message.offer_state === 'open';
+                const settled = message.offer_state === 'accepted';
+                return (
+                  <View key={message.id} style={[styles.offerCard, settled && styles.offerCardOn]} testID="chat-offer">
+                    <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
+                      <Txt variant="title" color={COLORS.accent}>+{message.offer_price} ج.م</Txt>
+                      <Txt variant="caption" color={COLORS.muted}>زيادة على المشوار</Txt>
+                    </View>
+                    {message.offer_state ? (
+                      <Txt variant="caption" color={settled ? COLORS.ok : COLORS.muted} style={{ marginTop: 4 }}>
+                        {settled ? 'وافقت على السعر' : message.offer_state === 'declined' ? 'رفضت السعر' : 'مستنيين ردك'}
+                      </Txt>
+                    ) : null}
+                    {!mine && open ? (
+                      <View style={{ flexDirection: 'row', gap: SPACE.sm, marginTop: SPACE.sm }}>
+                        <Pressable
+                          onPress={() => answerOffer(message.id, true)}
+                          disabled={answering}
+                          style={({ pressed }) => [styles.offerYes, (answering || pressed) && { opacity: 0.85 }]}
+                          accessibilityRole="button"
+                          testID="offer-accept"
+                        >
+                          <Txt variant="button" color={COLORS.onPrimary}>موافق</Txt>
+                        </Pressable>
+                        <Pressable
+                          onPress={() => answerOffer(message.id, false)}
+                          disabled={answering}
+                          style={({ pressed }) => [styles.offerNo, (answering || pressed) && { opacity: 0.85 }]}
+                          accessibilityRole="button"
+                          testID="offer-decline"
+                        >
+                          <Txt variant="button" color={COLORS.ink}>لأ</Txt>
+                        </Pressable>
+                      </View>
+                    ) : null}
+                  </View>
+                );
+              }
               return (
                 <View
                   key={message.id}
@@ -200,6 +270,31 @@ export default function RideChat() {
         ))}
       </ScrollView>
 
+      {role === 'driver' ? (
+        <View style={styles.offerRow}>
+          <TextInput
+            value={offerDraft}
+            onChangeText={setOfferDraft}
+            keyboardType="numeric"
+            placeholder="سعر الزيادة"
+            placeholderTextColor={COLORS.faint}
+            style={styles.offerInput}
+            textAlign="center"
+            testID="offer-price"
+          />
+          <Txt variant="caption" color={COLORS.muted}>ج.م</Txt>
+          <Pressable
+            onPress={sendOffer}
+            disabled={sending}
+            style={({ pressed }) => [styles.offerSend, (sending || pressed) && { opacity: 0.85 }]}
+            accessibilityRole="button"
+            testID="offer-send"
+          >
+            <Txt variant="caption" color={COLORS.onPrimary}>ابعت السعر</Txt>
+          </Pressable>
+        </View>
+      ) : null}
+
       <View
         style={[
           styles.composer,
@@ -234,6 +329,55 @@ export default function RideChat() {
 }
 
 const styles = StyleSheet.create({
+  offerCard: {
+    alignSelf: 'flex-start',
+    minWidth: 220,
+    padding: SPACE.md,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1.5,
+    borderColor: COLORS.accent,
+    backgroundColor: COLORS.card,
+  },
+  offerCardOn: { borderColor: COLORS.ok },
+  offerYes: {
+    flex: 1,
+    backgroundColor: COLORS.accent,
+    borderRadius: RADIUS.md,
+    paddingVertical: 10,
+    alignItems: 'center',
+  },
+  offerNo: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    borderRadius: RADIUS.md,
+    paddingVertical: 10,
+    alignItems: 'center',
+  },
+  offerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.sm,
+    paddingHorizontal: SPACE.lg,
+    paddingTop: SPACE.xs,
+  },
+  offerInput: {
+    flex: 1,
+    height: 42,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    backgroundColor: COLORS.card,
+    color: COLORS.ink,
+  },
+  offerSend: {
+    backgroundColor: COLORS.accent,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: SPACE.md,
+    height: 42,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   root: { flex: 1, backgroundColor: COLORS.bg },
   header: {
     flexDirection: 'row',

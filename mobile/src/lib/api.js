@@ -260,7 +260,7 @@ export function getRideMessages(rideId) {
   return run(
     supabase
       .from('ride_messages')
-      .select('id, ride_id, sender_id, sender_role, body, created_at')
+      .select('id, ride_id, sender_id, sender_role, body, created_at, offer_price, offer_state')
       .eq('ride_id', rideId)
       .order('created_at'),
   );
@@ -312,6 +312,27 @@ export function getLastRideMessageFrom(rideId, role, senderId) {
   if (senderId) query = query.eq('sender_id', senderId);
   return run(query.order('created_at', { ascending: false }).limit(1))
     .then((rows) => (Array.isArray(rows) && rows[0]) || null);
+}
+
+// A price said in the thread. The driver names it; the rider answers it with
+// answerRideOffer, which is also what writes the stop's price when he agrees.
+export async function sendRideOffer({ rideId, role, price }) {
+  const { data } = await supabase.auth.getSession();
+  const senderId = data?.session?.user?.id;
+  if (!senderId) throw new Error('لازم تسجل دخول الأول');
+  const amount = Number(price);
+  if (!Number.isFinite(amount) || amount <= 0) throw new Error('اكتب السعر الأول');
+  if (role !== 'driver') throw new Error('السعر بيتقال من السواق');
+  const { error } = await supabase.from('ride_messages').insert({
+    ride_id: rideId,
+    sender_id: senderId,
+    sender_role: role,
+    body: `${amount} ج.م زيادة على المشوار`,
+    offer_price: amount,
+    offer_state: 'open',
+  });
+  if (error) throw new Error(error.message);
+  return true;
 }
 
 export async function sendRideMessage({ rideId, role, body }) {
