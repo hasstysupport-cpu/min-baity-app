@@ -165,10 +165,12 @@ export default function CourierHome() {
     );
   }
 
+  const delivering = live && live.status === 'picked_up';
+
   return (
+    <View style={styles.screen}>
     <ScrollView
-      style={styles.screen}
-      contentContainerStyle={{ padding: SPACE.md, paddingBottom: insets.bottom + 28 }}
+      contentContainerStyle={{ padding: SPACE.md, paddingBottom: insets.bottom + (delivering ? 96 : 28) }}
       refreshControl={<RefreshControl refreshing={false} onRefresh={load} tintColor={COLORS.orange} />}
     >
       <View style={styles.top}>
@@ -224,11 +226,6 @@ export default function CourierHome() {
               <Txt size={12} color={COLORS.muted} style={{ flex: 1 }} numberOfLines={2}>{live.address_note}</Txt>
             </View>
           ) : null}
-          <View style={styles.actions}>
-            {live.status === 'picked_up' ? (
-              <AmberButton label="سلّمت للعميل" busy={busy === live.id} onPress={() => deliver(live.id)} />
-            ) : null}
-          </View>
         </View>
       ) : null}
 
@@ -269,6 +266,12 @@ export default function CourierHome() {
         </View>
       )}
     </ScrollView>
+      {delivering ? (
+        <View style={[styles.foot, { paddingBottom: insets.bottom + 14 }]}>
+          <AmberButton label="سلّمت للعميل" busy={busy === live.id} onPress={() => deliver(live.id)} />
+        </View>
+      ) : null}
+    </View>
   );
 }
 
@@ -308,6 +311,17 @@ const styles = StyleSheet.create({
   cashLine: { marginTop: 6, paddingTop: 6, borderTopWidth: 1, borderTopColor: 'rgba(253,189,3,0.22)' },
   dest: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 9 },
   actions: { flexDirection: 'row', gap: 9, marginTop: 14 },
+  foot: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: COLORS.bg,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.line,
+    paddingHorizontal: 14,
+    paddingTop: 10,
+  },
   amberBtn: { flex: 1, minHeight: 46, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
   solid: { backgroundColor: COLORS.orange },
   ghost: { backgroundColor: 'transparent', borderWidth: 1, borderColor: 'rgba(253,189,3,0.45)' },

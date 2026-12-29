@@ -82,10 +82,36 @@ function MoneySplit({ subtotal, fee }) {
   );
 }
 
-function OrderCard({ order, onStatus, busy }) {
+// The order's two buttons live in the screen's fixed bottom bar, not in the
+// card: the card scrolls under it, so a small phone never cuts a button off.
+function orderActions(order, onStatus, busy) {
+  if (!order) return null;
+  if (order.status === 'placed') {
+    return (
+      <>
+        <AmberButton label="اقبل الطلب" busy={busy} onPress={() => onStatus(order.id, 'accepted')} />
+        <AmberButton label="ارفض" tone="ghost" busy={busy} onPress={() => onStatus(order.id, 'cancelled')} />
+      </>
+    );
+  }
+  if (['accepted', 'preparing'].includes(order.status)) {
+    return <AmberButton label="جاهز للكابتن" busy={busy} onPress={() => onStatus(order.id, 'ready')} />;
+  }
+  if (order.status === 'ready') {
+    return (
+      <View style={styles.waiting}>
+        <Txt size={12} color={COLORS.orange} weight="medium" align="center">
+          مستني الكابتن يستلم من المحل
+        </Txt>
+      </View>
+    );
+  }
+  return null;
+}
+
+function OrderCard({ order }) {
   const items = order.order_items || [];
   const live = order.status === 'placed';
-  const preparing = ['accepted', 'preparing'].includes(order.status);
 
   return (
     <View style={styles.card}>
@@ -124,24 +150,6 @@ function OrderCard({ order, onStatus, busy }) {
         </Txt>
       </View>
 
-      <View style={styles.actions}>
-        {live ? (
-          <>
-            <AmberButton label="اقبل الطلب" busy={busy} onPress={() => onStatus(order.id, 'accepted')} />
-            <AmberButton label="ارفض" tone="ghost" busy={busy} onPress={() => onStatus(order.id, 'cancelled')} />
-          </>
-        ) : null}
-        {preparing ? (
-          <AmberButton label="جاهز للكابتن" busy={busy} onPress={() => onStatus(order.id, 'ready')} />
-        ) : null}
-        {order.status === 'ready' ? (
-          <View style={styles.waiting}>
-            <Txt size={12} color={COLORS.orange} weight="medium" align="center">
-              مستني الكابتن يستلم من المحل
-            </Txt>
-          </View>
-        ) : null}
-      </View>
     </View>
   );
 }
@@ -206,10 +214,12 @@ export default function ShopOrders() {
     );
   }
 
+  const actions = orderActions(liveOrder, changeStatus, busyId === (liveOrder && liveOrder.id));
+
   return (
+    <View style={styles.screen}>
     <ScrollView
-      style={styles.screen}
-      contentContainerStyle={{ padding: SPACE.md, paddingBottom: insets.bottom + 28 }}
+      contentContainerStyle={{ padding: SPACE.md, paddingBottom: insets.bottom + (actions ? 112 : 28) }}
       refreshControl={<RefreshControl refreshing={false} onRefresh={load} tintColor={COLORS.orange} />}
     >
       <View style={styles.top}>
@@ -225,7 +235,7 @@ export default function ShopOrders() {
       {error ? <ErrorNote message={error} onRetry={load} /> : null}
 
       {liveOrder ? (
-        <OrderCard order={liveOrder} onStatus={changeStatus} busy={busyId === liveOrder.id} />
+        <OrderCard order={liveOrder} />
       ) : (
         <View style={[styles.card, { alignItems: 'center', paddingVertical: 22 }]}>
           <Txt size={13} color={COLORS.muted}>مفيش طلب جديد دلوقتي</Txt>
@@ -264,6 +274,12 @@ export default function ShopOrders() {
         </View>
       )}
     </ScrollView>
+      {actions ? (
+        <View style={[styles.foot, { paddingBottom: insets.bottom + 14 }]}>
+          <View style={styles.actions}>{actions}</View>
+        </View>
+      ) : null}
+    </View>
   );
 }
 
@@ -294,7 +310,18 @@ const styles = StyleSheet.create({
   splitRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   splitLine: { marginTop: 6, paddingTop: 6, borderTopWidth: 1, borderTopColor: 'rgba(253,189,3,0.22)' },
   dest: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 9 },
-  actions: { flexDirection: 'row', gap: 9, marginTop: 14 },
+  actions: { flexDirection: 'row', gap: 9 },
+  foot: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: COLORS.bg,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.line,
+    paddingHorizontal: 14,
+    paddingTop: 10,
+  },
   amberBtn: { flex: 1, minHeight: 46, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
   amberSolid: { backgroundColor: COLORS.orange },
   amberGhost: { backgroundColor: 'transparent', borderWidth: 1, borderColor: 'rgba(253,189,3,0.45)' },
