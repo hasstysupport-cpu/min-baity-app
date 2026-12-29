@@ -6138,6 +6138,200 @@ function driverPagePass() {
   note('--- driver page done ---');
 }
 
+// The set built on 29 December: the driver's public page, the stop on the way,
+// the price card in the thread, and the support thread. Each part is walked up
+// to the tap that writes. Where the project has not taken a migration yet the
+// tap is still made and the answer is written into the notes, so a missing
+// function reads as itself instead of a screen that quietly does nothing.
+function builtPass({ small = false } = {}) {
+  const p = small ? 'bs' : 'bl';
+  note(`--- the new set${small ? ' at 320' : ''} ---`);
+  const show = (name) => {
+    const texts = uiNodes().map((n) => n.text || n.desc).filter(Boolean);
+    shot(`${p}-${name}`);
+    note(`${p}-${name}: ${texts.slice(0, 16).join(' | ') || 'no text nodes'}`);
+    if (!alive()) note(`${p}-${name}: APP PROCESS GONE`);
+    return texts;
+  };
+  // A write through the app's own API. PostgREST answers a refusal with a body,
+  // not an exit code, so the body is what decides whether it landed.
+  const probe = (path, options) => {
+    try {
+      const out = rest(path, options);
+      if (out && typeof out === 'object' && !Array.isArray(out) && (out.message || out.code)) {
+        return `refused: ${String(out.message || out.code).slice(0, 160)}`;
+      }
+      return `ok: ${JSON.stringify(out).slice(0, 200)}`;
+    } catch (caught) {
+      return `threw: ${String(caught.message).slice(0, 140)}`;
+    }
+  };
+  if (small) {
+    adb(['shell', 'wm', 'size', '320x568'], { allowFail: true });
+    sleep(3000);
+  }
+  try {
+    let provider = null;
+    let rideId = null;
+    let reportId = null;
+    let rider = null;
+    if (!SB_URL || !SB_KEY) {
+      note('built: no Supabase credentials in this job, so the ride and the ids cannot be set up');
+    } else {
+      rider = apiSignIn(NEG_CUSTOMER);
+      const driver = apiSignIn(NEG_DRIVER_A);
+      if (!rider || !driver) note('built: an API sign-in failed');
+      if (rider && driver) {
+        const rows = rest(
+          `/rest/v1/providers?select=id,name,rating,rating_count,plate,vehicle_type&phone=eq.${NEG_DRIVER_A}`,
+          { token: rider.token },
+        );
+        provider = Array.isArray(rows) ? rows[0] : null;
+        note(`built: provider ${JSON.stringify(provider)}`);
+        // The migrations this set needs, read straight off the project, so the
+        // frames are never the only thing saying whether a column is there.
+        note(`built: stop columns ${probe('/rest/v1/rides?select=id,stop_status,stop_text&limit=1', { token: rider.token })}`);
+        note(`built: offer columns ${probe('/rest/v1/ride_messages?select=id,offer_price,offer_state&limit=1', { token: rider.token })}`);
+        note(`built: support thread table ${probe('/rest/v1/support_report_replies?select=id&limit=1', { token: rider.token })}`);
+        note(`built: recent trips function ${probe('/rest/v1/rpc/driver_recent_trips', { method: 'POST', token: rider.token, body: { driver_id: provider.id, lim: 4 } })}`);
+        if (provider) {
+          note(`built: ride insert ${probe('/rest/v1/rides', { method: 'POST', token: rider.token, body: {
+            customer_id: rider.userId,
+            driver_id: provider.id,
+            vehicle: 'tuktuk',
+            pickup_lat: 31.2049412,
+            pickup_lng: 30.5487811,
+            pickup_text: 'مدينة فوه',
+            drop_lat: 31.225,
+            drop_lng: 30.613,
+            drop_text: 'أبو دراز',
+            offered_price: 15,
+            status: 'accepted',
+          } })}`);
+          const rr = rest(
+            `/rest/v1/rides?select=id&customer_id=eq.${rider.userId}&driver_id=eq.${provider.id}&status=eq.accepted&order=created_at.desc&limit=1`,
+            { token: rider.token },
+          );
+          rideId = Array.isArray(rr) && rr[0] ? rr[0].id : null;
+          note(`built: ride ${rideId}`);
+        }
+        // A ticket of his own, so the thread screen has a report to hang on.
+        const made = rest('/rest/v1/support_reports', { method: 'POST', token: rider.token, prefer: 'return=representation', body: {
+          user_id: rider.userId,
+          role: 'customer',
+          category: 'driver',
+          message: 'السواق طلب مني فلوس زيادة على الأجرة',
+        } });
+        if (Array.isArray(made) && made[0]) reportId = made[0].id;
+        if (!reportId) {
+          const list = rest(`/rest/v1/support_reports?select=id&user_id=eq.${rider.userId}&order=created_at.desc&limit=1`, { token: rider.token });
+          reportId = Array.isArray(list) && list[0] ? list[0].id : null;
+        }
+        note(`built: support report ${reportId}`);
+      }
+    }
+
+    // 1. the driver's page, opened the way a rider opens it
+    freshLogin(NEG_CUSTOMER, 'flash123', 'driver page');
+    if (provider?.id) {
+      deepLink(`driver/${provider.id}`, 'driver-page');
+      sleep(9000);
+      show('01-driver-page');
+      scrollTo('آخر مشاويره');
+      sleep(1200);
+      show('02-driver-page-trips');
+      if (tapText('شوف الكل', { label: 'all-reviews', optional: true })) {
+        sleep(6000);
+        show('03-reviews-screen');
+      } else note('built: «شوف الكل» is not on the page; the ratings screen was not opened from it');
+    } else note('built: no provider row, so the driver page was not opened');
+
+    // 2. the stop, from the rider's ride screen
+    if (rideId) {
+      deepLink(`ride/${rideId}`, 'rider-stop');
+      sleep(10000);
+      scrollTo('محتاج حاجة في السكة؟');
+      sleep(1200);
+      show('04-rider-stop-card');
+      const field = uiNodes().find((node) => String(node.desc || node.text || '').includes('فين المحطة'));
+      if (field) {
+        adb(['shell', 'input', 'tap', String(field.x), String(field.y)]);
+        sleep(1200);
+        // The emulator's keyboard is Latin only; the place's own words are not
+        // what this frame is proving, the ask is.
+        adb(['shell', 'input', 'text', 'ahmed%sbakery']);
+        sleep(1000);
+        hideKeyboard();
+        sleep(1200);
+        show('05-rider-stop-typed');
+      } else note('built: the stop field was not on the ride screen');
+      if (tapText('زوّد المحطة', { label: 'stop-ask', optional: true })) {
+        sleep(6000);
+        scrollTo('محتاج حاجة في السكة؟');
+        sleep(1200);
+        show('06-rider-stop-after-ask');
+      } else note('built: the ask button was not found');
+    } else note('built: no ride, so the stop was not walked');
+
+    // 3. the price card, written by the driver in the thread
+    if (rideId) {
+      freshLogin(NEG_DRIVER_A, 'flash123', 'price card driver');
+      deepLink(`chat/${rideId}?role=driver`, 'driver-thread');
+      sleep(10000);
+      show('07-chat-driver');
+      const priceField = uiNodes().find((node) => node.cls.includes('EditText'));
+      if (priceField) {
+        adb(['shell', 'input', 'tap', String(priceField.x), String(priceField.y)]);
+        sleep(1000);
+        adb(['shell', 'input', 'text', '5']);
+        sleep(800);
+        hideKeyboard();
+        sleep(1000);
+        show('08-chat-price-typed');
+      } else note('built: the price field was not on the driver thread');
+      if (tapText('ابعت السعر', { label: 'offer-send', optional: true })) {
+        sleep(6000);
+        show('09-chat-offer-sent');
+      } else note('built: the price send was not found');
+
+      // 4. his trip screen, where the stop card would be answered
+      deepLink(`driver/trip/${rideId}`, 'driver-trip');
+      sleep(10000);
+      scrollTo('العميل طالب منك حاجة');
+      sleep(1200);
+      show('10-driver-trip');
+    }
+
+    // 5. the support thread
+    if (reportId) {
+      freshLogin(NEG_CUSTOMER, 'flash123', 'support thread');
+      deepLink(`support/${reportId}`, 'support-thread');
+      sleep(9000);
+      show('11-support-thread');
+      const replyField = uiNodes().find((node) => node.cls.includes('EditText'));
+      if (replyField) {
+        adb(['shell', 'input', 'tap', String(replyField.x), String(replyField.y)]);
+        sleep(1000);
+        adb(['shell', 'input', 'text', 'walk%sreply%stest']);
+        sleep(800);
+        hideKeyboard();
+        sleep(1000);
+        show('12-support-typed');
+        if (tapText('ابعت', { label: 'support-send', optional: true })) {
+          sleep(6000);
+          show('13-support-after-send');
+        } else note('built: the reply send was not found');
+      } else note('built: the reply field was not on the thread');
+    } else note('built: no support report, so the thread was not walked');
+    note('--- the new set done ---');
+  } finally {
+    if (small) {
+      adb(['shell', 'wm', 'size', 'reset'], { allowFail: true });
+      sleep(1500);
+    }
+  }
+}
+
 // The real-transport build: sign in with a real test account and open the
 // screens that read the live database. No fixture ids, so nothing here depends
 // on the QA transport.
@@ -7010,6 +7204,10 @@ function main() {
       labelsZoomPass();
     } else if (STAGE === 'e2e') {
       e2ePass();
+    } else if (STAGE === 'built') {
+      builtPass();
+    } else if (STAGE === 'builtsmall') {
+      builtPass({ small: true });
     } else if (STAGE === 'smoke') {
       smokePass();
     } else {
