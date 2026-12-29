@@ -543,7 +543,11 @@ export default function DriverHome() {
                 {activeRide.pickup_text || 'الاستلام'} ← {activeRide.drop_text || 'الوصول'}
               </Txt>
               <Txt variant="caption" color={COLORS.muted} style={{ marginTop: 3 }}>
-                {activeRide.final_price} ج.م
+                {/* A ride with no price yet must not print a bare «ج.م» with no
+                    number in front of it: say it is not set. */}
+                {Number(activeRide.final_price) > 0
+                  ? `${Number(activeRide.final_price)} ج.م`
+                  : 'الأجرة لسه ما اتحددتش'}
               </Txt>
             </Pressable>
           ) : null}

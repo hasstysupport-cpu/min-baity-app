@@ -813,7 +813,7 @@ export default function DriverTrip() {
               المشوار
             </Txt>
             <Txt variant="bodyStrong" style={{ marginTop: 2 }}>
-              {ride.final_price} ج.م
+              {Number(ride.final_price) > 0 ? `${Number(ride.final_price)} ج.م` : 'لسه ما اتحددتش'}
             </Txt>
           </View>
           <View style={{ alignItems: 'flex-end' }}>
