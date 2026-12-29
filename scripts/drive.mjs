@@ -334,6 +334,48 @@ function fillField(index, value) {
   return true;
 }
 
+// `adb shell input text` drops anything that is not ASCII, so an Arabic name
+// typed that way lands empty and the form refuses it. Put it on the clipboard
+// and paste it instead; fall back to `input text` when the clipboard command is
+// missing on the image.
+function setClipboard(value) {
+  // The command prints nothing when it works and something like "Unknown
+  // command" when the image has no clipboard service, so the text is the test.
+  try {
+    const out = execFileSync('adb', ['shell', 'cmd', 'clipboard', 'set-text', value],
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    return !/unknown|error|exception|not found/i.test(out || '');
+  } catch (error) {
+    note(`setClipboard failed: ${String(error.stderr || error.message).slice(0, 120)}`);
+    return false;
+  }
+}
+
+function pasteText(index, value) {
+  const fields = uiNodes().filter((node) => node.cls.includes('EditText'));
+  const field = fields[index];
+  if (!field) {
+    note(`pasteText: no input at index ${index} (found ${fields.length})`);
+    return false;
+  }
+  adb(['shell', 'input', 'tap', String(field.x), String(field.y)]);
+  sleep(600);
+  const set = setClipboard(String(value));
+  if (!set) {
+    note('pasteText: clipboard command unavailable, falling back to input text');
+    adb(['shell', 'input', 'text', String(value).replace(/ /g, '%s')], { allowFail: true });
+    sleep(600);
+    return true;
+  }
+  sleep(400);
+  adb(['shell', 'input', 'keyevent', '279'], { allowFail: true }); // KEYCODE_PASTE
+  sleep(700);
+  const after = uiNodes().filter((node) => node.cls.includes('EditText'))[index];
+  const shown = after && (after.text || after.desc || '');
+  note(`pasted into field ${index}: ${shown ? 'has text' : 'still empty'}`);
+  return true;
+}
+
 function back() {
   adb(['shell', 'input', 'keyevent', '4']);
   sleep(1800);
@@ -7176,7 +7218,7 @@ function shopCourierPass({ small = false } = {}) {
   if (tapText('افتح حساب المحل', { label: 'open-shop-signup', optional: true })) {
     sleep(2500);
     note(`shop signup: ${show('shop-signup').slice(0, 8).join(' | ')}`);
-    fillField(0, 'مطعم البركة');
+    pasteText(0, 'مطعم البركة');
     fillField(1, '01000000000');
     hideKeyboard();
     sleep(600);
