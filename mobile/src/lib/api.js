@@ -32,10 +32,12 @@ function friendlyError(caught) {
   if (low.includes('row-level security') || low.includes('permission denied') || low.includes('policy')) {
     return 'مش مسموح لك بالإجراء ده';
   }
-  if (low.includes('violates') || low.includes('constraint') || low.includes('invalid input')) {
-    return 'البيانات مش مظبوطة، راجع اللي كتبته وجرّب تاني';
-  }
-  return 'حصلت مشكلة عندنا. جرّب تاني بعد شوية';
+  // A constraint or a column the database wants is never the person's typing.
+  // Telling him to "check what you wrote" sends him hunting for a mistake he
+  // did not make, so a database-side refusal says it is on us and the cause
+  // stays in the console. Screens keep the field checks, and those name the
+  // field ("اكتب اسم المحل", "الصنف محتاج اسم").
+  return 'مش عارفين نخلّص الطلب ده دلوقتي، جرّب تاني بعد شوية';
 }
 
 async function run(query) {
