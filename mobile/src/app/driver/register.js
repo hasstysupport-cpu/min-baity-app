@@ -28,7 +28,7 @@ import {
 import { DEMO_DOCS_NOTE, DEMO_MODE } from '../../lib/demo';
 import { useDialog } from '../../components/DialogProvider';
 import { useAuth } from '../../lib/auth';
-import { COLORS, EGYPT_PHONE, RADIUS, SPACE, VEHICLE_TYPES } from '../../lib/constants';
+import { COLORS, EGYPT_PHONE, FONTS, RADIUS, SPACE, VEHICLE_TYPES } from '../../lib/constants';
 import { displayPlate, normalizePlate, plateIsUsable } from '../../lib/plate';
 
 // His two vehicles, named in his words, from the one list both screens read.
@@ -710,7 +710,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.raised,
     color: COLORS.ink,
     paddingHorizontal: SPACE.md,
-    fontFamily: 'Rubik-Regular',
+    fontFamily: FONTS.regular,
     fontSize: 14,
     textAlign: 'right',
   },

@@ -138,12 +138,13 @@ export default function RootLayout() {
   // Rubik, five real weight files, the face he picked from the sample sheet and
   // the one the orders app uses, so the first paint is already in the right
   // face and nothing is fetched at runtime.
+  // IBM Plex Sans Arabic, the family he picked. Every weight the app uses is
+  // loaded here, and the names match FONTS in lib/tokens.js exactly.
   const [fontsLoaded, fontError] = useFonts({
-    'Rubik-Regular': require('../../assets/fonts/Rubik-Regular.ttf'),
-    'Rubik-Medium': require('../../assets/fonts/Rubik-Medium.ttf'),
-    'Rubik-SemiBold': require('../../assets/fonts/Rubik-SemiBold.ttf'),
-    'Rubik-Bold': require('../../assets/fonts/Rubik-Bold.ttf'),
-    'Rubik-ExtraBold': require('../../assets/fonts/Rubik-ExtraBold.ttf'),
+    'IBMPlexSansArabic-Regular': require('../../assets/fonts/IBMPlexSansArabic-Regular.ttf'),
+    'IBMPlexSansArabic-Medium': require('../../assets/fonts/IBMPlexSansArabic-Medium.ttf'),
+    'IBMPlexSansArabic-SemiBold': require('../../assets/fonts/IBMPlexSansArabic-SemiBold.ttf'),
+    'IBMPlexSansArabic-Bold': require('../../assets/fonts/IBMPlexSansArabic-Bold.ttf'),
   });
   const [rtlNeedsRestart, setRtlNeedsRestart] = useState(false);
 

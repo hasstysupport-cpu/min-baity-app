@@ -35,12 +35,14 @@ export const COLORS = {
   "glow": "rgba(176,19,26,0.28)"
 };
 
+// His choice: IBM Plex Sans Arabic, one family across every weight so the
+// Arabic and the digits on a screen come from the same hand.
 export const FONTS = {
-  "regular": "Rubik-Regular",
-  "medium": "Rubik-Medium",
-  "semi": "Rubik-SemiBold",
-  "bold": "Rubik-Bold",
-  "extra": "Rubik-ExtraBold"
+  "regular": "IBMPlexSansArabic-Regular",
+  "medium": "IBMPlexSansArabic-Medium",
+  "semi": "IBMPlexSansArabic-SemiBold",
+  "bold": "IBMPlexSansArabic-Bold",
+  "extra": "IBMPlexSansArabic-Bold"
 };
 
 export const TYPE = {
