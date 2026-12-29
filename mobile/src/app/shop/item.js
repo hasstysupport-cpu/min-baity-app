@@ -10,7 +10,7 @@ import * as ImagePicker from 'expo-image-picker';
 import Button from '../../components/Button';
 import Photo from '../../components/Photo';
 import { ErrorNote, Txt } from '../../components/ui';
-import { deleteListing, getMyProvider, getProviderListings, upsertListing, uploadImage } from '../../lib/api';
+import { deleteListing, getMyShopProvider, getProviderListings, upsertListing, uploadImage } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { COLORS, RADIUS, SPACE } from '../../lib/constants';
 
@@ -29,7 +29,7 @@ export default function ShopItem() {
   const load = useCallback(async () => {
     if (!user?.id) return;
     try {
-      const shop = await getMyProvider(user.id);
+      const shop = await getMyShopProvider(user.id);
       setProvider(shop);
       if (id && shop?.id) {
         const rows = (await getProviderListings(shop.id)) || [];

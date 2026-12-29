@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Photo from '../../components/Photo';
 import { Empty, ErrorNote, Txt } from '../../components/ui';
-import { getMyProvider, getProviderListings } from '../../lib/api';
+import { getMyShopProvider, getProviderListings } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { COLORS, RADIUS, SPACE } from '../../lib/constants';
 import { money } from '../../lib/format';
@@ -25,7 +25,7 @@ export default function ShopMenu() {
     if (!user?.id) return;
     setError('');
     try {
-      const shop = await getMyProvider(user.id);
+      const shop = await getMyShopProvider(user.id);
       setProvider(shop);
       if (shop?.id) setItems((await getProviderListings(shop.id)) || []);
     } catch (e) {

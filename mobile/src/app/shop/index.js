@@ -249,7 +249,17 @@ export default function ShopOrders() {
         </View>
         <StatusPill label={provider.is_open ? 'فاتح' : 'مقفول'} color={provider.is_open ? COLORS.orange : COLORS.muted} />
       </View>
-
+      {/* The menu is the shop's own thing and had no way in: it hung off the
+          route only. One line, always there, amber like the rest of the shop. */}
+      <Pressable
+        onPress={() => router.push('/shop/menu')}
+        style={styles.menuRow}
+        accessibilityRole="button"
+        accessibilityLabel="المنيو"
+      >
+        <Txt size={13} weight="bold" color={COLORS.orange}>المنيو</Txt>
+        <Txt size={11.5} color={COLORS.muted}>الأصناف اللي العميل بيشوفها والأسعار</Txt>
+      </Pressable>
       {error ? <ErrorNote message={error} onRetry={load} /> : null}
 
       {liveOrder ? (
@@ -312,6 +322,18 @@ const styles = StyleSheet.create({
   },
   center: { flex: 1, backgroundColor: COLORS.bg, alignItems: 'center', justifyContent: 'center' },
   top: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 },
+  menuRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: 'rgba(253,189,3,0.35)',
+    backgroundColor: '#15120A',
+  },
   card: {
     marginTop: 12,
     borderRadius: RADIUS.lg,
