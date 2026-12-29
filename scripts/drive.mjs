@@ -6338,9 +6338,20 @@ function builtPass({ small = false } = {}) {
       } else if (!tapText(shortId, { label: 'open-ride', optional: true })) {
         note(`built: no row for ride ${shortId} in the list`);
       }
-      scrollTo('محتاج حاجة في السكة؟');
-      sleep(1200);
-      show('04-rider-stop-card');
+      // The ride screen's sheet is drawn over the map and the text dump comes
+      // back with the map only for a moment, so the sheet is walked up by
+      // swiping and looked at frame by frame.
+      let stopSeen = false;
+      for (let i = 0; i < 4; i += 1) {
+        adb(['shell', 'input', 'swipe', '195', '700', '195', '260', '400'], { allowFail: true });
+        sleep(1800);
+        const seen = show(`04-rider-stop-card${i ? `-${i}` : ''}`);
+        if (seen.some((line) => /محتاج حاجة في السكة|فين المحطة|زوّد المحطة/.test(line))) {
+          stopSeen = true;
+          break;
+        }
+      }
+      note(`built: the stop section ${stopSeen ? 'is on the ride screen' : 'was not found after swiping'}`);
       const field = uiNodes().find((node) => String(node.desc || node.text || '').includes('فين المحطة'));
       if (field) {
         adb(['shell', 'input', 'tap', String(field.x), String(field.y)]);
