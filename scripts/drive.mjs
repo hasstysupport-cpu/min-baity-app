@@ -7307,6 +7307,11 @@ function shopCourierPass({ small = false } = {}) {
   const approved = rest('/rest/v1/providers?select=id,name&type=eq.restaurant&status=eq.approved&limit=5', { token: (owner || rider).token });
   note(`approved shops a customer can see: ${JSON.stringify(approved).slice(0, 200)}`);
   if (myShop?.id) {
+    // The root guard sends a driver account home from any screen that is not on
+    // its shared list, so a driver's phone cannot open a store page at all. The
+    // customer is the account that sees shops, so the store page is opened as
+    // the customer, which is also the only honest way to show what he sees.
+    freshLogin(NEG_CUSTOMER, 'flash123', 'store customer');
     coldDeepLink(`store/${myShop.id}`, 'store');
     if (!target(myShop.name || 'zzz')) {
       note('store link did not land, trying the two-slash form');
