@@ -7121,6 +7121,24 @@ function shopCourierPass({ small = false } = {}) {
   freshLogin(NEG_DRIVER_A, 'flash123', 'courier');
   deepLink('courier', 'courier');
   sleep(2500);
+  // The deep link does not reliably move the app off the screen it was already
+  // on: a warm app stayed on the driver home and the walk photographed that as
+  // the courier's. Prove the courier screen by its own text first; if it is not
+  // there, force a cold start and ask again, then say plainly that it was not
+  // reached rather than capturing somebody else's screen.
+  const onCourier = () => Boolean(target('متاح للطلبات')) || Boolean(target('مقفول دلوقتي'))
+    || Boolean(target('انت مش كابتن لسه')) || Boolean(target('افتح حساب كابتن'));
+  if (!onCourier()) {
+    adb(['shell', 'am', 'force-stop', PKG], { allowFail: true });
+    sleep(1500);
+    deepLink('courier', 'courier-cold');
+    sleep(3000);
+  }
+  if (!onCourier()) {
+    note(`courier: the courier screen was not reached; the app stayed on ${target('وضع السواق') ? 'the driver home' : 'another screen'}`);
+    show('courier-not-reached');
+    return;
+  }
   show('courier');
   const texts = show('courier-state');
   if (texts.some((t) => /مش كابتن/.test(t))) {
