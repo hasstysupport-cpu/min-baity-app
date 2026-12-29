@@ -335,17 +335,27 @@ function fillField(index, value) {
 }
 
 // `adb shell input text` drops anything that is not ASCII, so an Arabic name
-// typed that way lands empty and the form refuses it. Put the name on the
-// clipboard and paste it with the field's own paste menu (or KEYCODE_PASTE when
-// the menu does not open). The placeholder counts as text in the dump, so the
-// only honest check is whether the field changed.
-function setClipboard(value) {
+// typed that way lands empty and the form refuses it. The clipboard route does
+// not reach a React Native field either. ADBKeyBoard is a tiny IME that takes
+// text over a broadcast, which does carry Arabic; it is installed on the image
+// the first time a field needs it, and the phone's own keyboard is put back
+// afterwards.
+const ADB_IME = 'com.android.adbkeyboard/.AdbIME';
+
+function ensureArabicIme() {
+  if (adb(['shell', 'ime', 'list', '-s'], { allowFail: true }).includes('adbkeyboard')) return true;
   try {
-    const out = execFileSync('adb', ['shell', 'cmd', 'clipboard', 'set-text', value],
-      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-    return !/unknown|error|exception|not found/i.test(out || '');
+    execFileSync('curl', ['-sL', '--max-time', '90', '-o', '/tmp/ADBKeyboard.apk',
+      'https://github.com/senzhk/ADBKeyBoard/raw/master/ADBKeyboard.apk'], { stdio: 'ignore' });
+    const out = adb(['shell', 'pm', 'install', '-r', '/data/local/tmp/ADBKeyboard.apk'], { allowFail: true });
+    if (!/Success/i.test(out)) {
+      execFileSync('adb', ['install', '-r', '/tmp/ADBKeyboard.apk'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    }
+    adb(['shell', 'ime', 'enable', ADB_IME], { allowFail: true });
+    note('ADBKeyBoard installed for Arabic typing');
+    return adb(['shell', 'ime', 'list', '-s'], { allowFail: true }).includes('adbkeyboard');
   } catch (error) {
-    note(`setClipboard failed: ${String(error.stderr || error.message).slice(0, 120)}`);
+    note(`ADBKeyBoard install failed: ${String(error.stderr || error.message).slice(0, 160)}`);
     return false;
   }
 }
@@ -355,35 +365,30 @@ function fieldText(index) {
   return field ? (field.text || '') : '';
 }
 
-function pasteText(index, value) {
+function typeArabic(index, value) {
   const field = uiNodes().filter((node) => node.cls.includes('EditText'))[index];
   if (!field) {
-    note(`pasteText: no input at index ${index}`);
+    note(`typeArabic: no input at index ${index}`);
     return false;
   }
   const before = field.text || '';
+  const ownIme = adb(['shell', 'settings', 'get', 'secure', 'default_input_method'], { allowFail: true }).trim();
   adb(['shell', 'input', 'tap', String(field.x), String(field.y)]);
   sleep(700);
-  if (!setClipboard(String(value))) {
-    note('pasteText: no clipboard on this image, cannot type Arabic');
+  if (!ensureArabicIme()) {
+    note('typeArabic: no Arabic IME available on this image');
     return false;
   }
-  sleep(500);
-  // Long press opens the field's paste menu.
-  adb(['shell', 'input', 'swipe', String(field.x), String(field.y), String(field.x), String(field.y), '900']);
-  sleep(1600);
-  let pasted = false;
-  for (const label of ['لصق', 'Paste', 'paste']) {
-    if (tapText(label, { label: `paste-menu-${label}`, optional: true })) { pasted = true; break; }
-  }
-  if (!pasted) {
-    adb(['shell', 'input', 'keyevent', '279'], { allowFail: true }); // KEYCODE_PASTE
-  }
+  adb(['shell', 'settings', 'put', 'secure', 'default_input_method', ADB_IME], { allowFail: true });
   sleep(900);
+  adb(['shell', 'am', 'broadcast', '-a', 'ADB_INPUT_TEXT', '--es', 'msg', String(value)], { allowFail: true });
+  sleep(1000);
+  if (ownIme) adb(['shell', 'settings', 'put', 'secure', 'default_input_method', ownIme], { allowFail: true });
+  sleep(400);
   hideKeyboard();
   const after = fieldText(index);
   const ok = after && after !== before;
-  note(`pasted into field ${index}: ${ok ? 'ok' : 'still the placeholder'}`);
+  note(`typed into field ${index} in Arabic: ${ok ? 'ok' : 'field unchanged'}`);
   return !!ok;
 }
 
@@ -7229,7 +7234,7 @@ function shopCourierPass({ small = false } = {}) {
   if (tapText('افتح حساب المحل', { label: 'open-shop-signup', optional: true })) {
     sleep(2500);
     note(`shop signup: ${show('shop-signup').slice(0, 8).join(' | ')}`);
-    const named = pasteText(0, 'مطعم البركة');
+    const named = typeArabic(0, 'مطعم البركة');
     if (!named) note('shop name not typed: the harness cannot put Arabic into the field');
     fillField(1, '01000000000');
     hideKeyboard();
