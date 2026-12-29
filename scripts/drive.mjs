@@ -7283,16 +7283,18 @@ function shopCourierPass({ small = false } = {}) {
   // The customer's side of the same shop. The list only carries approved shops,
   // so the shop the app just created is expected to be missing there; the store
   // page itself is opened by its id and is where the dish has to show.
-  const created = rest('/rest/v1/providers?select=id,name,status,is_open&type=eq.restaurant&order=created_at.desc&limit=1', { token: rider.token });
-  const myShop = Array.isArray(created) ? created[0] : null;
-  note(`shop row: ${JSON.stringify(myShop)}`);
-  deepLink('shops', 'shops');
-  sleep(2500);
-  note(`shops list: ${show('shops-list').slice(0, 10).join(' | ')}`);
+  const created = rest('/rest/v1/providers?select=id,name,status,is_open&type=eq.restaurant&limit=5', { token: rider.token });
+  const shopsNow = Array.isArray(created) ? created : [];
+  const myShop = shopsNow.find((row) => /shop/i.test(row.name || '')) || shopsNow[shopsNow.length - 1] || null;
+  note(`shop rows: ${JSON.stringify(shopsNow).slice(0, 300)}`);
+  const approved = rest('/rest/v1/providers?select=id,name&type=eq.restaurant&status=eq.approved&limit=5', { token: rider.token });
+  note(`approved shops a customer can see: ${JSON.stringify(approved).slice(0, 200)}`);
   if (myShop?.id) {
     deepLink(`store/${myShop.id}`, 'store');
     sleep(4000);
-    note(`store page: ${show('store-page').slice(0, 14).join(' | ')}`);
+    note(`store page: ${show('store-page').slice(0, 16).join(' | ')}`);
+  } else {
+    note('no shop row to open for the customer');
   }
 }
 
