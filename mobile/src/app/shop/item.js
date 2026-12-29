@@ -24,11 +24,12 @@ export default function ShopItem() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  // `listings.kind` is NOT NULL in his project and the editor never sent it, so
-  // saving a new dish was refused with a constraint error the shop saw as "the
-  // data is not right". A dish is the only kind this editor makes; an existing
-  // row keeps whatever kind it already has.
-  const [form, setForm] = useState({ title: '', price: '', description: '', image_url: '', available: true, kind: 'dish' });
+  // `listings.kind` is NOT NULL in his project and it is checked against a list
+  // of its own: the project accepts «meal» and «product» and refuses the rest
+  // (asked it directly, 29 Dec). The editor never sent the column at all, so
+  // saving a dish was refused and the shop was told his data was wrong. A dish
+  // is a meal; an existing row keeps whatever kind it already has.
+  const [form, setForm] = useState({ title: '', price: '', description: '', image_url: '', available: true, kind: 'meal' });
 
   const load = useCallback(async () => {
     if (!user?.id) return;
@@ -45,7 +46,7 @@ export default function ShopItem() {
             description: row.description || '',
             image_url: row.image_url || '',
             available: row.available !== false,
-            kind: row.kind || 'dish',
+            kind: row.kind || 'meal',
           });
         }
       }
@@ -85,7 +86,7 @@ export default function ShopItem() {
         description: form.description.trim(),
         image_url: form.image_url || null,
         available: form.available,
-        kind: form.kind || 'dish',
+        kind: form.kind || 'meal',
       };
       if (id) payload.id = id;
       await upsertListing(payload);
