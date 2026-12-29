@@ -7147,6 +7147,11 @@ function shopCourierPass({ small = false } = {}) {
     show('courier-not-reached');
     return;
   }
+  // The shop's own screen, with no restaurant provider on the project: it can
+  // still be opened, and what it says is the honest state of his project.
+  deepLink('shop', 'shop');
+  sleep(2500);
+  note(`shop screen: ${show('shop-screen').slice(0, 6).join(' | ')}`);
   show('courier');
   const texts = show('courier-state');
   // Keep the raw tree of this screen in the artifact: the walk's own text dump
