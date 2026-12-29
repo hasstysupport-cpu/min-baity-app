@@ -1,6 +1,6 @@
 // المشاوير — the customer's ride history. Rides only: no food orders here.
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -13,6 +13,7 @@ import { repeatRideHref } from '../../lib/repeat';
 import { useAuth } from '../../lib/auth';
 import { COLORS, RADIUS, RIDE_STATUS_LABEL, SPACE } from '../../lib/constants';
 import { formatDateTime, money, shortId } from '../../lib/format';
+import { useReloadOnFocus } from '../../lib/useReloadOnFocus';
 
 // One colour per state, so a ride reads at a glance. The words come from the
 // shared labels, the same ones the home screen and the ride screen use.
@@ -60,9 +61,7 @@ export default function MyRides() {
     }
   }, [profile?.id]);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  useReloadOnFocus(load);
 
   const shown = useMemo(() => {
     const active = FILTERS.find((item) => item.key === filter);

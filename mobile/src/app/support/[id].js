@@ -3,7 +3,7 @@
 // words here are theirs and his, nothing else.
 
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -11,6 +11,7 @@ import Icon from '../../components/Icon';
 import { ErrorNote, Txt } from '../../components/ui';
 import { getMySupportReports, getSupportThread, replyToSupportReport } from '../../lib/api';
 import { COLORS, RADIUS, SPACE } from '../../lib/constants';
+import { useReloadOnFocus } from '../../lib/useReloadOnFocus';
 
 const STATUS = {
   open: { label: 'وصلنا', tone: COLORS.warn },
@@ -61,9 +62,7 @@ export default function SupportThread() {
     }
   }, [id]);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  useReloadOnFocus(load);
 
   const send = async () => {
     if (!draft.trim()) return;

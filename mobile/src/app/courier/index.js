@@ -4,7 +4,7 @@
 // The customer hands him the order total. The shop's share goes back to the
 // shop at the door. What stays with him is the delivery fee, and nothing else:
 // Flash never takes or moves the money.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -23,6 +23,7 @@ import {
 import { useAuth } from '../../lib/auth';
 import { COLORS, RADIUS, SPACE } from '../../lib/constants';
 import { money } from '../../lib/format';
+import { useReloadOnFocus } from '../../lib/useReloadOnFocus';
 
 function orderNo(id) {
   const digits = String(id ?? '').replace(/\D/g, '');
@@ -107,7 +108,7 @@ export default function CourierHome() {
     }
   }, [user?.id]);
 
-  useEffect(() => { load(); }, [load]);
+  useReloadOnFocus(load);
 
   const today = useMemo(() => {
     const start = new Date();

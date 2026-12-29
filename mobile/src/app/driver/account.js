@@ -6,7 +6,7 @@
 
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -29,6 +29,7 @@ import { DEMO_DOCS_NOTE, DEMO_MODE, DEMO_PHOTO_NOTE } from '../../lib/demo';
 import { useDialog } from '../../components/DialogProvider';
 import { formatDate, formatTime, money } from '../../lib/format';
 import { displayPlate } from '../../lib/plate';
+import { useReloadOnFocus } from '../../lib/useReloadOnFocus';
 
 const DOC_LABEL = { id_card: 'بطاقتك', selfie: 'صورة السيلفي', vehicle: 'صورة العربية', papers: 'أوراق العربية' };
 // The four the office asks for, in the order he should send them. Listed even
@@ -118,9 +119,7 @@ export default function DriverAccount() {
     }
   }, [user?.id]);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  useReloadOnFocus(load);
 
   const reupload = async (kind) => {
     if (!provider?.id || busyKind) return;

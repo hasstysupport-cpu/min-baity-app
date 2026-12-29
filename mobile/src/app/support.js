@@ -5,7 +5,7 @@
 // with the trip in front of it instead of writing back to ask which trip.
 
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -13,6 +13,7 @@ import Icon from '../components/Icon';
 import { ErrorNote, Txt } from '../components/ui';
 import { getMySupportReports, submitSupportReport } from '../lib/api';
 import { COLORS, RADIUS, SPACE } from '../lib/constants';
+import { useReloadOnFocus } from '../lib/useReloadOnFocus';
 
 const CATEGORIES = [
   { id: 'ride', label: 'مشكلة في المشوار' },
@@ -59,9 +60,7 @@ export default function Support() {
     }
   }, []);
 
-  useEffect(() => {
-    loadTickets();
-  }, [loadTickets]);
+  useReloadOnFocus(loadTickets);
 
   const send = async () => {
     setError('');

@@ -5,7 +5,7 @@
 // The money is said as three numbers and no more: what the items come to, that
 // the delivery belongs to the customer and the captain, and what the captain
 // hands him in cash at the door. Flash never takes or moves his money.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -16,6 +16,7 @@ import { getMyShopProvider, getProviderOrders, setOrderStatus } from '../../lib/
 import { useAuth } from '../../lib/auth';
 import { COLORS, FONTS, RADIUS, SPACE } from '../../lib/constants';
 import { formatDateTime, money } from '../../lib/format';
+import { useReloadOnFocus } from '../../lib/useReloadOnFocus';
 
 // The states a shop drives, in the words on the card. Anything else on the row
 // (delivered, cancelled) is history and shows as it is.
@@ -179,7 +180,7 @@ export default function ShopOrders() {
     }
   }, [user?.id]);
 
-  useEffect(() => { load(); }, [load]);
+  useReloadOnFocus(load);
 
   const { liveOrder, history, today } = useMemo(() => {
     const list = orders || [];

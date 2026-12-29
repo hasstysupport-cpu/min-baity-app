@@ -8,7 +8,7 @@
 // from driver_locations, the shops and their fees from providers, the rides and
 // orders from his own history.
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   Pressable,
   RefreshControl,
@@ -28,6 +28,7 @@ import { useAuth } from '../../lib/auth';
 import { COLORS, FUWWAH, RADIUS, RIDE_STATUS_LABEL, SPACE } from '../../lib/constants';
 import { formatTime, haversineKm, money } from '../../lib/format';
 import { useNearbyDrivers } from '../../lib/useNearbyDrivers';
+import { useReloadOnFocus } from '../../lib/useReloadOnFocus';
 
 const RIDE_TONE = {
   requested: COLORS.warn,
@@ -93,7 +94,7 @@ export default function HomeScreen() {
     }
   }, [profile?.id]);
 
-  useEffect(() => { load(); }, [load]);
+  useReloadOnFocus(load);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);

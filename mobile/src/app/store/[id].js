@@ -4,7 +4,7 @@
 // The order goes in with the items and the delivery fee, and the shop sees it on
 // its own screen with the three numbers from its side. Payment is cash at the
 // door, which is the only way this app takes money.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -24,6 +24,7 @@ import { createOrder, getProvider, getProviderListings } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { COLORS, RADIUS, SPACE } from '../../lib/constants';
 import { money } from '../../lib/format';
+import { useReloadOnFocus } from '../../lib/useReloadOnFocus';
 
 export default function Store() {
   const { id } = useLocalSearchParams();
@@ -55,7 +56,7 @@ export default function Store() {
     }
   }, [id]);
 
-  useEffect(() => { load(); }, [load]);
+  useReloadOnFocus(load);
 
   const lines = useMemo(
     () => Object.entries(cart)

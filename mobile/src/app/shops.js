@@ -1,6 +1,6 @@
 // المطاعم — every shop the app knows about, with the search that narrows it.
 // The home shows the first few; this is the full list behind «أكل وطلبات».
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,6 +11,7 @@ import { Empty, ErrorNote, Txt } from '../components/ui';
 import { getProviders } from '../lib/api';
 import { COLORS, RADIUS, SPACE } from '../lib/constants';
 import { money } from '../lib/format';
+import { useReloadOnFocus } from '../lib/useReloadOnFocus';
 
 export default function Shops() {
   const router = useRouter();
@@ -31,7 +32,7 @@ export default function Shops() {
     }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useReloadOnFocus(load);
 
   const shown = useMemo(() => {
     const q = query.trim();
