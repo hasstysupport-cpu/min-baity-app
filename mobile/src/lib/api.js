@@ -371,6 +371,28 @@ export function getMySupportReports(limit = 10) {
   );
 }
 
+// The thread under one report: what the office said, and what the person said
+// back, in the order it happened.
+export function getSupportThread(reportId) {
+  return run(
+    supabase
+      .from('support_report_replies')
+      .select('id, created_at, author_role, body')
+      .eq('report_id', reportId)
+      .order('created_at', { ascending: true }),
+  );
+}
+
+export async function replyToSupportReport({ reportId, body }) {
+  const text = String(body || '').trim();
+  if (!text) throw new Error('اكتب ردك الأول');
+  const { error } = await supabase
+    .from('support_report_replies')
+    .insert({ report_id: reportId, author_role: 'user', body: text });
+  if (error) throw new Error(error.message);
+  return true;
+}
+
 export async function rateRide({ rideId, driverId, stars, comment }) {
   const { data } = await supabase.auth.getSession();
   const customerId = data?.session?.user?.id;

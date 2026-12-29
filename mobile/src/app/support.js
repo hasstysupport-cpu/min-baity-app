@@ -177,7 +177,13 @@ export default function Support() {
               const state = STATUS[ticket.status] || STATUS.open;
               const kind = CATEGORIES.find((item) => item.id === ticket.category);
               return (
-                <View key={ticket.id} style={styles.ticket} testID={`support-ticket-${ticket.status}`}>
+                <Pressable
+                  key={ticket.id}
+                  style={styles.ticket}
+                  onPress={() => router.push(`/support/${ticket.id}`)}
+                  accessibilityRole="button"
+                  testID={`support-ticket-${ticket.status}`}
+                >
                   <View style={styles.ticketHead}>
                     <View style={[styles.statusPill, { borderColor: state.tone }]}>
                       <Txt size={10} weight="semi" color={state.tone}>
@@ -199,7 +205,10 @@ export default function Support() {
                       {ticket.status_note}
                     </Txt>
                   ) : null}
-                </View>
+                  <Txt size={11} color={COLORS.accent} style={{ marginTop: 6, textAlign: 'right' }}>
+                    شوف الرد
+                  </Txt>
+                </Pressable>
               );
             })}
           </View>
