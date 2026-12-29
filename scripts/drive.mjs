@@ -6321,34 +6321,6 @@ function builtPass({ small = false } = {}) {
     // A rating on the ride, so «شوف الكل» has a review to open. The page's
     // entry is only drawn when the list is not empty, and this driver had a
     // count of 7 with no rows behind it.
-    if (rideId && provider?.id) {
-      // A rating is only accepted on a finished ride, and only from its
-      // customer. The ride this pass creates is still requested, so the driver
-      // closes it over REST first, then the customer rates it.
-      const driverSession = apiSignIn(NEG_DRIVER_A);
-      const done = rest(`/rest/v1/rides?id=eq.${rideId}`, { method: 'PATCH', token: (driverSession || rider).token, prefer: 'return=representation', body: { status: 'completed' } });
-      note(`built: ride completed ${JSON.stringify(done).slice(0, 160)}`);
-      const rated = rest('/rest/v1/ride_ratings', { method: 'POST', token: rider.token, prefer: 'return=representation', body: {
-        ride_id: rideId, driver_id: provider.id, stars: 5, comment: 'مشوار مريح',
-      } });
-      note(`built: rating insert ${JSON.stringify(rated).slice(0, 200)}`);
-    }
-
-    // 1. the driver's page, opened the way a rider opens it
-    freshLogin(NEG_CUSTOMER, 'flash123', 'driver page');
-    if (provider?.id) {
-      deepLink(`driver/${provider.id}`, 'driver-page');
-      sleep(9000);
-      show('01-driver-page');
-      scrollTo('آخر مشاويره');
-      sleep(1200);
-      show('02-driver-page-trips');
-      if (tapText('شوف الكل', { label: 'all-reviews', optional: true })) {
-        sleep(6000);
-        show('03-reviews-screen');
-      } else note('built: «شوف الكل» is not on the page; the ratings screen was not opened from it');
-    } else note('built: no provider row, so the driver page was not opened');
-
     // 2. the stop, from the rider's ride screen
     if (rideId) {
       // Through the app's own tabs, the way a rider gets there. A deep link to
@@ -6362,7 +6334,7 @@ function builtPass({ small = false } = {}) {
       const rideCard = uiNodes().find((n) => String(n.text || n.desc || '').includes(shortId));
       if (rideCard) {
         adb(['shell', 'input', 'tap', String(rideCard.x), String(rideCard.y)]);
-        sleep(5000);
+        sleep(9000);
       } else if (!tapText(shortId, { label: 'open-ride', optional: true })) {
         note(`built: no row for ride ${shortId} in the list`);
       }
@@ -6389,7 +6361,32 @@ function builtPass({ small = false } = {}) {
       } else note('built: the ask button was not found');
     } else note('built: no ride, so the stop was not walked');
 
-    // 3. the price card, written by the driver in the thread
+    // 3. the ride finishes, the customer rates it, and the driver page has a
+    //    review to open. This runs after the stop because a completed ride no
+    //    longer shows the stop ask.
+    if (rideId && provider?.id) {
+      const driverSession = apiSignIn(NEG_DRIVER_A);
+      const done = rest(`/rest/v1/rides?id=eq.${rideId}`, { method: 'PATCH', token: (driverSession || rider).token, prefer: 'return=representation', body: { status: 'completed' } });
+      note(`built: ride completed ${JSON.stringify(done).slice(0, 120)}`);
+      const rated = rest('/rest/v1/ride_ratings', { method: 'POST', token: rider.token, prefer: 'return=representation', body: {
+        ride_id: rideId, customer_id: rider.userId, driver_id: provider.id, stars: 5, comment: 'مشوار مريح',
+      } });
+      note(`built: rating insert ${JSON.stringify(rated).slice(0, 200)}`);
+
+      freshLogin(NEG_CUSTOMER, 'flash123', 'driver page');
+      deepLink(`driver/${provider.id}`, 'driver-page');
+      sleep(9000);
+      show('01-driver-page');
+      scrollTo('اللي الركاب قالوه');
+      sleep(1500);
+      show('02-driver-page-reviews');
+      if (tapText('شوف الكل', { label: 'all-reviews', optional: true })) {
+        sleep(6000);
+        show('03-reviews-screen');
+      } else note('built: «شوف الكل» is not on the page; the ratings screen was not opened from it');
+    } else note('built: no provider row, so the driver page was not opened');
+
+    // 4. the price card, written by the driver in the thread
     if (rideId) {
       freshLogin(NEG_DRIVER_A, 'flash123', 'price card driver');
       deepLink(`chat/${rideId}?role=driver`, 'driver-thread');
