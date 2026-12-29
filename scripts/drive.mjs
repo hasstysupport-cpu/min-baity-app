@@ -137,7 +137,15 @@ function crashDump(label) {
 function target(substring) {
   const needle = String(substring).trim();
   const nodes = uiNodes();
+  // Exact first. A hint line that happens to contain the button's words
+  // ("افتح حساب كابتن الأول، وبعدها...") used to win the substring search, so
+  // the tap landed on the sentence above the button and the button was blamed
+  // for not working.
+  const exact =
+    nodes.find((node) => (node.text || '').trim() === needle) ||
+    nodes.find((node) => (node.desc || '').trim() === needle);
   const label =
+    exact ||
     nodes.find((node) => node.text && node.text.includes(needle)) ||
     nodes.find((node) => node.desc && node.desc.includes(needle));
   if (!label) return null;
