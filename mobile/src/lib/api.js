@@ -435,7 +435,7 @@ export async function getDriverProfile(driverId) {
   const raw = await run(
     supabase
       .from('providers')
-      .select('id, name, full_name, phone, plate, vehicle_type, photo_path, vehicle_photo_path, rating, rating_count, bio')
+      .select('id, owner_id, name, full_name, phone, plate, vehicle_type, photo_path, vehicle_photo_path, rating, rating_count, bio')
       .eq('id', driverId)
       .maybeSingle(),
   );
@@ -500,12 +500,17 @@ export async function getDriverTrips(driverId, limit = 4) {
   }
 }
 
+// A rating is written against the driver's user id (ride.driver_id), while the
+// driver page is opened by the provider row's id. Reading with the provider id
+// alone matched nothing, so the page showed «5.0 · 7 تقييم» and an empty list
+// underneath, and «شوف الكل» never appeared. Both ids are tried.
 export function getDriverRatings(driverId, limit = 10) {
+  const ids = Array.isArray(driverId) ? driverId.filter(Boolean) : [driverId].filter(Boolean);
   return run(
     supabase
       .from('ride_ratings')
       .select('id, stars, comment, created_at')
-      .eq('driver_id', driverId)
+      .in('driver_id', ids.length ? ids : [driverId])
       .order('created_at', { ascending: false })
       .limit(limit),
   );

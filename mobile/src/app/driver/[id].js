@@ -64,9 +64,11 @@ export default function DriverPage() {
   const load = useCallback(async () => {
     if (!id) return;
     try {
-      const [profile, rows, finished, week] = await Promise.all([
-        getDriverProfile(id),
-        getDriverRatings(id).catch(() => []),
+      const profile = await getDriverProfile(id);
+      // Ratings are stored against the driver's user id, not the provider row's
+      // id, so both go to the query.
+      const [rows, finished, week] = await Promise.all([
+        getDriverRatings([profile?.owner_id, id]).catch(() => []),
         getDriverTrips(id, 4).catch(() => []),
         getWeekTopDrivers(3).catch(() => []),
       ]);
