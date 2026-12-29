@@ -55,7 +55,7 @@ import { DEMO_LINE } from '../../lib/legal';
 import { haversineKm } from '../../lib/format';
 import { realtimeChannel, supabase } from '../../lib/supabase';
 import { fetchRoute, formatDistance, formatDuration, minutesWord } from '../../lib/route';
-import { displayPlate } from '../lib/plate';
+import { displayPlate } from '../../lib/plate';
 
 // `short` is what fits under the rail; `label` is the full sentence the status
 // block uses. Five anonymous dashes told the rider nothing about which step he

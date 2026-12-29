@@ -18,7 +18,7 @@ import { COLORS, RADIUS, RIDE_STATUS_LABEL, SPACE, vehicleLabel } from '../../li
 import { useDialog } from '../../components/DialogProvider';
 import { placeCall } from '../../lib/demo';
 import { formatDateTime, money, shortId } from '../../lib/format';
-import { displayPlate } from '../lib/plate';
+import { displayPlate } from '../../lib/plate';
 
 function Row({ label, value, strong }) {
   return (
