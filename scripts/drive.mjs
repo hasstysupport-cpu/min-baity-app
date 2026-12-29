@@ -7170,6 +7170,21 @@ function shopCourierPass({ small = false } = {}) {
   deepLink('shop', 'shop');
   sleep(2500);
   note(`shop screen: ${show('shop-screen').slice(0, 6).join(' | ')}`);
+
+  // If the shop has no provider row yet, the screen offers the way in. Open a
+  // shop for this account and see whether the project lets the app write it.
+  if (tapText('افتح حساب المحل', { label: 'open-shop-signup', optional: true })) {
+    sleep(2500);
+    note(`shop signup: ${show('shop-signup').slice(0, 8).join(' | ')}`);
+    fillField(0, 'مطعم البركة');
+    fillField(1, '01000000000');
+    hideKeyboard();
+    sleep(600);
+    if (tapText('افتح المحل', { label: 'submit-shop', optional: true })) {
+      sleep(6000);
+      note(`shop after submit: ${show('shop-created').slice(0, 10).join(' | ')}`);
+    }
+  }
 }
 
 function main() {
