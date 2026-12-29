@@ -6335,8 +6335,18 @@ function builtPass({ small = false } = {}) {
 
     // 2. the stop, from the rider's ride screen
     if (rideId) {
-      coldDeepLink(`ride/${rideId}`, 'rider-stop');
-      sleep(6000);
+      // Through the app's own tabs, the way a rider gets there. A deep link to
+      // /ride/<id> does not open on this build: the app comes back on the
+      // launcher instead of the ride.
+      freshLogin(NEG_CUSTOMER, 'flash123', 'rider stop');
+      tapText('مشاويري', { label: 'rides-tab', optional: true });
+      sleep(3000);
+      show('04a-rides-list');
+      const rideCard = uiNodes().find((n) => n.y > 200 && n.area > 20000);
+      if (rideCard) {
+        adb(['shell', 'input', 'tap', String(rideCard.x), String(rideCard.y)]);
+        sleep(5000);
+      }
       scrollTo('محتاج حاجة في السكة؟');
       sleep(1200);
       show('04-rider-stop-card');
