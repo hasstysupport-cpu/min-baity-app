@@ -7266,7 +7266,9 @@ function shopCourierPass({ small = false } = {}) {
   if (tapText('المنيو', { label: 'open-menu', optional: true })) {
     sleep(3000);
     note(`shop menu: ${show('shop-menu').slice(0, 8).join(' | ')}`);
-    if (tapText('+ صنف', { label: 'new-item', optional: true })) {
+    const emptyMenu = show('menu-before').some((line) => /0 صنف/.test(line));
+    if (!emptyMenu) note('menu already has a dish, not adding another');
+    if (emptyMenu && tapText('+ صنف', { label: 'new-item', optional: true })) {
       sleep(2500);
       note(`new item: ${show('item-form').slice(0, 8).join(' | ')}`);
       fillField(0, 'Falafel');
@@ -7283,11 +7285,12 @@ function shopCourierPass({ small = false } = {}) {
   // The customer's side of the same shop. The list only carries approved shops,
   // so the shop the app just created is expected to be missing there; the store
   // page itself is opened by its id and is where the dish has to show.
-  const created = rest('/rest/v1/providers?select=id,name,status,is_open&type=eq.restaurant&limit=5', { token: rider.token });
+  const owner = apiSignIn(NEG_DRIVER_A, 'flash123');
+  const created = rest('/rest/v1/providers?select=id,name,status,is_open&type=eq.restaurant&limit=5', { token: (owner || rider).token });
   const shopsNow = Array.isArray(created) ? created : [];
   const myShop = shopsNow.find((row) => /shop/i.test(row.name || '')) || shopsNow[shopsNow.length - 1] || null;
   note(`shop rows: ${JSON.stringify(shopsNow).slice(0, 300)}`);
-  const approved = rest('/rest/v1/providers?select=id,name&type=eq.restaurant&status=eq.approved&limit=5', { token: rider.token });
+  const approved = rest('/rest/v1/providers?select=id,name&type=eq.restaurant&status=eq.approved&limit=5', { token: (owner || rider).token });
   note(`approved shops a customer can see: ${JSON.stringify(approved).slice(0, 200)}`);
   if (myShop?.id) {
     deepLink(`store/${myShop.id}`, 'store');
