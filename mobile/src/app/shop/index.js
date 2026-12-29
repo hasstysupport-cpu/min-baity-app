@@ -220,7 +220,13 @@ export default function ShopOrders() {
           <View style={{ width: 22 }} />
         </View>
         <View style={styles.center}>
-          <Empty title="مفيش محل على الحساب ده" hint="الحساب ده مش مربوط بمحل. افتح حساب المحل الأول." />
+          <Empty
+            title="مفيش محل على الحساب ده"
+            hint="الحساب ده مش مربوط بمحل. افتح حساب المحل الأول."
+            action={
+              <AmberButton label="افتح حساب المحل" onPress={() => router.push('/shop/signup')} />
+            }
+          />
         </View>
       </View>
     );
