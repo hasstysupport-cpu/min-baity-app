@@ -6354,17 +6354,15 @@ function builtPass({ small = false } = {}) {
       // Scroll the sheet to its top first, then walk down one screen at a time.
       // The stop block sits above the errand block, and a dump keeps off-screen
       // text, so "it is in the tree" is not the same as "it is on the screen".
+      // Small steps: a full-height swipe skips straight past the stop block on a
+      // small phone. Every position is photographed; the dump cannot say what is
+      // on the screen because it keeps text that is scrolled out of view.
       let stopSeen = false;
-      for (let i = 0; i < 5; i += 1) {
-        if (i === 0) {
-          adb(['shell', 'input', 'swipe', midX, String(Math.round(sh * 0.4)), midX, String(Math.round(sh * 0.8)), '400'], { allowFail: true });
-        } else {
-          adb(['shell', 'input', 'swipe', midX, String(Math.round(sh * 0.72)), midX, String(Math.round(sh * 0.34)), '400'], { allowFail: true });
+      for (let i = 0; i < 9; i += 1) {
+        if (i > 0) {
+          adb(['shell', 'input', 'swipe', midX, String(Math.round(sh * 0.62)), midX, String(Math.round(sh * 0.44)), '350'], { allowFail: true });
+          sleep(1500);
         }
-        sleep(2000);
-        // The dump keeps text that is scrolled out of view, so it cannot say
-        // whether the block is on the screen. Every position is photographed
-        // and the frames are chosen by eye.
         show(`04-rider-stop-card${i ? `-${i}` : ''}`);
       }
       stopSeen = true;
