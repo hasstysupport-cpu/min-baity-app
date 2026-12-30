@@ -90,8 +90,12 @@ const PIN_CSS = [
   // 270 degrees only a few pixels of it stayed visible. Keep the arrow on top.
   '.vehpin .ring{position:absolute;left:0;top:0;transform:translate(-50%,-50%);transform-origin:50% 50%;',
   'z-index:5;transition:transform .4s linear;pointer-events:none}',
-  '.vehpin .ring i{position:absolute;left:50%;top:0;width:0;height:0;border-style:solid;',
-  'border-color:transparent;border-bottom-color:#0F6F63;filter:drop-shadow(0 0 1.5px rgba(255,255,255,.95))}',
+  // The heading used to be a green triangle that read as a play button. It is a
+  // plain white arrowhead with a dark edge now, so it points without looking
+  // like a control.
+  '.vehpin .ring i{position:absolute;left:50%;top:-1px;width:13px;height:13px;margin-left:-6.5px;',
+  'background:no-repeat center/contain url("data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 24 24\'><path d=\'M12 3 L20.5 19 L12 15.2 L3.5 19 Z\' fill=\'%23FFFFFF\' stroke=\'%230B0B0D\' stroke-width=\'2\' stroke-linejoin=\'round\'/></svg>");',
+  'filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}',
 ].join('');
 
 function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId, pad }) {
@@ -183,12 +187,11 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId, pad }) {
     '    var img = el.querySelector("img.veh"); var ring = el.querySelector(".ring");',
     '    if (img) { img.style.width = size + "px"; img.style.height = size + "px"; }',
     '    if (ring) {',
-    '      var r = Math.round(size + 28);',
+    '      var r = Math.round(size + 16);',
     '      ring.style.width = r + "px"; ring.style.height = r + "px";',
-    '      var a = Math.max(5, Math.round(size / 6));',
     '      var tri = ring.querySelector("i");',
-    '      if (tri) { tri.style.borderLeftWidth = a + "px"; tri.style.borderRightWidth = a + "px";',
-    '        tri.style.borderBottomWidth = (a * 2) + "px"; tri.style.marginLeft = (-a) + "px"; }',
+    '      if (tri) { var a = Math.max(11, Math.round(size * 0.28)); tri.style.width = a + "px";',
+    '        tri.style.height = a + "px"; tri.style.marginLeft = (-a / 2) + "px"; }',
     '    }',
     '  }',
     '  function setHeading(el, heading){',
