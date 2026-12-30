@@ -191,8 +191,8 @@ export default function DriverPage() {
                   driver.vehiclePhotoUrl
                     ? { uri: driver.vehiclePhotoUrl }
                     : driver.vehicle_type === 'car'
-                      ? require('../../../assets/vehicles/car-512.png')
-                      : require('../../../assets/vehicles/tuktuk-512.png')
+                      ? require('../../../assets/vehicles/car-sil-512.png')
+                      : require('../../../assets/vehicles/tuktuk-sil-512.png')
                 }
                 style={styles.vehicle}
                 resizeMode="contain"

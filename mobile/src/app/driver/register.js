@@ -668,7 +668,13 @@ function StepBody({
               style={[styles.vehicleCard, active && styles.vehicleCardActive]}
               testID={`vehicle-${choice.id}`}
             >
-              <Icon name={choice.icon} size={22} color={active ? COLORS.orange : COLORS.faint} />
+              <Image
+                source={choice.id === 'car'
+                  ? require('../../../assets/vehicles/car-sil-256.png')
+                  : require('../../../assets/vehicles/tuktuk-sil-256.png')}
+                style={{ width: 64, height: 64, opacity: active ? 1 : 0.55 }}
+                resizeMode="contain"
+              />
               <Txt size={15} weight="bold" color={active ? COLORS.ink : COLORS.ink} style={{ marginTop: 8 }}>
                 {choice.label}
               </Txt>
