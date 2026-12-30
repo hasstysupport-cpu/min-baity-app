@@ -1158,6 +1158,13 @@ export default function RideScreen() {
 
               {!ride.stop_text && !ride.errand_text ? (
                 <>
+                  {/* A label, then the field, then a quiet button. The filled
+                      pill used to sit on the field's own corner and read as
+                      something dropped on the input; the one heavy button in
+                      this card is the errand's, below. */}
+                  <Txt variant="caption" color={COLORS.muted} style={styles.askLabel}>
+                    محطة تعدّي عليها
+                  </Txt>
                   <TextInput
                     value={stopDraft}
                     onChangeText={setStopDraft}
@@ -1170,11 +1177,11 @@ export default function RideScreen() {
                   <Pressable
                     onPress={saveStop}
                     disabled={stopBusy}
-                    style={({ pressed }) => [styles.errandBtn, (stopBusy || pressed) && { opacity: 0.85 }]}
+                    style={({ pressed }) => [styles.quietBtn, (stopBusy || pressed) && { opacity: 0.7 }]}
                     accessibilityRole="button"
                     testID="stop-ask"
                   >
-                    <Txt variant="button" color={COLORS.onPrimary}>
+                    <Txt variant="caption" color={COLORS.accent}>
                       {stopBusy ? 'بنبعت...' : 'زوّد المحطة'}
                     </Txt>
                   </Pressable>
@@ -1224,6 +1231,9 @@ export default function RideScreen() {
                 </View>
               ) : !ride.stop_text ? (
                 <>
+                  <Txt variant="caption" color={COLORS.muted} style={styles.askLabel}>
+                    حاجة تجيبها في السكة
+                  </Txt>
                   <TextInput
                     value={errandDraft}
                     onChangeText={setErrandDraft}
@@ -1426,11 +1436,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: SPACE.md,
   },
-  errandCard: { padding: SPACE.md, alignItems: 'flex-end' },
+  errandCard: { padding: SPACE.md, alignItems: 'stretch' },
   errandStatus: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
   errandFeeRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginTop: SPACE.sm, width: '100%' },
+  askLabel: { marginTop: SPACE.sm, alignSelf: 'flex-start' },
+  quietBtn: {
+    alignSelf: 'stretch',
+    marginTop: SPACE.xs,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+    borderColor: COLORS.accent,
+    paddingVertical: SPACE.xs,
+    alignItems: 'center',
+  },
   errandBtn: {
-    flex: 1,
+    alignSelf: 'stretch',
     backgroundColor: COLORS.accent,
     borderRadius: RADIUS.sm,
     paddingVertical: SPACE.sm,
