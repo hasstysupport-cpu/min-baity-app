@@ -6353,8 +6353,10 @@ function builtPass({ small = false } = {}) {
       const midX = String(Math.round(sw / 2));
       let stopSeen = false;
       for (let i = 0; i < 5; i += 1) {
-        adb(['shell', 'input', 'swipe', midX, String(Math.round(sh * 0.72)), midX, String(Math.round(sh * 0.34)), '400'], { allowFail: true });
-        sleep(1800);
+        if (i > 0) {
+          adb(['shell', 'input', 'swipe', midX, String(Math.round(sh * 0.72)), midX, String(Math.round(sh * 0.34)), '400'], { allowFail: true });
+          sleep(1800);
+        }
         const seen = show(`04-rider-stop-card${i ? `-${i}` : ''}`);
         if (seen.some((line) => /زوّد المحطة/.test(line))) {
           stopSeen = true;
