@@ -3245,7 +3245,14 @@ function twoLinesPass() {
     setDriverAt(31.196, 30.56, 45);
     freshLogin(NEG_CUSTOMER, 'flash123', 'twolines rider');
     deepLink(`ride/${rideId}`, 'twolines-ride');
-    sleep(14000);
+    // The first look, photographed every three seconds: the question is the
+    // moment the blue line joins the red one, and a single frame fourteen
+    // seconds in cannot say when that was. Each frame is a time stamp.
+    for (const at of [3, 6, 9, 12, 15]) {
+      sleep(3000);
+      show(`tl0-${at}s`);
+    }
+    sleep(2000);
     show('tl1-far');
     setDriverAt(31.201, 30.554, 60);
     sleep(9000);
