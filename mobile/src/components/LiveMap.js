@@ -83,7 +83,9 @@ const PIN_CSS = [
   // The car is lifted off its own point by about a fifth of its height, so the
   // road it is driving on stays visible under it. A short approach leg used to
   // disappear behind the vehicle that was on it.
-  '.vehpin img.veh{position:absolute;left:0;top:0;display:block;transform:translate(-50%,-72%);',
+  '.vehpin .vehbadge{position:absolute;left:0;top:0;border-radius:50%;background:rgba(11,11,13,.72);',
+  'box-shadow:0 0 0 1.5px rgba(253,189,3,.45),0 2px 7px rgba(0,0,0,.45);z-index:3}',
+  '.vehpin img.veh{position:absolute;left:0;top:0;display:block;transform:translate(-50%,-72%);z-index:4;',
   'filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}',
   // The ring is painted before the vehicle image, so without its own stacking
   // order the sprite covers the arrow exactly when it points sideways: at 90 and
@@ -175,13 +177,16 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId, pad }) {
     // Two sizes only. The customer's tracking map fits the ride and caps at
     // zoom 15.2, so nothing in the app ever reaches the zoom that a third size
     // would need; a size that never appears is a bug waiting to be believed.
-    '  function vehSize(){ var z = map.getZoom(); return z >= 15 ? 46 : 38; }',
+    '  function vehSize(){ var z = map.getZoom(); return z >= 15 ? 52 : 44; }',
     '  function hasHeading(h){ return typeof h === "number" && isFinite(h) && h >= 0 && h <= 360; }',
     '  function sizeVehicle(el){',
     '    if (!el || !el.querySelector) return;',
     '    var size = vehSize();',
     '    var img = el.querySelector("img.veh"); var ring = el.querySelector(".ring");',
     '    if (img) { img.style.width = size + "px"; img.style.height = size + "px"; }',
+    '    var badge = el.querySelector(".vehbadge");',
+    '    if (badge) { var b = Math.round(size * 1.16); badge.style.width = b + "px"; badge.style.height = b + "px";',
+    '      badge.style.marginTop = Math.round(size * 0.72 - b * 0.72) + "px"; }',
     '    if (ring) {',
     '      var r = Math.round(size + 28);',
     '      ring.style.width = r + "px"; ring.style.height = r + "px";',
@@ -271,6 +276,7 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId, pad }) {
     '      ring.className = "ring";',
     '      ring.appendChild(document.createElement("i"));',
     '      d.appendChild(ring);',
+    '      var badge = document.createElement("div"); badge.className = "vehbadge"; d.appendChild(badge);',
     '      var img = document.createElement("img");',
     '      img.src = VEHICLE_IMG[vehicle] || VEHICLE_IMG.tuktuk;',
     '      img.className = "veh";',
@@ -352,14 +358,14 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId, pad }) {
     '  function applyFit(){',
     '    if (!lastFit) return;',
     '    var pts = lastFit.map(function(p){ return [p.lng, p.lat]; });',
-    '    if (lastFitRide && lastRoute2 && lastRoute2.length > 1) pts = pts.concat(lastRoute2);',
+    '    if (lastFitRide && lastRoute2 && lastRoute2.length > 1 && !(lastRoute && lastRoute.length > 1)) pts = pts.concat(lastRoute2);',
     '    if (lastRoute && lastRoute.length > 1) pts = pts.concat(lastRoute);',
     '    if (pts.length === 0) return;',
     '    if (pts.length === 1) { map.jumpTo({center: pts[0], zoom: 15}); return; }',
     '    var b = new maplibregl.LngLatBounds();',
     '    pts.forEach(function(c){ b.extend(c); });',
     '    var fp = PAD ? {top: PAD.top + 8, bottom: PAD.bottom + 8, left: PAD.left + 8, right: PAD.right + 8} : {top: 48, bottom: 48, left: 34, right: 34};',
-    '    map.fitBounds(b, {padding: fp, maxZoom: 14.8, duration: 0, animate: false});',
+    '    map.fitBounds(b, {padding: fp, maxZoom: lastFitRide ? 16.2 : 14.8, duration: 0, animate: false});',
     '  }',
     '  function fitTo(points){',
     '    var list = (points || []).filter(function(p){ return p && typeof p.lat === "number" && typeof p.lng === "number"; });',

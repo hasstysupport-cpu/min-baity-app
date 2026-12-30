@@ -478,11 +478,12 @@ export default function RideScreen() {
     return [...markers, ...others];
   }, [markers, nearbyDriverMarkers, ride?.driver_id]);
 
-  // A frame every kilometre or so: close enough that the car stays in the
-  // picture as it comes, far enough that the camera is not chasing it.
+  // A frame every hundred metres: close enough that the camera tightens as the
+  // captain comes instead of sitting on one wide shot until he is on top of the
+  // customer, far enough that it is not chasing every socket tick.
   const fitSignature = useMemo(() => {
     if (!enRoute || !captainPoint) return '';
-    return `${Math.round(captainPoint.lat * 100)}:${Math.round(captainPoint.lng * 100)}`;
+    return `${Math.round(captainPoint.lat * 1000)}:${Math.round(captainPoint.lng * 1000)}`;
   }, [enRoute, captainPoint]);
 
   // One measurement for the whole screen: the road route when we have it, and
