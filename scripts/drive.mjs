@@ -6346,12 +6346,17 @@ function builtPass({ small = false } = {}) {
       // The ride screen's sheet is drawn over the map and the text dump comes
       // back with the map only for a moment, so the sheet is walked up by
       // swiping and looked at frame by frame.
+      // The swipe is sized from the phone: 320 and 390 need different distances.
+      const size = (adb(['shell', 'wm', 'size'], { allowFail: true }) || '').match(/(\d+)x(\d+)/);
+      const sw = size ? Number(size[1]) : 390;
+      const sh = size ? Number(size[2]) : 844;
+      const midX = String(Math.round(sw / 2));
       let stopSeen = false;
-      for (let i = 0; i < 4; i += 1) {
-        adb(['shell', 'input', 'swipe', '195', '700', '195', '260', '400'], { allowFail: true });
+      for (let i = 0; i < 5; i += 1) {
+        adb(['shell', 'input', 'swipe', midX, String(Math.round(sh * 0.72)), midX, String(Math.round(sh * 0.34)), '400'], { allowFail: true });
         sleep(1800);
         const seen = show(`04-rider-stop-card${i ? `-${i}` : ''}`);
-        if (seen.some((line) => /محتاج حاجة في السكة؟|فين المحطة|زوّد المحطة/.test(line))) {
+        if (seen.some((line) => /زوّد المحطة/.test(line))) {
           stopSeen = true;
           break;
         }
