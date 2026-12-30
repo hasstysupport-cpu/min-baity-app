@@ -77,6 +77,7 @@ function parseNodes(xml) {
       desc: attr('content-desc'),
       cls: attr('class'),
       id: attr('resource-id'),
+      checked: attr('checked') === 'true',
       clickable: attr('clickable') === 'true',
       x: Math.round((x1 + x2) / 2),
       y: Math.round((y1 + y2) / 2),
@@ -3226,11 +3227,11 @@ function vehicleChooserPass() {
   for (let attempt = 1; attempt <= 3 && !ticked; attempt += 1) {
     tapId('plate-seen', { optional: true });
     sleep(900);
-    ticked = uiNodes().some((node) => node.id === 'plate-seen' && /checked/.test(node.desc || ''));
+    ticked = uiNodes().some((node) => node.id === 'plate-seen' && node.checked === true);
     if (!ticked) {
       const row = target('أنا متأكد النمرة باينة');
       if (row) { adb(['shell', 'input', 'tap', String(row.x), String(row.y)]); sleep(900); }
-      ticked = uiNodes().some((node) => node.id === 'plate-seen' && /checked/.test(node.desc || ''));
+      ticked = uiNodes().some((node) => node.id === 'plate-seen' && node.checked === true);
     }
     note(`plate checkbox attempt ${attempt}: ${ticked ? 'ticked' : 'still clear'}`);
   }
