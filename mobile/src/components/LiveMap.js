@@ -340,7 +340,7 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId, pad }) {
     '    });',
     '    reportFeatures();',
     '  }',
-    '  var lastFit = null; var lastRoute = null; var lastRoute2 = null;',
+    '  var lastFit = null; var lastRoute = null; var lastRoute2 = null; var lastFitRide = true;',
     '  function symbolCount(){ try { var total=0; (map.getStyle().layers||[]).forEach(function(l){ if (l.type!=="symbol") return; try { total += map.queryRenderedFeatures({layers:[l.id]}).length; } catch(e){} }); return total; } catch(e){ return -1; } }',
 '  function reportFeatures(){ var area=-1; try { area = map.getLayer("area-labels") ? map.queryRenderedFeatures({layers:["area-labels"]}).length : -2; } catch (e) { area = -3; } post({type:"features", engine:"maplibre", zoom:map.getZoom(), pins:Object.keys(pins).length, vehicles:document.querySelectorAll("img.veh").length, headings:Array.from(document.querySelectorAll(".vehpin .ring")).filter(function(r){return r.style.display!=="none";}).length, routePts:lastRoute ? lastRoute.length : 0, area:area, symbols:symbolCount()}); }',
     '  map.on("zoomend", reportFeatures);',
@@ -352,7 +352,7 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId, pad }) {
     '  function applyFit(){',
     '    if (!lastFit) return;',
     '    var pts = lastFit.map(function(p){ return [p.lng, p.lat]; });',
-    '    if (lastRoute2 && lastRoute2.length > 1) pts = pts.concat(lastRoute2);',
+    '    if (lastFitRide && lastRoute2 && lastRoute2.length > 1) pts = pts.concat(lastRoute2);',
     '    if (lastRoute && lastRoute.length > 1) pts = pts.concat(lastRoute);',
     '    if (pts.length === 0) return;',
     '    if (pts.length === 1) { map.jumpTo({center: pts[0], zoom: 15}); return; }',
@@ -514,7 +514,7 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId, pad }) {
     '  if (msg.type === "markers") setMarkers(msg.markers);',
     '  if (msg.type === "route") setRoute(msg.route, msg.ends !== false, msg.color, msg.casing);',
     '  if (msg.type === "route2") setRoute2(msg.route, msg.color);',
-    '  if (msg.type === "fit") fitTo(msg.points);',
+    '  if (msg.type === "fit") { lastFitRide = msg.ride !== false; fitTo(msg.points); }',
     '  if (msg.type === "center" && msg.center) map.easeTo({center: [msg.center.lng, msg.center.lat], zoom: msg.zoom || map.getZoom(), duration: 400});',
     // Give the WebGL context back before the WebView goes away, so the next
     // screen that opens a map is not left without one.
@@ -677,6 +677,10 @@ export default function LiveMap({
   // moving around never yanks the view. A tracking screen can hand in a value
   // that changes as the car travels, and the camera re-frames when it does.
   fitSignature = '',
+  // Whether the ride itself is part of the frame. While the captain is still far
+  // the camera holds the two of them and the destination stays off the edge; as
+  // he closes in the screen turns this on and the frame becomes the ride.
+  fitRide = true,
   onTap,
   onMarkerTap,
   height = 240,
@@ -765,13 +769,13 @@ export default function LiveMap({
   // The fit is keyed on which markers exist, not on where they are, so drivers
   // moving around never yank the view while the customer is looking at it.
   const fitKey = useMemo(
-    () => `${(fit || []).map((marker) => marker.id).sort().join(',')}|${fitSignature}`,
-    [JSON.stringify((fit || []).map((marker) => marker.id)), fitSignature],
+    () => `${(fit || []).map((marker) => marker.id).sort().join(',')}|${fitSignature}|${fitRide ? 'ride' : 'both'}`,
+    [JSON.stringify((fit || []).map((marker) => marker.id)), fitSignature, fitRide],
   );
 
   useEffect(() => {
     if (!ready || !fitKey) return;
-    send({ type: 'fit', points: fit });
+    send({ type: 'fit', points: fit, ride: fitRide });
   }, [ready, fitKey]);
 
   useEffect(() => {

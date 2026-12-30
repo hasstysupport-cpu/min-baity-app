@@ -478,10 +478,6 @@ export default function RideScreen() {
     return [...markers, ...others];
   }, [markers, nearbyDriverMarkers, ride?.driver_id]);
 
-  const fitMarkers = useMemo(
-    () => (enRoute ? markers.filter((marker) => marker.id !== 'drop') : markers),
-    [markers, enRoute],
-  );
   // A frame every kilometre or so: close enough that the car stays in the
   // picture as it comes, far enough that the camera is not chasing it.
   const fitSignature = useMemo(() => {
@@ -516,6 +512,25 @@ export default function RideScreen() {
     approach.distanceM,
     approach.durationS,
   ]);
+
+  // The camera while the captain is coming, the way the app he compares us to
+  // does it: far away, the frame holds the two of them and the destination is
+  // allowed off the edge; once he is close enough that the ride is what the
+  // rider is watching, the frame becomes the ride itself and tightens as he
+  // comes in. One threshold would flip the camera back and forth on a captain
+  // who sits near it, so the two edges differ.
+  const [nearRide, setNearRide] = useState(false);
+  useEffect(() => {
+    const metres = captainDistance ? captainDistance.metres : null;
+    if (metres == null) return;
+    if (!nearRide && metres <= 1000) setNearRide(true);
+    else if (nearRide && metres > 1400) setNearRide(false);
+  }, [captainDistance, nearRide]);
+  const framing = enRoute && nearRide ? 'ride' : 'both';
+  const fitMarkers = useMemo(
+    () => (enRoute && framing === 'both' ? markers.filter((marker) => marker.id !== 'drop') : markers),
+    [markers, enRoute, framing],
+  );
 
   // The pill under the map: the captain's road while he is coming, and the
   // straight-line distance until the first road route lands, so it never goes
@@ -721,7 +736,8 @@ export default function RideScreen() {
           secondaryColor="#E8232B"
           routeEnds={false}
           fit={fitMarkers}
-          fitSignature={fitSignature}
+          fitSignature={`${fitSignature}|${framing}`}
+          fitRide={framing === 'ride'}
           center={{ lat: ride.pickup_lat, lng: ride.pickup_lng }}
           zoom={15}
           interactive={false}
