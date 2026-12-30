@@ -1085,8 +1085,8 @@ export default function RideScreen() {
                   ride.providers?.vehiclePhotoUrl
                     ? { uri: ride.providers.vehiclePhotoUrl }
                     : ride.providers?.vehicle_type === 'car'
-                      ? require('../../../assets/vehicles/car-512.png')
-                      : require('../../../assets/vehicles/tuktuk-512.png')
+                      ? require('../../../assets/vehicles/car-sil-512.png')
+                      : require('../../../assets/vehicles/tuktuk-sil-512.png')
                 }
                 style={styles.vehiclePhoto}
                 resizeMode={ride.providers?.vehiclePhotoUrl ? 'cover' : 'contain'}
