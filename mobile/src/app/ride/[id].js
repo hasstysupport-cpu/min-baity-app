@@ -1181,7 +1181,7 @@ export default function RideScreen() {
                     accessibilityRole="button"
                     testID="stop-ask"
                   >
-                    <Txt variant="caption" color={COLORS.accent}>
+                    <Txt variant="button" color={COLORS.accent}>
                       {stopBusy ? 'بنبعت...' : 'زوّد المحطة'}
                     </Txt>
                   </Pressable>
@@ -1442,12 +1442,14 @@ const styles = StyleSheet.create({
   askLabel: { marginTop: SPACE.sm, alignSelf: 'flex-start' },
   quietBtn: {
     alignSelf: 'stretch',
-    marginTop: SPACE.xs,
+    marginTop: SPACE.sm,
+    minHeight: 40,
     borderRadius: RADIUS.sm,
     borderWidth: 1,
     borderColor: COLORS.accent,
-    paddingVertical: SPACE.xs,
+    paddingVertical: 10,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   errandBtn: {
     alignSelf: 'stretch',
