@@ -6360,7 +6360,7 @@ function builtPass({ small = false } = {}) {
       let stopSeen = false;
       for (let i = 0; i < 9; i += 1) {
         if (i > 0) {
-          adb(['shell', 'input', 'swipe', midX, String(Math.round(sh * 0.62)), midX, String(Math.round(sh * 0.44)), '350'], { allowFail: true });
+          adb(['shell', 'input', 'swipe', midX, String(Math.round(sh * 0.9)), midX, String(Math.round(sh * 0.72)), '350'], { allowFail: true });
           sleep(1500);
         }
         show(`04-rider-stop-card${i ? `-${i}` : ''}`);
