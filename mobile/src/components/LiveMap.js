@@ -93,7 +93,7 @@ const PIN_CSS = [
   // The heading used to be a green triangle that read as a play button. It is a
   // plain white arrowhead with a dark edge now, so it points without looking
   // like a control.
-  '.vehpin .ring i{position:absolute;left:50%;top:-1px;width:13px;height:13px;margin-left:-6.5px;',
+  '.vehpin .ring i{position:absolute;left:50%;top:1px;width:10px;height:10px;margin-left:-5px;',
   'background:no-repeat center/contain url("data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 24 24\'><path d=\'M12 3 L20.5 19 L12 15.2 L3.5 19 Z\' fill=\'%23FFFFFF\' stroke=\'%230B0B0D\' stroke-width=\'2\' stroke-linejoin=\'round\'/></svg>");',
   'filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}',
 ].join('');
@@ -187,10 +187,10 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId, pad }) {
     '    var img = el.querySelector("img.veh"); var ring = el.querySelector(".ring");',
     '    if (img) { img.style.width = size + "px"; img.style.height = size + "px"; }',
     '    if (ring) {',
-    '      var r = Math.round(size + 16);',
+    '      var r = Math.round(size + 8);',
     '      ring.style.width = r + "px"; ring.style.height = r + "px";',
     '      var tri = ring.querySelector("i");',
-    '      if (tri) { var a = Math.max(11, Math.round(size * 0.28)); tri.style.width = a + "px";',
+    '      if (tri) { var a = Math.max(9, Math.round(size * 0.2)); tri.style.width = a + "px";',
     '        tri.style.height = a + "px"; tri.style.marginLeft = (-a / 2) + "px"; }',
     '    }',
     '  }',

@@ -530,7 +530,9 @@ export default function RideScreen() {
           : metres > 300
             ? 15.3
             : 16.2;
-    const w = 0.6;
+    // Far away the two of them get equal weight so neither sits on the edge of
+    // the frame; closer in the rider's own street matters more.
+    const w = metres != null && metres > 3000 ? 0.5 : 0.6;
     return {
       center: {
         lat: ride.pickup_lat * w + captainPoint.lat * (1 - w),
