@@ -360,9 +360,13 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId, pad }) {
     '    if (pts.length === 1) { map.jumpTo({center: pts[0], zoom: 15}); return; }',
     '    var b = new maplibregl.LngLatBounds();',
     '    pts.forEach(function(c){ b.extend(c); });',
-    '    var fp = PAD ? {top: PAD.top + 8, bottom: PAD.bottom + 8, left: PAD.left + 8, right: PAD.right + 8} : {top: 48, bottom: 48, left: 34, right: 34};',
-    '    map.fitBounds(b, {padding: fp, maxZoom: lastFitRide ? 16.2 : 14.8, duration: 0, animate: false});',
-    '    post({type:"fitdiag", n: pts.length, zoom: Math.round(map.getZoom() * 100) / 100, route: lastRoute ? lastRoute.length : 0, ride: lastFitRide});',
+    // The map already carries the screen padding (setPadding below), and
+    // fitBounds adds its own padding on top of that: with both, the bottom
+    // edge alone was taller than the map, cameraForBounds returned null and
+    // every fit was a silent no-op, which is why the camera sat at the start
+    // zoom from the first frame to the last. The fit uses the map padding only.
+    '    map.fitBounds(b, {maxZoom: lastFitRide ? 16.2 : 14.8, duration: 0});',
+    '    setTimeout(function(){ post({type:"fitdiag", n: pts.length, zoom: Math.round(map.getZoom() * 100) / 100, route: lastRoute ? lastRoute.length : 0, ride: lastFitRide}); }, 350);',
     '  }',
     '  function fitTo(points){',
     '    var list = (points || []).filter(function(p){ return p && typeof p.lat === "number" && typeof p.lng === "number"; });',
