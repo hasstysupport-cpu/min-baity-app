@@ -3355,9 +3355,13 @@ function twoLinesPass() {
     sleep(2000);
     show('tl1-far');
     // One stop inside the 1-3 km band, so the camera's four bands each get a frame.
+    // The screen needs longer than the other stops here: the approach route is
+    // recalculated from the new position and the distance pill follows it.
     setDriverAt(31.1985, 30.5575, 50);
-    sleep(9000);
+    sleep(16000);
     show('tl1b-mid');
+    sleep(4000);
+    show('tl1c-mid');
     setDriverAt(31.201, 30.554, 60);
     sleep(9000);
     show('tl2-closer');
