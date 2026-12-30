@@ -528,9 +528,12 @@ export default function RideScreen() {
     else if (nearRide && metres > 1400) setNearRide(false);
   }, [captainDistance, nearRide]);
   const framing = enRoute && nearRide ? 'ride' : 'both';
+  // The destination is only a fit input while nobody is coming: once a captain
+  // exists the camera is about the two of them, and the destination route must
+  // never pull it wide again, in either framing.
   const fitMarkers = useMemo(
-    () => (enRoute && framing === 'both' ? markers.filter((marker) => marker.id !== 'drop') : markers),
-    [markers, enRoute, framing],
+    () => (enRoute && captainPoint ? markers.filter((marker) => marker.id !== 'drop') : markers),
+    [markers, enRoute, captainPoint],
   );
 
   // The pill under the map: the captain's road while he is coming, and the
