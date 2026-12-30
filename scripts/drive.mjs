@@ -6351,12 +6351,17 @@ function builtPass({ small = false } = {}) {
       const sw = size ? Number(size[1]) : 390;
       const sh = size ? Number(size[2]) : 844;
       const midX = String(Math.round(sw / 2));
+      // Scroll the sheet to its top first, then walk down one screen at a time.
+      // The stop block sits above the errand block, and a dump keeps off-screen
+      // text, so "it is in the tree" is not the same as "it is on the screen".
       let stopSeen = false;
       for (let i = 0; i < 5; i += 1) {
-        if (i > 0) {
+        if (i === 0) {
+          adb(['shell', 'input', 'swipe', midX, String(Math.round(sh * 0.4)), midX, String(Math.round(sh * 0.8)), '400'], { allowFail: true });
+        } else {
           adb(['shell', 'input', 'swipe', midX, String(Math.round(sh * 0.72)), midX, String(Math.round(sh * 0.34)), '400'], { allowFail: true });
-          sleep(1800);
         }
+        sleep(2000);
         const seen = show(`04-rider-stop-card${i ? `-${i}` : ''}`);
         if (seen.some((line) => /زوّد المحطة/.test(line))) {
           stopSeen = true;
