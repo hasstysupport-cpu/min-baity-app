@@ -3264,18 +3264,14 @@ function vehicleChooserPass() {
   shot('vc07-chooser-tuktuk');
 
   // both cards, each in its own state, so the frame shows what a driver picks
-  if (tapText('الي بعربية مقفولة', { label: 'pick-car', optional: true })) {
-    sleep(1200);
-    shot('vc08-chooser-car');
-  } else {
-    note('the car card was not tappable');
-  }
-  if (tapText('التلات عجلات العادي', { label: 'pick-tuktuk', optional: true })) {
-    sleep(1200);
-    shot('vc09-chooser-tuktuk-again');
-  } else {
-    note('the tuktuk card was not tappable');
-  }
+  // the cards are Pressables with their own testIDs: tapping the label text can
+  // land on the wrong node, so go by id and photograph each state
+  tapId('vehicle-car', { optional: true });
+  sleep(1400);
+  shot('vc08-chooser-car');
+  tapId('vehicle-tuktuk', { optional: true });
+  sleep(1400);
+  shot('vc09-chooser-tuktuk-again');
   note('chooser walk finished without submitting anything');
 }
 
