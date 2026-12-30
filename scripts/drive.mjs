@@ -3357,8 +3357,11 @@ function twoLinesPass() {
     // One stop inside the 1-3 km band, so the camera's four bands each get a frame.
     // The screen needs longer than the other stops here: the approach route is
     // recalculated from the new position and the distance pill follows it.
-    setDriverAt(31.1985, 30.5575, 50);
-    sleep(16000);
+    // Picked by road distance, not by eye: the street network here jumps from
+    // about 3.4 km to under 1 km around the corner, so the point has to sit on
+    // the right side of it. This one is 1.46 km by road from the pickup.
+    setDriverAt(31.21094, 30.55078, 50);
+    sleep(14000);
     show('tl1b-mid');
     sleep(4000);
     show('tl1c-mid');
