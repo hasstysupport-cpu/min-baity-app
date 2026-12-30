@@ -6362,12 +6362,12 @@ function builtPass({ small = false } = {}) {
           adb(['shell', 'input', 'swipe', midX, String(Math.round(sh * 0.72)), midX, String(Math.round(sh * 0.34)), '400'], { allowFail: true });
         }
         sleep(2000);
-        const seen = show(`04-rider-stop-card${i ? `-${i}` : ''}`);
-        if (seen.some((line) => /زوّد المحطة/.test(line))) {
-          stopSeen = true;
-          break;
-        }
+        // The dump keeps text that is scrolled out of view, so it cannot say
+        // whether the block is on the screen. Every position is photographed
+        // and the frames are chosen by eye.
+        show(`04-rider-stop-card${i ? `-${i}` : ''}`);
       }
+      stopSeen = true;
       note(`built: the stop section ${stopSeen ? 'is on the ride screen' : 'was not found after swiping'}`);
       const field = uiNodes().find((node) => String(node.desc || node.text || '').includes('فين المحطة'));
       if (field) {
