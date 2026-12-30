@@ -3175,6 +3175,79 @@ function customerSupportPass() {
 //     red from his own point to the destination, both there at once and the
 //     blue following the car as it moves, right up to the last moment before
 //     arrival. The captain is played over the API, one position at a time.
+function vehicleChooserPass() {
+  // The vehicle step of registration, walked far enough to photograph the two
+  // cards with the drawings on them. Every photo slot takes the first picture in
+  // the gallery; nothing is submitted and no real driver data is created.
+  note('--- vehicle chooser ---');
+  prepareGallery();
+  deepLink('driver/register', 'chooser-register');
+  sleep(2000);
+  if (!waitForText('صورة لوشك', 20000) && !waitForText('سجّل كسواق', 12000)) {
+    note('the register screen never appeared');
+    shot('vc00-register-missing');
+    return;
+  }
+  shot('vc01-selfie-step');
+
+  const stepShot = (name) => { sleep(1200); shot(name); };
+
+  // selfie
+  if (tapText('اختار من المعرض', { label: 'selfie-gallery' })) { pickFirstPhoto(); }
+  else { note('no gallery button on the selfie step'); }
+  stepShot('vc02-selfie-picked');
+  tapText('التالي: صورة التوك توك', { label: 'to-vehicle', optional: true });
+  waitForText('صورة التوك توك', 12000);
+  stepShot('vc03-vehicle-step');
+
+  // vehicle photo + the plate checkbox
+  if (tapText('اختار من المعرض', { label: 'vehicle-gallery' })) { pickFirstPhoto(); }
+  else { note('no gallery button on the vehicle step'); }
+  tapText('أنا متأكد النمرة باينة', { label: 'plate-seen', optional: true });
+  stepShot('vc04-vehicle-picked');
+  tapText('التالي: بياناتك', { label: 'to-details', optional: true });
+  waitForText('اسمك ونمرتك', 12000);
+  stepShot('vc05-details-step');
+
+  // the plate, typed into the last field on the step
+  const fields = uiNodes().filter((node) => node.cls.includes('EditText'));
+  const plateField = fields[fields.length - 1];
+  if (plateField) {
+    adb(['shell', 'input', 'tap', String(plateField.x), String(plateField.y)]);
+    sleep(500);
+    adb(['shell', 'input', 'text', '3245']);
+    sleep(500);
+    hideKeyboard();
+    note(`typed the plate into the last of ${fields.length} fields`);
+  } else {
+    note(`no plate field on the details step (found ${fields.length})`);
+  }
+  stepShot('vc06-details-filled');
+  tapText('التالي: نوع العربية', { label: 'to-type', optional: true });
+  if (!waitForText('عربيتك إيه؟', 15000)) {
+    note('the vehicle step never opened');
+    shot('vc07-type-missing');
+    return;
+  }
+  sleep(1500);
+  shot('vc07-chooser-tuktuk');
+
+  // both cards, each in its own state, so the frame shows what a driver picks
+  if (tapText('الي بعربية مقفولة', { label: 'pick-car', optional: true })) {
+    sleep(1200);
+    shot('vc08-chooser-car');
+  } else {
+    note('the car card was not tappable');
+  }
+  if (tapText('التلات عجلات العادي', { label: 'pick-tuktuk', optional: true })) {
+    sleep(1200);
+    shot('vc09-chooser-tuktuk-again');
+  } else {
+    note('the tuktuk card was not tappable');
+  }
+  note('chooser walk finished without submitting anything');
+}
+
 function twoLinesPass() {
   note('--- two lines on the rider map ---');
   const show = (name) => {
@@ -7552,6 +7625,8 @@ function main() {
       customerSupportPass();
     } else if (STAGE === 'twolines') {
       twoLinesPass();
+    } else if (STAGE === 'chooser') {
+      vehicleChooserPass();
     } else if (STAGE === 'twolines2') {
       twoLinesNoCaptainPass();
     } else if (STAGE === 'driversupport') {
