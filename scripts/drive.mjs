@@ -76,6 +76,7 @@ function parseNodes(xml) {
       text: attr('text'),
       desc: attr('content-desc'),
       cls: attr('class'),
+      id: attr('resource-id'),
       clickable: attr('clickable') === 'true',
       x: Math.round((x1 + x2) / 2),
       y: Math.round((y1 + y2) / 2),
@@ -173,6 +174,21 @@ function dismissDialog(label = 'dismiss') {
     }
   }
   note(`${label}: no dialog button found`);
+  return false;
+}
+
+function tapId(id, { optional = false } = {}) {
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    const node = uiNodes().find((item) => item.id === id);
+    if (node) {
+      adb(['shell', 'input', 'tap', String(node.x), String(node.y)]);
+      note(`tapped ${id} at ${node.x},${node.y}`);
+      sleep(900);
+      return true;
+    }
+    sleep(700);
+  }
+  if (!optional) note(`no node with id ${id}`);
   return false;
 }
 
@@ -3201,9 +3217,23 @@ function vehicleChooserPass() {
   stepShot('vc03-vehicle-step');
 
   // vehicle photo + the plate checkbox
-  if (tapText('اختار من المعرض', { label: 'vehicle-gallery' })) { pickFirstPhoto(); }
-  else { note('no gallery button on the vehicle step'); }
-  tapText('أنا متأكد النمرة باينة', { label: 'plate-seen', optional: true });
+  if (!tapId('pick-vehicle', { optional: true })) {
+    if (tapText('اختار من المعرض', { label: 'vehicle-gallery' })) { pickFirstPhoto(); }
+    else { note('no gallery button on the vehicle step'); }
+  } else { pickFirstPhoto(); }
+  sleep(2500);
+  let ticked = false;
+  for (let attempt = 1; attempt <= 3 && !ticked; attempt += 1) {
+    tapId('plate-seen', { optional: true });
+    sleep(900);
+    ticked = uiNodes().some((node) => node.id === 'plate-seen' && /checked/.test(node.desc || ''));
+    if (!ticked) {
+      const row = target('أنا متأكد النمرة باينة');
+      if (row) { adb(['shell', 'input', 'tap', String(row.x), String(row.y)]); sleep(900); }
+      ticked = uiNodes().some((node) => node.id === 'plate-seen' && /checked/.test(node.desc || ''));
+    }
+    note(`plate checkbox attempt ${attempt}: ${ticked ? 'ticked' : 'still clear'}`);
+  }
   stepShot('vc04-vehicle-picked');
   tapText('التالي: بياناتك', { label: 'to-details', optional: true });
   waitForText('اسمك ونمرتك', 12000);
