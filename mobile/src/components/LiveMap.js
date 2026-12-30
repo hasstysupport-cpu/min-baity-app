@@ -522,6 +522,13 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId, pad }) {
     '  if (msg.type === "route") setRoute(msg.route, msg.ends !== false, msg.color, msg.casing);',
     '  if (msg.type === "route2") setRoute2(msg.route, msg.color);',
     '  if (msg.type === "fit") { lastFitRide = msg.ride !== false; fitTo(msg.points); }',
+    // A camera the screen asks for by number: centre and zoom, eased so the
+    // move is a glide and not a jump. Bounds fitting is not used for this.
+    '  if (msg.type === "frame" && msg.center) {',
+    '    lastFit = null;',
+    '    map.easeTo({center: [msg.center.lng, msg.center.lat], zoom: msg.zoom, duration: 900, essential: true});',
+    '    setTimeout(function(){ post({type:"framediag", zoom: Math.round(map.getZoom() * 100) / 100, want: msg.zoom}); }, 1150);',
+    '  }',
     '  if (msg.type === "center" && msg.center) map.easeTo({center: [msg.center.lng, msg.center.lat], zoom: msg.zoom || map.getZoom(), duration: 400});',
     // Give the WebGL context back before the WebView goes away, so the next
     // screen that opens a map is not left without one.
@@ -688,6 +695,7 @@ export default function LiveMap({
   // the camera holds the two of them and the destination stays off the edge; as
   // he closes in the screen turns this on and the frame becomes the ride.
   fitRide = true,
+  frame = null,
   onTap,
   onMarkerTap,
   height = 240,
@@ -780,10 +788,29 @@ export default function LiveMap({
     [JSON.stringify((fit || []).map((marker) => marker.id)), fitSignature, fitRide],
   );
 
+  // A tracking screen can drive the camera itself: it hands in the centre and the
+  // zoom, and the map glides there. No bounds fitting is involved.
+  const frameRef = useRef({ zoom: null, lat: null, lng: null, at: 0 });
   useEffect(() => {
-    if (!ready || !fitKey) return;
+    if (!ready || !frame || !frame.center) return;
+    const now = Date.now();
+    const last = frameRef.current;
+    const moved = last.lat == null
+      ? Infinity
+      : Math.abs(frame.center.lat - last.lat) + Math.abs(frame.center.lng - last.lng);
+    const zoomChanged = last.zoom !== frame.zoom;
+    // a band change always goes out; otherwise only a real move, and never more
+    // often than about once a second, so the camera glides instead of twitching
+    if (!zoomChanged && moved < 0.0006) return;
+    if (!zoomChanged && now - last.at < 1200) return;
+    frameRef.current = { zoom: frame.zoom, lat: frame.center.lat, lng: frame.center.lng, at: now };
+    send({ type: 'frame', center: frame.center, zoom: frame.zoom });
+  }, [ready, frame && frame.zoom, frame && frame.center && frame.center.lat, frame && frame.center && frame.center.lng]);
+
+  useEffect(() => {
+    if (!ready || !fitKey || frame) return;
     send({ type: 'fit', points: fit, ride: fitRide });
-  }, [ready, fitKey]);
+  }, [ready, fitKey, frame ? 'frame' : 'fit']);
 
   useEffect(() => {
     if (ready && !fitKey) send({type:'center',center,zoom});
@@ -815,6 +842,7 @@ export default function LiveMap({
             console.log('[map features]', JSON.stringify(payload));
           }
           if (payload.type === 'fitdiag') console.log('[map fit]', JSON.stringify(payload));
+          if (payload.type === 'framediag') console.log('[map frame]', JSON.stringify(payload));
           // No WebGL in this WebView: fall back to the raster map rather than
           // show a black rectangle to the person holding the phone.
           if (payload.type === 'failed' && engine === 'maplibre') {

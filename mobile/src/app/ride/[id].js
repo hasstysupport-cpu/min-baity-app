@@ -514,6 +514,32 @@ export default function RideScreen() {
     approach.durationS,
   ]);
 
+  // The camera while the captain is coming, set by number instead of by fitting
+  // bounds: the zoom comes from the road distance between the two of them, and
+  // the centre sits between them, weighted towards the rider so his own street
+  // keeps more of the picture. The destination is not part of this at all.
+  const rideFrame = useMemo(() => {
+    if (!enRoute || !captainPoint || !ride?.pickup_lat) return null;
+    const metres = captainDistance ? captainDistance.metres : null;
+    const zoom = metres == null
+      ? 14
+      : metres > 3000
+        ? 13
+        : metres > 1000
+          ? 14
+          : metres > 300
+            ? 15.3
+            : 16.2;
+    const w = 0.6;
+    return {
+      center: {
+        lat: ride.pickup_lat * w + captainPoint.lat * (1 - w),
+        lng: ride.pickup_lng * w + captainPoint.lng * (1 - w),
+      },
+      zoom,
+    };
+  }, [enRoute, captainPoint, ride?.pickup_lat, ride?.pickup_lng, captainDistance]);
+
   // The camera while the captain is coming, the way the app he compares us to
   // does it: far away, the frame holds the two of them and the destination is
   // allowed off the edge; once he is close enough that the ride is what the
@@ -741,6 +767,7 @@ export default function RideScreen() {
           routeEnds={false}
           fit={fitMarkers}
           fitSignature={`${fitSignature}|${framing}`}
+          frame={rideFrame}
           fitRide={framing === 'ride'}
           center={{ lat: ride.pickup_lat, lng: ride.pickup_lng }}
           zoom={15}
