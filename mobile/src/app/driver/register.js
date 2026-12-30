@@ -29,7 +29,6 @@ import { DEMO_DOCS_NOTE, DEMO_MODE } from '../../lib/demo';
 import { useDialog } from '../../components/DialogProvider';
 import { useAuth } from '../../lib/auth';
 import { COLORS, EGYPT_PHONE, FONTS, RADIUS, SPACE, VEHICLE_TYPES } from '../../lib/constants';
-import { VEHICLE_ART } from '../../lib/vehicleImages';
 import { displayPlate, normalizePlate, plateIsUsable } from '../../lib/plate';
 
 // His two vehicles, named in his words, from the one list both screens read.
@@ -669,12 +668,7 @@ function StepBody({
               style={[styles.vehicleCard, active && styles.vehicleCardActive]}
               testID={`vehicle-${choice.id}`}
             >
-              <Image
-                source={VEHICLE_ART[choice.id]}
-                style={styles.vehicleArt}
-                resizeMode="contain"
-                accessibilityIgnoresInvertColors
-              />
+              <Icon name={choice.icon} size={22} color={active ? COLORS.orange : COLORS.faint} />
               <Txt size={15} weight="bold" color={active ? COLORS.ink : COLORS.ink} style={{ marginTop: 8 }}>
                 {choice.label}
               </Txt>
@@ -781,9 +775,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   vehicleCardActive: { borderColor: COLORS.orange, backgroundColor: COLORS.orangeSoft },
-  // The vehicle is drawn, not an icon glyph: at 56 px the three-wheeler's
-  // canopy and single front wheel read apart from the car at a glance.
-  vehicleArt: { width: 56, height: 56 },
   terms: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACE.sm, paddingHorizontal: SPACE.xs },
   check: {
     width: 22,
