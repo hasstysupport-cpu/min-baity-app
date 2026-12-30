@@ -305,27 +305,52 @@ export default function RideScreen() {
   // enough for the old line to be wrong, so the map is not re-routed on every
   // position ping.
   const enRoute = ride?.status === 'accepted' || ride?.status === 'arriving';
+  // Whether a road route for the approach has actually landed. It is a ref and
+  // not state because the retry below has to read it without re-running the
+  // effect, which would clear its own timer.
+  const approachLanded = useRef(false);
   useEffect(() => {
     if (!enRoute) {
       approachFrom.current = null;
+      approachLanded.current = false;
       setApproach({ points: [], distanceM: 0, durationS: 0 });
       return undefined;
     }
     if (!captainPoint || !ride?.pickup_lat) return undefined;
-    const last = approachFrom.current;
-    if (last && haversineKm(last, captainPoint) < 0.08) return undefined;
-    approachFrom.current = captainPoint;
     let cancelled = false;
-    fetchRoute(
-      { lat: ride.pickup_lat, lng: ride.pickup_lng },
-      { lat: captainPoint.lat, lng: captainPoint.lng },
-    )
-      .then((result) => {
-        if (!cancelled) setApproach(result);
-      })
-      .catch(() => {});
+    let retry = null;
+    // A rider opens this screen and the card already says how far the captain
+    // is, so the line to him has to be there too. The old rule asked the router
+    // once and then waited for the car to move 80 m before asking again, which
+    // left the map showing the red journey line alone whenever that first ask
+    // came back empty. Ask again on a short timer until a route lands; the
+    // captain's own marker is on the map either way, and no line is drawn
+    // until there is a real road to draw.
+    const ask = () => {
+      fetchRoute(
+        { lat: ride.pickup_lat, lng: ride.pickup_lng },
+        { lat: captainPoint.lat, lng: captainPoint.lng },
+      )
+        .then((result) => {
+          if (cancelled) return;
+          approachLanded.current = result.points.length > 1;
+          setApproach(result);
+          if (!approachLanded.current) retry = setTimeout(ask, 4000);
+        })
+        .catch(() => {
+          if (!cancelled) retry = setTimeout(ask, 4000);
+        });
+    };
+    const last = approachFrom.current;
+    if (!last || haversineKm(last, captainPoint) >= 0.08) {
+      approachFrom.current = captainPoint;
+      ask();
+    } else if (!approachLanded.current) {
+      ask();
+    }
     return () => {
       cancelled = true;
+      if (retry) clearTimeout(retry);
     };
   }, [enRoute, captainPoint, ride?.pickup_lat, ride?.pickup_lng]);
 

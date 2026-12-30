@@ -254,16 +254,28 @@ export default function DriverTrip() {
       return undefined;
     }
     let cancelled = false;
-    fetchRoute(
-      { lat: myPoint.lat, lng: myPoint.lng },
-      { lat: ride.pickup_lat, lng: ride.pickup_lng },
-    )
-      .then((result) => {
-        if (!cancelled) setApproach(result);
-      })
-      .catch(() => {});
+    let retry = null;
+    // The same rule as the rider's screen: a route that came back empty is
+    // asked for again on a short timer, not only when the phone moves. A
+    // driver parked at the pickup with the router down kept the map empty.
+    const ask = () => {
+      fetchRoute(
+        { lat: myPoint.lat, lng: myPoint.lng },
+        { lat: ride.pickup_lat, lng: ride.pickup_lng },
+      )
+        .then((result) => {
+          if (cancelled) return;
+          setApproach(result);
+          if (result.points.length < 2) retry = setTimeout(ask, 4000);
+        })
+        .catch(() => {
+          if (!cancelled) retry = setTimeout(ask, 4000);
+        });
+    };
+    ask();
     return () => {
       cancelled = true;
+      if (retry) clearTimeout(retry);
     };
   }, [headingToCustomer, myPoint, ride?.pickup_lat, ride?.pickup_lng]);
 
@@ -419,9 +431,13 @@ export default function DriverTrip() {
   const stepIndex = STEPS.findIndex((item) => item.key === ride.status);
   const currentLabel = STEPS[Math.max(0, stepIndex)]?.label || 'المشوار';
 
-  // Blue to the customer, red for the trip itself.
+  // Blue to the customer, red for the trip itself. While he is on his way the
+  // line is his road to the customer or nothing: the trip route used to fall
+  // through into the blue slot, so his own way to the destination was painted
+  // as the approach. The customer's screen was fixed for the same thing; this
+  // one still did it.
   const approachShown = headingToCustomer && approach.points.length > 1;
-  const shownRoute = approachShown ? approach.points : routeInfo.points;
+  const shownRoute = headingToCustomer ? (approachShown ? approach.points : []) : routeInfo.points;
   const shownInfo = approachShown ? approach : routeInfo;
   const fitMarkers = headingToCustomer ? markers.filter((marker) => marker.id !== 'drop') : markers;
 
