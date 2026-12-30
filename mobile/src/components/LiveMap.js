@@ -90,12 +90,6 @@ const PIN_CSS = [
   // 270 degrees only a few pixels of it stayed visible. Keep the arrow on top.
   '.vehpin .ring{position:absolute;left:0;top:0;transform:translate(-50%,-50%);transform-origin:50% 50%;',
   'z-index:5;transition:transform .4s linear;pointer-events:none}',
-  // The heading used to be a green triangle that read as a play button. It is a
-  // plain white arrowhead with a dark edge now, so it points without looking
-  // like a control.
-  '.vehpin .ring i{position:absolute;left:50%;top:1px;width:10px;height:10px;margin-left:-5px;',
-  'background:no-repeat center/contain url("data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 24 24\'><path d=\'M12 3 L20.5 19 L12 15.2 L3.5 19 Z\' fill=\'%23FFFFFF\' stroke=\'%230B0B0D\' stroke-width=\'2\' stroke-linejoin=\'round\'/></svg>");',
-  'filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}',
 ].join('');
 
 function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId, pad }) {
@@ -189,9 +183,6 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId, pad }) {
     '    if (ring) {',
     '      var r = Math.round(size + 8);',
     '      ring.style.width = r + "px"; ring.style.height = r + "px";',
-    '      var tri = ring.querySelector("i");',
-    '      if (tri) { var a = Math.max(9, Math.round(size * 0.2)); tri.style.width = a + "px";',
-    '        tri.style.height = a + "px"; tri.style.marginLeft = (-a / 2) + "px"; }',
     '    }',
     '  }',
     '  function setHeading(el, heading){',
@@ -272,7 +263,6 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive, draggableId, pad }) {
     '      d.className = "vehpin";',
     '      var ring = document.createElement("div");',
     '      ring.className = "ring";',
-    '      ring.appendChild(document.createElement("i"));',
     '      d.appendChild(ring);',
     '      var img = document.createElement("img");',
     '      img.src = VEHICLE_IMG[vehicle] || VEHICLE_IMG.tuktuk;',
@@ -583,8 +573,6 @@ function buildLeafletHtml({ lat, lng, zoom, interactive, draggableId }) {
     '  var root = document.createElement("div"); root.className="vehpin";',
     '  var ring = root.appendChild(document.createElement("div")); ring.className="ring";',
     '  ring.style.cssText="width:"+Math.round(size+28)+"px;height:"+Math.round(size+28)+"px;display:"+(arrow?"block":"none")+";transform:translate(-50%,-50%) rotate("+(arrow?heading:0)+"deg)";',
-    '  var triangle = ring.appendChild(document.createElement("i")); var edge=Math.round(size/6);',
-    '  triangle.style.cssText="border-width:0 "+edge+"px "+(edge*2)+"px;margin-left:"+(-edge)+"px";',
     '  var img=root.appendChild(document.createElement("img")); img.className="veh"; img.alt=""; img.src=VEHICLE_IMG[vehicle] || VEHICLE_IMG.tuktuk;',
     '  img.style.width=size+"px"; img.style.height=size+"px";',
     '  return L.divIcon({className:"",iconSize:[0,0],iconAnchor:[0,0],html:root});',
