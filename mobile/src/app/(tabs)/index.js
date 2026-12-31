@@ -21,7 +21,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useDrawer } from '../../components/DrawerProvider';
-import Icon from '../../components/Icon';
+import Icon, { categoryIcon } from '../../components/Icon';
 import Photo from '../../components/Photo';
 import { Txt } from '../../components/ui';
 import { getCategories, getMyOrders, getMyRides, getProviders } from '../../lib/api';
@@ -47,15 +47,21 @@ const CAT_ICON = [
   ['فراخ', 'flame'],
   ['فطير', 'pot'],
   ['كشري', 'bowl'],
+  ['فول', 'pot'],
   ['حلو', 'cup'],
+  ['مشروب', 'cup'],
+  ['عصير', 'cup'],
   ['بقالة', 'cart'],
-  ['صيدل', 'shop'],
-  ['مطعم', 'restaurant'],
+  ['صيدل', 'cart'],
+  ['مطعم', 'bowl'],
 ];
 
-function iconForCategory(name) {
+// A category row carries its own icon slug; the name is the fallback. Either way
+// it goes through categoryIcon(), because the icon set knows the Ionicons names
+// and a bare slug drew a ring.
+function iconForCategory(name, slug) {
   const hit = CAT_ICON.find(([word]) => String(name || '').includes(word));
-  return hit ? hit[1] : 'restaurant';
+  return categoryIcon(slug || (hit ? hit[1] : 'bowl'));
 }
 
 function arrivalMinutes(metres) {
@@ -237,9 +243,7 @@ export default function HomeScreen() {
             <View style={{ flex: 1, alignItems: 'flex-end' }}>
               <Txt variant="bodyStrong">مشوار</Txt>
               <Txt variant="micro" color={COLORS.muted} numberOfLines={1} style={{ marginTop: 2 }}>
-                {markers.length && nearestMetres
-                  ? `${markers.length} تكاتك قريبة · أسرع وصول ${arrivalMinutes(nearestMetres)} د`
-                  : 'توك توك وعربيات في فوه'}
+                {markers.length ? `${markers.length} تكاتك قريبة` : 'توك توك وعربيات في فوه'}
               </Txt>
             </View>
           </Pressable>
@@ -256,7 +260,7 @@ export default function HomeScreen() {
             <View style={{ flex: 1, alignItems: 'flex-end' }}>
               <Txt variant="bodyStrong">أكل وطلبات</Txt>
               <Txt variant="micro" color={COLORS.muted} numberOfLines={1} style={{ marginTop: 2 }}>
-                {openCount ? `${openCount} مطاعم بتستقبل طلبات دلوقتي` : 'من المطاعم اللي جنبك'}
+                {openCount ? `${openCount} مطاعم شغالة` : 'من المطاعم اللي جنبك'}
               </Txt>
             </View>
           </Pressable>
@@ -283,7 +287,7 @@ export default function HomeScreen() {
                   accessibilityState={{ selected: on }}
                 >
                   <View style={[styles.catCircle, on ? styles.catCircleOn : null]}>
-                    <Icon name={iconForCategory(cat.name)} size={22} color={on ? COLORS.bg : COLORS.orange} />
+                    <Icon name={iconForCategory(cat.name, cat.icon)} size={22} color={on ? COLORS.bg : COLORS.orange} />
                   </View>
                   <Txt variant="micro" color={on ? COLORS.orange : COLORS.muted} numberOfLines={1}>
                     {cat.name}
