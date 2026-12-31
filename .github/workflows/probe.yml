@@ -2,7 +2,12 @@ name: probe
 # One question, answered in a minute: what is actually in the demo project,
 # read with the same public key and the same signed-in user the phone uses.
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      shops:
+        description: 'yes to insert the five demo restaurants'
+        required: false
+        default: 'no'
 jobs:
   probe:
     if: ${{ github.event_name == 'workflow_dispatch' }}
@@ -18,3 +23,9 @@ jobs:
           EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: node scripts/probe.mjs
+      - name: put the demo restaurants in, if they are not there
+        if: ${{ inputs.shops == 'yes' }}
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: node scripts/shopseed.mjs
