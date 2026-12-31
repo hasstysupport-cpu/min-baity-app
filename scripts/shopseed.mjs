@@ -37,9 +37,10 @@ async function signIn(phone, password) {
 
 if (!URL || !KEY) { say('no credentials'); process.exit(0); }
 
-const admin = await signIn('01000000000', 'Admin@1234');
-const owner = await signIn('01000000002', 'Demo@1234');
-const token = admin || owner;
+// The project only holds the customer demo account, so the rows are created by
+// the account that exists. A refusal is printed, never worked around.
+const customer = await signIn('01000000671', 'Demo@1234');
+const token = customer;
 if (!token) process.exit(0);
 
 const cats = await call('/rest/v1/categories?select=id,name,kind&kind=eq.restaurant', { token });
