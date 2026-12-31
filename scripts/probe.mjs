@@ -1,57 +1,63 @@
-// Answers one question about the project's schema over REST, with the same
-// account the walks use. Prints what it found; writes nothing except, when a
-// candidate kind is accepted, the one dish the app needs to have.
-const URL = process.env.EXPO_PUBLIC_SUPABASE_URL;
-const KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
-const EMAIL = '01000000671@minbaity.app';
-const PASSWORD = 'Demo@1234';
+// What the demo project actually holds, read through the app's own public key
+// and a real signed-in user, so the answer is the one the phone gets.
+const URL = process.env.EXPO_PUBLIC_SUPABASE_URL || '';
+const KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || '';
+const PHONE = process.env.PROBE_PHONE || '01000000671';
+const PASSWORD = process.env.PROBE_PASSWORD || 'Demo@1234';
 
-const post = async (path, body, headers = {}) => {
+const say = (...a) => console.log('[probe]', ...a);
+
+async function call(path, { token, method = 'GET', body } = {}) {
   const res = await fetch(`${URL}${path}`, {
-    method: 'POST',
-    headers: { apikey: KEY, 'Content-Type': 'application/json', ...headers },
-    body: JSON.stringify(body),
+    method,
+    headers: {
+      apikey: KEY,
+      Authorization: `Bearer ${token || KEY}`,
+      'Content-Type': 'application/json',
+      Prefer: 'return=representation',
+    },
+    body: body ? JSON.stringify(body) : undefined,
   });
-  return { status: res.status, body: await res.text() };
-};
+  const text = await res.text();
+  let json = null;
+  try { json = JSON.parse(text); } catch { /* keep the raw text */ }
+  return { status: res.status, json, text: text.slice(0, 1200) };
+}
 
-const main = async () => {
-  if (!URL || !KEY) throw new Error('missing supabase env');
-  console.log('url', URL);
-  const signIn = await post('/auth/v1/token?grant_type=password', { email: EMAIL, password: PASSWORD });
-  if (signIn.status !== 200) throw new Error(`sign in ${signIn.status}: ${signIn.body.slice(0, 300)}`);
-  const token = JSON.parse(signIn.body).access_token;
-  const H = { Authorization: `Bearer ${token}` };
-  const get = async (path) => {
-    const res = await fetch(`${URL}${path}`, { headers: { apikey: KEY, ...H } });
-    return { status: res.status, body: await res.text() };
-  };
+if (!URL || !KEY) { say('no credentials in this job'); process.exit(0); }
+say('project', URL);
 
-  const providers = await get('/rest/v1/providers?select=id,name,type,owner_id&type=eq.restaurant');
-  console.log('restaurants:', providers.status, providers.body.slice(0, 400));
-  const shop = (JSON.parse(providers.body || '[]'))[0];
-  if (!shop) throw new Error('no restaurant provider on this account');
+const auth = await call('/auth/v1/token?grant_type=password', {
+  method: 'POST',
+  body: { email: `${PHONE}@minbaity.app`, password: PASSWORD },
+});
+say('sign-in', auth.status, auth.json?.user?.id || auth.text.slice(0, 200));
+const token = auth.json?.access_token;
+if (!token) process.exit(0);
 
-  const listings = await get(`/rest/v1/listings?select=id,title,price,kind&provider_id=eq.${shop.id}`);
-  console.log('listings now:', listings.status, listings.body.slice(0, 400));
+const all = await call('/rest/v1/providers?select=*&limit=100', { token });
+say('providers status', all.status);
+if (all.status === 200) {
+  const rows = all.json || [];
+  say('providers count', rows.length);
+  const byType = {};
+  for (const r of rows) byType[`${r.type}/${r.status}`] = (byType[`${r.type}/${r.status}`] || 0) + 1;
+  say('by type/status', JSON.stringify(byType));
+  const restaurants = rows.filter((r) => r.type === 'restaurant');
+  say('restaurants', JSON.stringify(restaurants.map((r) => ({
+    name: r.name, status: r.status, is_open: r.is_open, is_bot: r.is_bot,
+    lat: r.lat ?? null, lng: r.lng ?? null, prep: r.prep_minutes ?? null,
+    fee: r.delivery_fee, min: r.min_order, rating: r.rating,
+  }))));
+  say('restaurant columns present', JSON.stringify(Object.keys(restaurants[0] || {})));
+} else {
+  say('providers error', all.text);
+}
 
-  const candidates = ['food', 'dish', 'item', 'main', 'meal', 'snack', 'drink', 'dessert', 'extra', 'product'];
-  const accepted = [];
-  for (const kind of candidates) {
-    const out = await post('/rest/v1/listings', {
-      provider_id: shop.id, title: 'probe', price: 1, kind, available: true,
-    }, { ...H, Prefer: 'return=representation' });
-    const ok = out.status < 300;
-    console.log(`kind ${kind}: ${out.status} ${ok ? 'ACCEPTED' : out.body.slice(0, 160)}`);
-    if (ok) {
-      accepted.push(kind);
-      const row = JSON.parse(out.body)[0];
-      await fetch(`${URL}/rest/v1/listings?id=eq.${row.id}`, {
-        method: 'DELETE', headers: { apikey: KEY, ...H },
-      });
-    }
-  }
-  console.log('accepted kinds:', accepted.join(', ') || 'none');
-};
+// The exact list the app asks for, so a missing column shows up as a 400 here.
+const appSelect = 'id, name, type, bio, cover_url, rating, rating_count, area_id, delivery_fee, min_order, base_price, vehicle_type, subjects, stages, is_open, category_id, lat, lng, address_text, prep_minutes, prep_minutes_max';
+const appQuery = await call(`/rest/v1/providers?select=${encodeURIComponent(appSelect)}&status=eq.approved&type=eq.restaurant&order=rating.desc&limit=60`, { token });
+say('app select status', appQuery.status, appQuery.status === 200 ? `rows=${(appQuery.json || []).length}` : appQuery.text);
 
-main().catch((error) => { console.error(error.message); process.exit(1); });
+const cats = await call('/rest/v1/categories?select=id,kind,name&kind=eq.restaurant', { token });
+say('categories', cats.status, Array.isArray(cats.json) ? cats.json.length : cats.text.slice(0, 200));
