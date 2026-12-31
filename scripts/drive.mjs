@@ -455,7 +455,11 @@ function goHome() {
   // has to survive a scroll, and the screen has to be scrolled back up before
   // the drawer trigger exists to tap. The tab labels prove nothing: they are on
   // every tab.
-  const onHome = () => Boolean(target('رايح فين النهاردة')) || Boolean(target('اطلب مشوار'));
+  const onHome = () =>
+    Boolean(target('رايح فين النهاردة')) ||
+    Boolean(target('اطلب مشوار')) ||
+    Boolean(target('مطاعم قريبة منك')) ||
+    Boolean(target('عروض النهاردة'));
   for (let i = 0; i < 3; i += 1) {
     if (!alive()) return false;
     if (onHome()) break;
@@ -4337,6 +4341,40 @@ function orderSmallPass() {
 // Every screen was designed and photographed on a 390-wide phone, so this pass
 // walks the screens that matter at the small size and looks for what breaks —
 // cut-off Arabic, buttons under the fold, text that overlaps.
+// The home screen at the two widths that matter: the one the design was drawn
+// at, and the 320x568 phone a tester holds. The card is the thing under test,
+// so the walk photographs the strip, the list, and the list after a scroll.
+function homePass() {
+  note('--- the home screen: 390, then 320 ---');
+  freshLogin(PHONE, PASSWORD, 'home rider');
+  goHome();
+  sleep(3500);
+  shot('h01-home-390');
+  if (scrollTo('مطاعم قريبة منك', 3)) {
+    sleep(1200);
+    shot('h02-shops-390');
+  }
+  adb(['shell', 'input', 'swipe', '195', '720', '195', '380', '300'], { allowFail: true });
+  sleep(1400);
+  shot('h03-shops-390b');
+
+  adb(['shell', 'wm', 'size', '320x568'], { allowFail: true });
+  sleep(4000);
+  goHome();
+  sleep(2000);
+  shot('h04-home-320');
+  if (scrollTo('مطاعم قريبة منك', 3)) {
+    sleep(1200);
+    shot('h05-shops-320');
+  }
+  adb(['shell', 'input', 'swipe', '160', '520', '160', '300', '300'], { allowFail: true });
+  sleep(1400);
+  shot('h06-shops-320b');
+
+  adb(['shell', 'wm', 'size', 'reset'], { allowFail: true });
+  sleep(1500);
+}
+
 function smallPass() {
   note('--- a small phone: 320x568 ---');
   const show = (name) => {
@@ -7685,6 +7723,8 @@ function main() {
       againPass();
     } else if (STAGE === 'gates') {
       gatesPass();
+    } else if (STAGE === 'home') {
+      homePass();
     } else if (STAGE === 'small') {
       smallPass();
     } else if (STAGE === 'firstrun') {
