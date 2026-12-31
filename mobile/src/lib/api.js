@@ -62,10 +62,19 @@ export function getCategories(kind) {
   return run(supabase.from('categories').select('id, kind, name, icon, sort').eq('kind', kind).order('sort'));
 }
 
-export function getProviders({ type, areaId, categoryId, search } = {}) {
+// The columns the shop card has always drawn.
+const PROVIDER_COLS = 'id, name, type, bio, cover_url, rating, rating_count, area_id, delivery_fee, min_order, base_price, vehicle_type, subjects, stages, is_open, category_id';
+
+// The distance and the kitchen's time, which only exist once the migration
+// 2026-12-31-provider-position-prep.sql has run on the project. Asking for a
+// column that is not there is a 400 that empties the whole list, so the list is
+// asked for twice: with these, and, if that fails, without them.
+const PROVIDER_COLS_WITH_POSITION = `${PROVIDER_COLS}, lat, lng, address_text, prep_minutes, prep_minutes_max`;
+
+function providersQuery(cols, { type, areaId, categoryId, search } = {}) {
   let query = supabase
     .from('providers')
-    .select('id, name, type, bio, cover_url, rating, rating_count, area_id, delivery_fee, min_order, base_price, vehicle_type, subjects, stages, is_open, category_id, lat, lng, address_text, prep_minutes, prep_minutes_max')
+    .select(cols)
     .eq('status', 'approved')
     .order('rating', { ascending: false })
     .limit(60);
@@ -75,7 +84,17 @@ export function getProviders({ type, areaId, categoryId, search } = {}) {
   if (categoryId) query = query.eq('category_id', categoryId);
   if (search) query = query.ilike('name', `%${search}%`);
 
-  return run(query);
+  return query;
+}
+
+export async function getProviders(options = {}) {
+  try {
+    return await run(providersQuery(PROVIDER_COLS_WITH_POSITION, options));
+  } catch (error) {
+    // The database has not had the position migration yet. A list without a
+    // distance is still a working list; an empty one is not.
+    return run(providersQuery(PROVIDER_COLS, options));
+  }
 }
 
 export async function getProvider(id) {
