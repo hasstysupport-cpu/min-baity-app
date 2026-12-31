@@ -343,11 +343,11 @@ export default function HomeScreen() {
             >
               <Txt variant="micro" color={COLORS.orange}>امسح الفلتر</Txt>
             </Pressable>
-          ) : (
+          ) : shops.length ? (
             <Txt variant="micro" color={COLORS.muted}>
               {openCount} شغالين من {shops.length}
             </Txt>
-          )}
+          ) : null}
         </View>
 
         {shown.length === 0 ? (
@@ -365,6 +365,12 @@ export default function HomeScreen() {
               // own; a made-up kilometre is worse than a missing one.
               const km =
                 shop.lat && shop.lng ? haversineKm(FUWWAH, { lat: shop.lat, lng: shop.lng }) : null;
+              const prep =
+                shop.prep_minutes && shop.prep_minutes_max
+                  ? `${shop.prep_minutes}-${shop.prep_minutes_max} د`
+                  : shop.prep_minutes
+                    ? `${shop.prep_minutes} د`
+                    : null;
               return (
                 <Pressable
                   key={shop.id}
@@ -414,6 +420,13 @@ export default function HomeScreen() {
                           <Txt variant="micro" color={COLORS.muted}>
                             {km < 1 ? `${Math.round(km * 1000)} م` : `${km.toFixed(1)} كم`}
                           </Txt>
+                        </>
+                      ) : null}
+                      {prep ? (
+                        <>
+                          <Txt variant="micro" color={COLORS.faint}>·</Txt>
+                          <Icon name="clock" size={11} color={COLORS.muted} />
+                          <Txt variant="micro" color={COLORS.muted}>{prep}</Txt>
                         </>
                       ) : null}
                     </View>

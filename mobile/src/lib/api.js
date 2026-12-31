@@ -65,7 +65,7 @@ export function getCategories(kind) {
 export function getProviders({ type, areaId, categoryId, search } = {}) {
   let query = supabase
     .from('providers')
-    .select('id, name, type, bio, cover_url, rating, rating_count, area_id, delivery_fee, min_order, base_price, vehicle_type, subjects, stages, is_open, category_id')
+    .select('id, name, type, bio, cover_url, rating, rating_count, area_id, delivery_fee, min_order, base_price, vehicle_type, subjects, stages, is_open, category_id, lat, lng, address_text, prep_minutes, prep_minutes_max')
     .eq('status', 'approved')
     .order('rating', { ascending: false })
     .limit(60);
