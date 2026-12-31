@@ -15,6 +15,7 @@ import {
   ScrollView,
   StyleSheet,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -75,6 +76,12 @@ export default function HomeScreen() {
   const [categoryId, setCategoryId] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
 
+  // 320 is the size a tester holds, and the card has to keep three tidy lines
+  // on it: the photo and the review count give way there, never a line.
+  const { width } = useWindowDimensions();
+  const wide = width >= 360;
+  const photoSize = wide ? 92 : 76;
+
   const { markers } = useNearbyDrivers();
 
   const load = useCallback(async () => {
@@ -133,6 +140,41 @@ export default function HomeScreen() {
     return open.reduce((best, s) => (Number(s.min_order) < Number(best.min_order) ? s : best));
   }, [shops]);
 
+  // A shop's offer is only ever a fact the shop itself put in its row: no
+  // delivery fee, the cheapest delivery in town, or the lowest minimum. Nothing
+  // here is a discount nobody gave, so a shop without one gets no chip at all.
+  const offerFor = useCallback(
+    (shop) => {
+      if (!shop?.is_open) return null;
+      if (Number(shop.delivery_fee) === 0) return 'توصيل مجاني';
+      if (cheapestDelivery && shop.id === cheapestDelivery.id && Number(shop.delivery_fee) > 0) {
+        return `توصيل ${money(shop.delivery_fee)}`;
+      }
+      if (lowestMinimum && shop.id === lowestMinimum.id) return 'أقل طلب';
+      return null;
+    },
+    [cheapestDelivery, lowestMinimum],
+  );
+
+  // The strip on top: one card per shop that has something to say, in the
+  // order a person cares about it. A shop appears once.
+  const offers = useMemo(() => {
+    const out = [];
+    const seen = new Set();
+    const add = (shop, label) => {
+      if (!shop || seen.has(shop.id)) return;
+      seen.add(shop.id);
+      out.push({ shop, label });
+    };
+    const free = shops.find((s) => s.is_open && Number(s.delivery_fee) === 0);
+    add(free, 'توصيل مجاني');
+    if (cheapestDelivery && Number(cheapestDelivery.delivery_fee) > 0) {
+      add(cheapestDelivery, `توصيل ${money(cheapestDelivery.delivery_fee)} بس`);
+    }
+    if (lowestMinimum) add(lowestMinimum, `أقل طلب ${money(lowestMinimum.min_order)}`);
+    return out.slice(0, 4);
+  }, [shops, cheapestDelivery, lowestMinimum]);
+
   const name = profile?.full_name ? profile.full_name.split(' ')[0] : 'يا فندم';
   const lastRide = rides[0];
   const lastOrder = orders[0];
@@ -181,30 +223,6 @@ export default function HomeScreen() {
           />
         </View>
 
-        {/* Live state about his town, from the app's own data. */}
-        <View style={styles.live}>
-          <View style={styles.livePill}>
-            <View style={[styles.dot, { backgroundColor: COLORS.accent }]} />
-            <Txt variant="micro" color={COLORS.ink}>
-              {markers.length} تكاتك قريبة منك
-            </Txt>
-          </View>
-          <View style={styles.livePill}>
-            <View style={[styles.dot, { backgroundColor: COLORS.orange }]} />
-            <Txt variant="micro" color={COLORS.ink}>
-              {openCount} مطاعم شغالة دلوقتي
-            </Txt>
-          </View>
-          {nearestMetres ? (
-            <View style={styles.livePill}>
-              <View style={[styles.dot, { backgroundColor: COLORS.muted }]} />
-              <Txt variant="micro" color={COLORS.ink}>
-                أسرع مشوار {arrivalMinutes(nearestMetres)} د
-              </Txt>
-            </View>
-          ) : null}
-        </View>
-
         {/* The two ways in, side by side. */}
         <View style={styles.services}>
           <Pressable
@@ -219,7 +237,9 @@ export default function HomeScreen() {
             <View style={{ flex: 1, alignItems: 'flex-end' }}>
               <Txt variant="bodyStrong">مشوار</Txt>
               <Txt variant="micro" color={COLORS.muted} numberOfLines={1} style={{ marginTop: 2 }}>
-                توك توك وعربيات في فوه
+                {markers.length && nearestMetres
+                  ? `${markers.length} تكاتك قريبة · أسرع وصول ${arrivalMinutes(nearestMetres)} د`
+                  : 'توك توك وعربيات في فوه'}
               </Txt>
             </View>
           </Pressable>
@@ -236,7 +256,7 @@ export default function HomeScreen() {
             <View style={{ flex: 1, alignItems: 'flex-end' }}>
               <Txt variant="bodyStrong">أكل وطلبات</Txt>
               <Txt variant="micro" color={COLORS.muted} numberOfLines={1} style={{ marginTop: 2 }}>
-                من المطاعم اللي جنبك
+                {openCount ? `${openCount} مطاعم بتستقبل طلبات دلوقتي` : 'من المطاعم اللي جنبك'}
               </Txt>
             </View>
           </Pressable>
@@ -274,67 +294,60 @@ export default function HomeScreen() {
           </ScrollView>
         ) : null}
 
-        {cheapestDelivery || lowestMinimum || nearestMetres ? (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.offers}
-            style={{ marginTop: SPACE.md }}
-          >
-            {cheapestDelivery ? (
-              <Pressable
-                onPress={() => router.push(`/store/${cheapestDelivery.id}`)}
-                style={({ pressed }) => [styles.offer, pressed && { opacity: 0.9 }]}
-              >
-                <Txt variant="micro" color={COLORS.muted}>أقل توصيل</Txt>
-                <Txt variant="bodyStrong" numberOfLines={1} style={{ marginTop: 3 }}>
-                  {cheapestDelivery.name}
-                </Txt>
-                <Txt variant="micro" color={COLORS.orange} style={{ marginTop: 2 }}>
-                  توصيل {money(cheapestDelivery.delivery_fee)}
-                </Txt>
+        {/* What the shops are giving right now, as a picture of the shop: a
+            person reads a photo before a line of text. */}
+        {offers.length ? (
+          <View style={{ marginTop: SPACE.md }}>
+            <View style={styles.sectHead}>
+              <Txt variant="bodyStrong">عروض النهاردة</Txt>
+              <Pressable onPress={() => router.push('/shops')} hitSlop={10} accessibilityRole="button">
+                <Txt variant="micro" color={COLORS.orange}>كل العروض</Txt>
               </Pressable>
-            ) : null}
-            {lowestMinimum ? (
-              <Pressable
-                onPress={() => router.push(`/store/${lowestMinimum.id}`)}
-                style={({ pressed }) => [styles.offer, pressed && { opacity: 0.9 }]}
-              >
-                <Txt variant="micro" color={COLORS.muted}>أقل طلب</Txt>
-                <Txt variant="bodyStrong" numberOfLines={1} style={{ marginTop: 3 }}>
-                  {lowestMinimum.name}
-                </Txt>
-                <Txt variant="micro" color={COLORS.orange} style={{ marginTop: 2 }}>
-                  من {money(lowestMinimum.min_order)}
-                </Txt>
-              </Pressable>
-            ) : null}
-            {nearestMetres ? (
-              <View style={styles.offer}>
-                <Txt variant="micro" color={COLORS.muted}>أسرع مشوار</Txt>
-                <Txt variant="bodyStrong" style={{ marginTop: 3 }}>{arrivalMinutes(nearestMetres)} دقايق</Txt>
-                <Txt variant="micro" color={COLORS.orange} style={{ marginTop: 2 }}>
-                  أقرب سواق {nearestMetres} م
-                </Txt>
-              </View>
-            ) : null}
-            {openCount ? (
-              <View style={styles.offer}>
-                <Txt variant="micro" color={COLORS.muted}>مفتوح دلوقتي</Txt>
-                <Txt variant="bodyStrong" style={{ marginTop: 3 }}>{openCount} مطاعم</Txt>
-                <Txt variant="micro" color={COLORS.orange} style={{ marginTop: 2 }}>بتستقبل طلبات</Txt>
-              </View>
-            ) : null}
-          </ScrollView>
+            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.offerRow}>
+              {offers.map(({ shop, label }) => (
+                <Pressable
+                  key={shop.id}
+                  onPress={() => router.push(`/store/${shop.id}`)}
+                  style={({ pressed }) => [styles.offerCard, pressed && { opacity: 0.9 }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${shop.name} · ${label}`}
+                >
+                  <Photo uri={shop.cover_url} style={styles.offerPhoto} icon="restaurant" iconSize={22} />
+                  <View style={styles.offerScrim} />
+                  <View style={styles.offerFlame}>
+                    <Icon name="flame" size={12} color={COLORS.bg} />
+                  </View>
+                  <View style={styles.offerText}>
+                    <Txt variant="bodyStrong" numberOfLines={1}>{shop.name}</Txt>
+                    <Txt variant="micro" color={COLORS.orange} numberOfLines={1} style={{ marginTop: 1 }}>
+                      {label}
+                    </Txt>
+                  </View>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
         ) : null}
 
         <View style={styles.sectHead}>
           <Txt variant="bodyStrong">{query ? 'نتيجة البحث' : 'مطاعم قريبة منك'}</Txt>
-          {categoryId ? (
-            <Pressable onPress={() => setCategoryId(null)} hitSlop={10}>
+          {query || categoryId ? (
+            <Pressable
+              onPress={() => {
+                setQuery('');
+                setCategoryId(null);
+              }}
+              hitSlop={10}
+              accessibilityRole="button"
+            >
               <Txt variant="micro" color={COLORS.orange}>امسح الفلتر</Txt>
             </Pressable>
-          ) : null}
+          ) : (
+            <Txt variant="micro" color={COLORS.muted}>
+              {openCount} شغالين من {shops.length}
+            </Txt>
+          )}
         </View>
 
         {shown.length === 0 ? (
@@ -345,37 +358,73 @@ export default function HomeScreen() {
           </View>
         ) : (
           <View style={{ gap: SPACE.sm, paddingHorizontal: SPACE.md }}>
-            {shown.map((shop) => (
-              <Pressable
-                key={shop.id}
-                onPress={() => router.push(`/store/${shop.id}`)}
-                style={({ pressed }) => [styles.shopCard, pressed && { opacity: 0.9 }]}
-                accessibilityRole="button"
-              >
-                <Photo uri={shop.cover_url} style={styles.shopPhoto} icon="restaurant" iconSize={22} />
-                <View style={{ flex: 1 }}>
-                  <Txt variant="bodyStrong" numberOfLines={1}>{shop.name}</Txt>
-                  <Txt variant="micro" color={COLORS.muted} numberOfLines={1} style={{ marginTop: 2 }}>
-                    {shop.bio || 'أكل بيتي'}
-                  </Txt>
-                  <View style={styles.shopMeta}>
-                    <Icon name="ribbon" size={12} color={COLORS.orange} />
-                    <Txt variant="micro" color={COLORS.ink}>
-                      {Number(shop.rating || 0).toFixed(1)}
-                    </Txt>
-                    <Txt variant="micro" color={COLORS.faint}>·</Txt>
-                    <Txt variant="micro" color={COLORS.muted}>
+            {shown.map((shop) => {
+              const chip = offerFor(shop);
+              const rating = Number(shop.rating || 0).toFixed(1);
+              // A distance is only drawn when the shop carries a point of its
+              // own; a made-up kilometre is worse than a missing one.
+              const km =
+                shop.lat && shop.lng ? haversineKm(FUWWAH, { lat: shop.lat, lng: shop.lng }) : null;
+              return (
+                <Pressable
+                  key={shop.id}
+                  onPress={() => router.push(`/store/${shop.id}`)}
+                  style={({ pressed }) => [styles.shopCard, pressed && { opacity: 0.9 }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={shop.name}
+                >
+                  <View style={styles.shopPhotoWrap}>
+                    <Photo
+                      uri={shop.cover_url}
+                      style={[styles.shopPhoto, { width: photoSize, height: photoSize }]}
+                      icon="restaurant"
+                      iconSize={22}
+                    />
+                    {chip ? (
+                      <View style={styles.offerChip}>
+                        <Txt variant="micro" color={COLORS.orange} numberOfLines={1} style={styles.offerChipText}>
+                          {chip}
+                        </Txt>
+                      </View>
+                    ) : null}
+                  </View>
+
+                  <View style={styles.shopInfo}>
+                    <View style={styles.shopLine1}>
+                      <Txt variant="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>
+                        {shop.name}
+                      </Txt>
+                      <View style={[styles.stateBadge, shop.is_open ? styles.stateOpen : styles.stateClosed]}>
+                        <Txt variant="micro" color={shop.is_open ? COLORS.ok : COLORS.muted}>
+                          {shop.is_open ? 'مفتوح' : 'مقفول'}
+                        </Txt>
+                      </View>
+                    </View>
+
+                    <View style={styles.shopMeta}>
+                      <Icon name="star" size={12} color={COLORS.orange} />
+                      <Txt variant="micro" color={COLORS.ink}>{rating}</Txt>
+                      {wide ? (
+                        <Txt variant="micro" color={COLORS.faint}>({shop.rating_count || 0})</Txt>
+                      ) : null}
+                      {km != null ? (
+                        <>
+                          <Txt variant="micro" color={COLORS.faint}>·</Txt>
+                          <Icon name="location" size={11} color={COLORS.muted} />
+                          <Txt variant="micro" color={COLORS.muted}>
+                            {km < 1 ? `${Math.round(km * 1000)} م` : `${km.toFixed(1)} كم`}
+                          </Txt>
+                        </>
+                      ) : null}
+                    </View>
+
+                    <Txt variant="micro" color={COLORS.muted} numberOfLines={1} style={{ marginTop: 2 }}>
                       توصيل {money(shop.delivery_fee)} · أقل طلب {money(shop.min_order)}
                     </Txt>
                   </View>
-                </View>
-                {shop.is_open ? null : (
-                  <View style={styles.closedTag}>
-                    <Txt variant="micro" color={COLORS.muted}>مقفول</Txt>
-                  </View>
-                )}
-              </Pressable>
-            ))}
+                </Pressable>
+              );
+            })}
           </View>
         )}
 
@@ -441,19 +490,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 13,
   },
   searchInput: { flex: 1, color: COLORS.ink, fontSize: 14, paddingVertical: 0 },
-  live: { flexDirection: 'row', gap: 7, marginTop: SPACE.sm, paddingHorizontal: SPACE.md },
-  livePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderRadius: RADIUS.pill,
-    borderWidth: 1,
-    borderColor: COLORS.line,
-    backgroundColor: COLORS.card,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  dot: { width: 6, height: 6, borderRadius: 3 },
   services: { flexDirection: 'row', gap: 9, marginTop: SPACE.md, paddingHorizontal: SPACE.md },
   serviceRide: {
     flex: 1,
@@ -525,25 +561,59 @@ const styles = StyleSheet.create({
     borderColor: COLORS.line,
     padding: 9,
   },
-  shopPhoto: { width: 64, height: 64, borderRadius: RADIUS.md, backgroundColor: COLORS.raised },
-  shopMeta: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
-  closedTag: {
-    borderRadius: RADIUS.pill,
+  shopPhotoWrap: { borderRadius: RADIUS.md, overflow: 'hidden', backgroundColor: COLORS.raised },
+  shopPhoto: { borderRadius: RADIUS.md, backgroundColor: COLORS.raised },
+  shopInfo: { flex: 1, minWidth: 0 },
+  shopLine1: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  stateBadge: { borderRadius: 7, paddingHorizontal: 6, paddingVertical: 1 },
+  stateOpen: { backgroundColor: COLORS.okSoft },
+  stateClosed: { backgroundColor: COLORS.raised },
+  shopMeta: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 3 },
+  // The offer sits on the shop's own photo, so the third line stays a single
+  // line of money on every card.
+  offerChip: {
+    position: 'absolute',
+    top: 4,
+    left: 4,
+    borderRadius: 6,
+    backgroundColor: 'rgba(10,10,11,0.86)',
     borderWidth: 1,
-    borderColor: COLORS.line,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    borderColor: COLORS.orange,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
   },
-  offers: { gap: 9, paddingHorizontal: SPACE.md },
-  offer: {
-    minWidth: 132,
+  offerChipText: { fontSize: 9, lineHeight: 13 },
+  offerRow: { gap: 9, paddingHorizontal: SPACE.md, paddingVertical: 2 },
+  offerCard: {
+    width: 164,
+    height: 104,
     borderRadius: RADIUS.lg,
+    overflow: 'hidden',
+    backgroundColor: COLORS.raised,
     borderWidth: 1,
-    borderColor: 'rgba(253,189,3,0.4)',
-    backgroundColor: '#1A1508',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    borderColor: 'rgba(253,189,3,0.35)',
   },
+  offerPhoto: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+  offerScrim: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: '64%',
+    backgroundColor: 'rgba(0,0,0,0.74)',
+  },
+  offerFlame: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: COLORS.orange,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  offerText: { position: 'absolute', left: 9, right: 9, bottom: 7, alignItems: 'flex-end' },
   chips: { flexDirection: 'row', gap: 8, marginTop: SPACE.lg, paddingHorizontal: SPACE.md, flexWrap: 'wrap' },
   chip: {
     flexDirection: 'row',
