@@ -243,7 +243,7 @@ export default function HomeScreen() {
             <View style={{ flex: 1, alignItems: 'flex-end' }}>
               <Txt variant="bodyStrong">مشوار</Txt>
               <Txt variant="micro" color={COLORS.muted} numberOfLines={1} style={{ marginTop: 2 }}>
-                {markers.length ? `${markers.length} تكاتك قريبة` : 'توك توك وعربيات في فوه'}
+                {markers.length ? `${markers.length} تكاتك قريبة` : 'توك توك فوه'}
               </Txt>
             </View>
           </Pressable>
@@ -260,7 +260,7 @@ export default function HomeScreen() {
             <View style={{ flex: 1, alignItems: 'flex-end' }}>
               <Txt variant="bodyStrong">أكل وطلبات</Txt>
               <Txt variant="micro" color={COLORS.muted} numberOfLines={1} style={{ marginTop: 2 }}>
-                {openCount ? `${openCount} مطاعم شغالة` : 'من المطاعم اللي جنبك'}
+                {openCount ? `${openCount} مطاعم شغالة` : 'مطاعم فوه'}
               </Txt>
             </View>
           </Pressable>
