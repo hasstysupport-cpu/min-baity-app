@@ -30,6 +30,12 @@ import {
   Clock,
   CreditCard,
   FileText,
+  Beef,
+  ChefHat,
+  Cookie,
+  CupSoda,
+  Drumstick,
+  Egg,
   Flame,
   FlaskConical,
   Globe,
@@ -68,6 +74,7 @@ import {
   TriangleAlert,
   User,
   UserMinus,
+  Soup,
   UtensilsCrossed,
   Wrench,
   Zap,
@@ -106,7 +113,7 @@ const MAP = {
   'storefront-outline': Store,
   'fast-food-outline': UtensilsCrossed,
   'restaurant-outline': UtensilsCrossed,
-  'cafe-outline': UtensilsCrossed,
+  'cafe-outline': Coffee,
 
   'construct-outline': Wrench,
 
@@ -159,6 +166,16 @@ const MAP = {
   'pricetag-outline': Tag,
   'flame': Flame,
   'flame-outline': Flame,
+  // One glyph per kind of food: a grill, a chicken, a breakfast plate, a bowl,
+  // a sweet and a drink. Before this, three categories all drew the crossed
+  // knife and fork, which read as the same category three times.
+  beef: Beef,
+  drumstick: Drumstick,
+  egg: Egg,
+  soup: Soup,
+  cookie: Cookie,
+  'cup-soda': CupSoda,
+  'chef-hat': ChefHat,
   'star': Star,
   'star-outline': Star,
   // The best-driver badge on the captain card.

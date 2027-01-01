@@ -43,25 +43,29 @@ const RIDE_TONE = {
 // The categories row reads at a glance only if the icon means something, so the
 // name picks the icon and anything new falls back to a plate.
 const CAT_ICON = [
-  ['مشوي', 'flame'],
-  ['فراخ', 'flame'],
-  ['فطير', 'pot'],
-  ['كشري', 'bowl'],
-  ['فول', 'pot'],
-  ['حلو', 'cup'],
-  ['مشروب', 'cup'],
-  ['عصير', 'cup'],
+  ['مشوي', 'beef'],
+  ['فراخ', 'drumstick'],
+  ['دجاج', 'drumstick'],
+  ['فول', 'egg'],
+  ['فطير', 'egg'],
+  ['كشري', 'soup'],
+  ['حلو', 'cookie'],
+  ['مشروب', 'cup-soda'],
+  ['عصير', 'cup-soda'],
   ['بقالة', 'cart'],
   ['صيدل', 'cart'],
-  ['مطعم', 'bowl'],
+  ['مطعم', 'chef-hat'],
 ];
 
 // A category row carries its own icon slug; the name is the fallback. Either way
 // it goes through categoryIcon(), because the icon set knows the Ionicons names
-// and a bare slug drew a ring.
+// and a bare slug drew a ring. The name wins, because one slug ('flame') was
+// worn by every category that had no better idea.
 function iconForCategory(name, slug) {
   const hit = CAT_ICON.find(([word]) => String(name || '').includes(word));
-  return categoryIcon(slug || (hit ? hit[1] : 'bowl'));
+  if (hit) return hit[1];
+  if (slug) return categoryIcon(slug);
+  return 'chef-hat';
 }
 
 function arrivalMinutes(metres) {
