@@ -22,6 +22,7 @@ import {
   Car,
   Check,
   CheckCircle2,
+  Coffee,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
