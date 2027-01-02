@@ -1,5 +1,3 @@
-// Which of the orders app's tables already exist in this project, read with the
-// app's own public key and a real signed-in customer.
 const URL = process.env.EXPO_PUBLIC_SUPABASE_URL || '';
 const KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || '';
 const say = (...a) => console.log('[tables]', ...a);
@@ -10,10 +8,18 @@ const res = await fetch(`${URL}/auth/v1/token?grant_type=password`, {
 });
 const auth = await res.json();
 const token = auth.access_token;
-if (!token) { say('sign-in failed', JSON.stringify(auth).slice(0, 200)); process.exit(0); }
-const tables = ['promos', 'complaints', 'notifications', 'favourites', 'addresses', 'support_tickets', 'support_messages', 'support_reports', 'order_messages', 'plans', 'app_settings'];
-for (const t of tables) {
-  const r = await fetch(`${URL}/rest/v1/${t}?select=*&limit=1`, {
+if (!token) { say('sign-in failed'); process.exit(0); }
+const checks = [
+  ['notifications', 'id,kind,title,read_at'],
+  ['notifications', 'ride_id'],
+  ['receipts', 'id,pdf_path'],
+  ['promo_codes', 'code,kind,value'],
+  ['complaints', 'screen'],
+  ['favourites', 'provider_id,listing_id'],
+  ['addresses', 'line1,lat,lng,is_default'],
+];
+for (const [t, cols] of checks) {
+  const r = await fetch(`${URL}/rest/v1/${t}?select=${encodeURIComponent(cols)}&limit=1`, {
     headers: { apikey: KEY, Authorization: `Bearer ${token}` },
   });
   let note = '';
@@ -21,5 +27,5 @@ for (const t of tables) {
     const body = await r.text();
     try { note = JSON.parse(body).message || ''; } catch { note = body.slice(0, 80); }
   }
-  say(t, r.status, note);
+  say(`${t}(${cols})`, r.status, note);
 }
